@@ -1,4 +1,4 @@
-# FED-13 RPG Field Guide
+# FED-13 RPG Field Guide Open-World Survival Monster-Taming Action-Card RPG (or more concisely, a Creature-Collecting Survival Deckbuilder ARPG).
 
 <img width="1280" height="693" alt="Screenshot 2026-11-24 084216" src="https://github.com/user-attachments/assets/4b5e082d-2153-4a2e-87b7-e3c29331467c" />
 
