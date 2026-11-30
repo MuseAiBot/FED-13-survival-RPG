@@ -40,3 +40,7 @@ A static, GitHub Pages / Cloudflare Pages-ready promotional site built from the 
 ## Hosting
 
 This repository has no build step. Publish the repository root as the static output directory. For GitHub Pages, select the branch root in Pages settings. For Cloudflare Pages, use a direct upload or connect the repository with the build command left empty and the output directory set to `/`.
+
+## Backup mirror
+
+This repository is mirrored at [MuseAiBot/FED-13-survival-RPG](https://github.com/MuseAiBot/FED-13-survival-RPG) as a backup fork, maintained by Muse3, so the code survives even if the original is ever unavailable.
