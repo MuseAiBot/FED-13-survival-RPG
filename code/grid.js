@@ -33,13 +33,44 @@
  *
  * Effect images: fx_fire, fx_fira, fx_firaga, fx_blizzard, fx_thunder,
  * fx_cure, fx_holy and fx_snare_burst are loaded from assets when they
- * exist. fx_slash, fx_smoke, fx_sparkle and fx_shield now exist as
- * files in build/assets, so drawFxImage tries the image first and only
- * draws procedurally on canvas when a file fails to load:
- * slash is a white sword slash arc with impact sparks, smoke is a grey
- * and purple dispersing puff, sparkle is gold star sparkles, shield is
- * an angular blue barrier hexagon with bright edge lines. A missing
- * file never stops the module.
+ * exist. Effects listed in PROCEDURAL_FX (fx_slash, fx_smoke, fx_sparkle
+ * and fx_shield) always draw procedurally on canvas, even when a file
+ * with the same name exists in build/assets, so their pulse and shimmer
+ * animation is kept: slash is a white sword slash arc with impact
+ * sparks, smoke is a grey and purple dispersing puff, sparkle is gold
+ * star sparkles, shield is an angular blue barrier hexagon with bright
+ * edge lines. A missing file never stops the module.
+ *
+ * V12 (grid battle only): units glide tile by tile on moves and slide
+ * partway toward the target on attacks instead of teleporting; damage
+ * numbers are bigger and sit on a dark plate, hit flashes are longer
+ * and brighter, every KO unit fades out; grass and moss span a wider
+ * green range with more dirt, stone and flower tiles, and harbor water,
+ * planks and quay read further apart; the command menu is narrower,
+ * shorter and translucent so more field stays visible; the unit info
+ * panel shows Lv when the unit carries one; wild Ghouls fight on their
+ * real ow_ghoul.png sheet, and any sheetless unit gets a name label
+ * under its token. Start overlay, help strip and turn list are
+ * unchanged from v11.
+ *
+ * V43 (grid battle animation pass, motion only): shared easings for
+ * every move; lunges wind back then snap; hits shake smooth with
+ * knockback, a decaying flash envelope and hitstop; KOs tip over
+ * with overshoot and kick up dust and a ring; idle bobs are smooth
+ * sines phased per unit; status effects move (poison bubbles,
+ * confuse orbit, blind glint and blink); HP bars blend color and
+ * trail a pale ghost; damage floats pop in; hit flashes spin and
+ * throw sparks; combo bursts are three staggered rings; the camera
+ * pan has approach, hold and return; tiles pulse as a wave and the
+ * prompt flash travels from the cursor; the cursor breathes with
+ * corner brackets; the active ring breathes with a floating chevron;
+ * the turn list active row slides in; rain splashes, fog banks
+ * drift; the start prompt fades between white and gold; the
+ * victory and defeat banners punch in; entrances land with rings
+ * and dust. No balance, story, map or audio change. The procedural
+ * FX guard stays exactly as it was: slash, smoke, sparkle and
+ * shield always draw procedurally, richer than before, never from
+ * a static image.
  */
 (function () {
   'use strict';
@@ -72,7 +103,11 @@
   var FRAME_H = 32;  /* grid unit sheet frame height */
 
   var MP_PER_TURN = 10;
-  var MP_MAX = 99;
+  var MP_MAX = 20;   /* V12 FIXPASS: the old 99 was a placeholder cap.
+   * 20 is two turns of MP gain, exactly enough for the top 18 MP
+   * spell with 2 spare. It is the default each unit carries as its
+   * own mpMax (see makeUnit); the panel reads the unit, not this. */
+  var FLOAT_LIFE = 1.3; /* seconds a damage float stays readable */
   var COST_BASIC = 8;   /* Fire, Blizzard, Thunder, Cure */
   var COST_MID = 12;    /* Fira, Blizzara, Thundara */
   var COST_HIGH = 18;   /* Firaga and the next tier */
@@ -104,13 +139,17 @@
   };
 
   var STARTERS = {
-    whelp:     { name: 'Whelp',     codex: '002', kind: 'Wildlife', color: '#e8703a', accent: '#ffd0a0', speed: 8,  hp: 36, atk: 8, move: 4, sheet: null },
-    puk:       { name: 'Puk',       codex: '104', kind: 'Wildlife', color: '#7ab8e8', accent: '#d8ecff', speed: 10, hp: 30, atk: 7, move: 5, sheet: null },
-    mandragora:{ name: 'Mandragora',codex: '029', kind: 'Wildlife', color: '#68b868', accent: '#d8f7c8', speed: 6,  hp: 40, atk: 7, move: 3, sheet: null }
+    whelp:     { name: 'Whelp',     codex: '002', kind: 'Wildlife', color: '#e8703a', accent: '#ffd0a0', speed: 8,  hp: 36, atk: 8, move: 4, sheet: 'g_whelp.png' },
+    puk:       { name: 'Puk',       codex: '104', kind: 'Wildlife', color: '#7ab8e8', accent: '#d8ecff', speed: 10, hp: 30, atk: 7, move: 5, sheet: 'g_puk.png' },
+    mandragora:{ name: 'Mandragora',codex: '029', kind: 'Wildlife', color: '#68b868', accent: '#d8f7c8', speed: 6,  hp: 40, atk: 7, move: 3, sheet: 'g_mandragora.png' }
   };
 
   var STARTER_SHEETS = {
-    Whelp: 'ow_whelp.png', Puk: 'ow_puk.png', Mandragora: 'ow_mandragora.png'
+    Whelp: 'ow_whelp.png', Puk: 'ow_puk.png', Mandragora: 'ow_mandragora.png',
+    /* V12: wild Ghouls fight on their real overworld sheet too. The
+     * audit found a sheetless Ghoul rendering as a green blob; the
+     * ow_ sheet is the same 128x128 4x4 32px layout as the starters. */
+    Ghoul: 'ow_ghoul.png'
   };
 
   var ENEMIES = {
@@ -124,6 +163,54 @@
   /* ------------------------------------------------------------------ */
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  /* V43 ANIMATION: shared easings. Every motion upgrade below runs
+   * through these so the whole battle shares one timing language:
+   * easeOutCubic for impacts and arrivals, easeInOutCubic for moves
+   * that start and stop, easeOutBack for pops that overshoot and
+   * settle, easeInQuad for lunges that accelerate into the hit. */
+  function easeOutCubic(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
+  function easeInOutCubic(t) {
+    t = clamp(t, 0, 1);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+  function easeOutBack(t) {
+    t = clamp(t, 0, 1);
+    var c1 = 1.70158;
+    var c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  }
+  function easeInQuad(t) { t = clamp(t, 0, 1); return t * t; }
+  function easeOutQuad(t) { t = clamp(t, 0, 1); return 1 - (1 - t) * (1 - t); }
+
+  /* V43: mix two hex colors. Used for smooth HP bar color blends,
+   * prompt color fades and button glows. Returns a hex string. */
+  function mixHex(a, b, t) {
+    t = clamp(t, 0, 1);
+    function ch(s, i) { return parseInt(s.substr(i, 2), 16); }
+    var r = Math.round(ch(a, 1) + (ch(b, 1) - ch(a, 1)) * t);
+    var g = Math.round(ch(a, 3) + (ch(b, 3) - ch(a, 3)) * t);
+    var bl = Math.round(ch(a, 5) + (ch(b, 5) - ch(a, 5)) * t);
+    function hx(n) { var s = n.toString(16); return s.length < 2 ? '0' + s : s; }
+    return '#' + hx(r) + hx(g) + hx(bl);
+  }
+
+  /* V43: attack lunge profile with anticipation. The first quarter
+   * of the pose winds back 3 px, then the lunge snaps out to 8 px
+   * on an ease-out cubic. The old sine lunge had no windup, so the
+   * hit read as a twitch instead of a strike. */
+  function lungeProfile(ap) {
+    ap = clamp(ap, 0, 1);
+    if (ap < 0.25) { return -3 * (ap / 0.25); }
+    return -3 + 11 * easeOutCubic((ap - 0.25) / 0.75);
+  }
+
+  /* V43: per-unit idle phase, from the unit id, so units never bob,
+   * sway or pulse in lockstep. */
+  function unitPhase(u) {
+    var n = parseInt(String(u.id || 'u0').replace(/[^0-9]/g, ''), 10) || 0;
+    return n * 1.7;
+  }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   /* ------------------------------------------------------------------ */
@@ -195,7 +282,7 @@
   function setSpeed(n, b) {
     n = persistSpeed(n);
     b = b || currentBattle;
-    if (b && !b.ended) { b.speed = n; b.speedForced = false; }
+    if (b && !b.ended) { b.speed = n; b.speedForced = false; b.speedTapT = b.animClock; }
     return n;
   }
 
@@ -248,7 +335,11 @@
     b.cam.tx = clamp((128 - p.x) * 0.10, -10, 10);
     b.cam.ty = clamp((96 - p.y) * 0.10, -8, 8);
     b.cam.t = 0;
-    b.cam.dur = 260;
+    /* V43: the pan now has three beats, approach, hold, return,
+     * over 420 ms instead of a single 260 ms sine sway, so the
+     * camera settles on the active unit for a readable beat
+     * before gliding back to the full field view. */
+    b.cam.dur = 420;
     b.cam.active = true;
   }
 
@@ -257,7 +348,10 @@
     if (!cam || !cam.active) { return; }
     cam.t += sdt;
     var prog = clamp(cam.t / cam.dur, 0, 1);
-    var sway = Math.sin(prog * Math.PI);
+    var sway;
+    if (prog < 0.45) { sway = easeInOutCubic(prog / 0.45); }
+    else if (prog < 0.65) { sway = 1; }
+    else { sway = 1 - easeInOutCubic((prog - 0.65) / 0.35); }
     cam.ox = cam.tx * sway;
     cam.oy = cam.ty * sway;
     if (prog >= 1) { cam.ox = 0; cam.oy = 0; cam.active = false; }
@@ -279,8 +373,15 @@
     };
   }
   function screenToTile(px, py) {
+    /* V11: taps map from the diamond CENTER, not the top vertex.
+     * tileToScreen returns the top vertex, but the diamond the player
+     * sees is centered 8px below it, and the old inverse (with no -1
+     * on dy) rounded a center tap to a neighboring tile: tapping the
+     * middle of blue tile (4,3) selected (5,4), so tap-to-move never
+     * moved. With dy shifted by one half-tile, every tile center and
+     * every top vertex round-trips to its own tile. */
     var dx = (px - GRID_OX) / (TILE_W / 2);
-    var dy = (py - GRID_OY) / (TILE_H / 2);
+    var dy = (py - GRID_OY) / (TILE_H / 2) - 1;
     var x = Math.round((dx + dy) / 2);
     var y = Math.round((dy - dx) / 2);
     if (x < 0 || y < 0 || x >= GRID_N || y >= GRID_N) { return null; }
@@ -337,7 +438,8 @@
       'ov3_grid_menu.png', 'ov3_grid_turnbar.png', 'ov3_grid_cursor.png', 'ov3_dialog_box_dark.png'];
     var list = ['g_elf.png', 'g_puffkin.png', 'g_elderkin.png', 'g_harefolk.png',
       'g_drakescale.png', 'g_maren.png', 'g_saltwake_a.png', 'g_saltwake_b.png',
-      'ow_whelp.png', 'ow_puk.png', 'ow_mandragora.png'];
+      'g_defender.png', 'g_whelp.png', 'g_puk.png', 'g_mandragora.png',
+      'ow_whelp.png', 'ow_puk.png', 'ow_mandragora.png', 'ow_ghoul.png'];
     list.forEach(function (n) { names.push(n); });
     ['fx_fire.png', 'fx_fira.png', 'fx_firaga.png', 'fx_blizzard.png',
      'fx_thunder.png', 'fx_cure.png', 'fx_holy.png', 'fx_snare_burst.png',
@@ -349,25 +451,58 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Procedural effect drawing. Fallback for the four missing files,    */
-  /* and for any other effect image that fails to load.                  */
+  /* Procedural effect drawing. The four PROCEDURAL_FX effects always
+   * draw here, and any other effect image that fails to load falls back
+   * to this too. V43: this registry is the grid side of the FX library
+   * (inventory item 169). The guard in drawFxImage below routes the
+   * four procedural effects here and never loads their images, even
+   * though fx_slash.png, fx_smoke.png, fx_sparkle.png and
+   * fx_shield.png exist in build/assets. Image-backed effects
+   * (fire, fira, firaga, blizzard, thunder, cure, holy, snare_burst)
+   * load their PNG and play the V43 punch, wobble, glow and flash
+   * in drawFxImage; a missing file falls back to the generic burst
+   * at the end of drawFxProcedural. */
   /* ------------------------------------------------------------------ */
+
+  /* V43: one glow color per image effect, DS color code kept:
+   * gold Mankind, blue Bondkin, green and purple Wildlife, red
+   * and black Thirteen. The glow sits under the art, never over it. */
+  var FX_GLOW_COLORS = {
+    fx_fire: '#ff7a2a', fx_fira: '#ff5a1a', fx_firaga: '#ff3a1a',
+    fx_blizzard: '#bfe8ff', fx_thunder: '#ffe94a', fx_cure: '#7ae88a',
+    fx_holy: '#ffe98a', fx_snare_burst: '#e8b8ff', fx_gust: '#a8e8d8',
+    fx_leaf: '#7ac74f', fx_ember: '#ff9a3a', fx_heal: '#7ae88a'
+  };
 
   function drawFxImage(ctx, fxName, cx, cy, size, t) {
     /* t is 0 to 1 progress through the effect. */
-    /* fx_shield is always procedural: the shield image file cannot be
-     * pushed to the repo as a binary, so the hexagon is the shield on
-     * every copy. No circle, no bubble. */
-    if (fxName === 'fx_shield') {
-      drawFxProcedural(ctx, fxName, cx, cy, size, t);
-      return;
-    }
+    if (PROCEDURAL_FX[fxName]) { drawFxProcedural(ctx, fxName, cx, cy, size, t); return; }
     var img = loadImage(fxName + '.png');
     if (img && !img._fed13Missing && img.complete && img.naturalWidth > 0) {
-      var s = size * (0.7 + 0.3 * Math.sin(t * Math.PI));
+      /* V43: the image no longer just breathes on a sine. It punches
+       * in with an overshoot scale, wobbles a few degrees as it
+       * settles, fades in fast and out slow, and sits on a colored
+       * glow plus a white impact flash, so a spell reads as an
+       * impact instead of a pasted picture. */
+      var glow = FX_GLOW_COLORS[fxName] || '#c8c8ff';
+      var s = size * (0.65 + 0.5 * easeOutBack(t));
+      var rot = 0.10 * Math.sin(t * Math.PI * 2) * (1 - t);
       ctx.save();
-      ctx.globalAlpha = 1 - t * 0.4;
-      ctx.drawImage(img, cx - s / 2, cy - s / 2, s, s);
+      ctx.translate(cx, cy);
+      var grad = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.7);
+      grad.addColorStop(0, glow);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = 0.35 * (1 - t);
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(0, 0, size * 0.7, 0, Math.PI * 2); ctx.fill();
+      if (t < 0.33) {
+        ctx.globalAlpha = 0.5 * (1 - t / 0.33);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(0, 0, size * 0.32 * (0.6 + t), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = t < 0.25 ? t / 0.25 : 1 - (t - 0.25) / 0.75 * 0.4;
+      ctx.rotate(rot);
+      ctx.drawImage(img, -s / 2, -s / 2, s, s);
       ctx.restore();
       return;
     }
@@ -377,9 +512,21 @@
   function drawFxProcedural(ctx, fxName, cx, cy, size, t) {
     ctx.save();
     if (fxName === 'fx_slash') {
-      /* White sword slash arc with impact sparks. */
-      var a0 = -0.4 + t * 1.6;
+      /* V43: white sword slash arc with impact sparks, now with a
+       * trailing ghost arc, an ease-out sweep, a shockwave ring at
+       * the arc tip and eight sparks with trails. The sweep
+       * accelerates out of the windup instead of moving at a flat
+       * rate, so the cut reads as a strike. */
+      var sweep = easeOutCubic(t);
+      var a0 = -0.4 + sweep * 1.6;
       ctx.lineCap = 'round';
+      /* Ghost arc trailing behind the main cut. */
+      ctx.strokeStyle = 'rgba(180,220,255,0.35)';
+      ctx.lineWidth = Math.max(1, size * 0.05);
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.45, a0 - 1.6, a0 - 0.6);
+      ctx.stroke();
+      /* Main white arc with a bright core. */
       ctx.strokeStyle = 'rgba(255,255,255,0.95)';
       ctx.lineWidth = Math.max(2, size * 0.10);
       ctx.beginPath();
@@ -390,86 +537,209 @@
       ctx.beginPath();
       ctx.arc(cx, cy, size * 0.45, a0 - 0.9, a0 + 0.3);
       ctx.stroke();
-      for (var i = 0; i < 6; i++) {
-        var ang = a0 + (i - 2.5) * 0.35;
-        var r1 = size * (0.30 + t * 0.35);
-        var r2 = r1 + size * 0.16;
+      /* Impact flash at the cut origin, gone by a third of the life. */
+      if (t < 0.25) {
+        ctx.globalAlpha = 0.6 * (1 - t / 0.25);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cx, cy, size * 0.16 * (0.7 + t), 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      /* Shockwave ring riding the arc tip outward. */
+      var tipX = cx + Math.cos(a0 + 0.5) * size * 0.45;
+      var tipY = cy + Math.sin(a0 + 0.5) * size * 0.45;
+      ctx.globalAlpha = (1 - t) * 0.7;
+      ctx.strokeStyle = '#c8e8ff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(tipX, tipY, size * (0.08 + t * 0.22), 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+      for (var i = 0; i < 8; i++) {
+        var ang = a0 + (i - 3.5) * 0.3;
+        var r1 = size * (0.30 + sweep * 0.35);
+        var r2 = r1 + size * (0.10 + 0.10 * (1 - t));
         var sx = cx + Math.cos(ang) * r1;
         var sy = cy + Math.sin(ang) * r1;
         var ex = cx + Math.cos(ang) * r2;
         var ey = cy + Math.sin(ang) * r2;
+        ctx.globalAlpha = 1 - t * 0.6;
         ctx.strokeStyle = (i % 2 === 0) ? '#ffffff' : '#ffe98a';
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+        if (i % 2 === 0) { drawStar(ctx, ex, ey, size * 0.05 * (1 - t * 0.5), '#ffffff', '#ffe98a'); }
       }
+      ctx.globalAlpha = 1;
     } else if (fxName === 'fx_smoke') {
-      /* Grey and purple dispersing smoke puff. */
-      for (var j = 0; j < 7; j++) {
-        var ang2 = (j / 7) * Math.PI * 2 + t * 0.6;
-        var dist = size * 0.12 * (1 + t * 1.4);
-        var px = cx + Math.cos(ang2) * dist;
-        var py = cy + Math.sin(ang2) * dist * 0.7 - t * size * 0.18;
-        var rad = size * (0.16 + t * 0.16) * (1 - j * 0.04);
-        ctx.globalAlpha = (0.75 - t * 0.55) * (j % 2 === 0 ? 1 : 0.8);
-        ctx.fillStyle = (j % 3 === 0) ? '#8a7ab8' : '#9a9aa8';
+      /* V43: grey and purple dispersing smoke puff, now twelve
+       * puffs with staggered phases, ease-out drift, per-puff
+       * fade envelopes and a low ground wisp, so the cloud
+       * blooms and thins instead of popping as seven flat dots. */
+      ctx.globalAlpha = 0.20 * (1 - t);
+      ctx.fillStyle = '#8a7ab8';
+      ctx.beginPath(); ctx.ellipse(cx, cy + size * 0.22, size * 0.42, size * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      for (var j = 0; j < 12; j++) {
+        var ph = (j % 4) * 0.25;
+        var jt = clamp((t - ph * 0.4) / (1 - ph * 0.4), 0, 1);
+        var ang2 = (j / 12) * Math.PI * 2 + t * 0.6 + ph;
+        var dist = size * 0.12 * (1 + easeOutCubic(jt) * 1.5);
+        var px = cx + Math.cos(ang2) * dist + Math.sin(jt * 3 + j) * size * 0.04;
+        var py = cy + Math.sin(ang2) * dist * 0.7 - easeOutCubic(jt) * size * 0.22;
+        var rad = size * (0.13 + easeOutCubic(jt) * 0.17) * (1 - (j % 3) * 0.04);
+        var fade = jt < 0.2 ? jt / 0.2 : 1 - (jt - 0.2) / 0.8;
+        ctx.globalAlpha = Math.max(0, 0.75 * fade) * (j % 2 === 0 ? 1 : 0.8);
+        ctx.fillStyle = (j % 3 === 0) ? '#8a7ab8' : ((j % 3 === 1) ? '#9a9aa8' : '#7a8a9a');
         ctx.beginPath(); ctx.arc(px, py, Math.max(1, rad), 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
     } else if (fxName === 'fx_sparkle') {
-      /* Gold star sparkles. */
-      for (var k = 0; k < 8; k++) {
-        var ang3 = (k / 8) * Math.PI * 2 + 0.4;
-        var rr = size * (0.15 + ((k * 37) % 10) / 10 * 0.35);
-        var qx = cx + Math.cos(ang3) * rr;
-        var qy = cy + Math.sin(ang3) * rr;
-        var s2 = size * (0.10 + 0.08 * Math.sin(t * Math.PI * 2 + k));
-        drawStar(ctx, qx, qy, s2, '#ffd94a', '#fff7c8');
+      /* V43: gold star sparkles, now twelve stars with staggered
+       * twinkle phases, a slow outward drift, a bright center
+       * star with rotating rays and tiny motes rising off the
+       * burst, so the sparkle shimmers instead of blinking on a
+       * single sine. */
+      var cStar = size * (0.14 + 0.06 * Math.sin(t * Math.PI * 2));
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.5);
+      drawStar(ctx, 0, 0, Math.max(2, cStar), '#fff7c8', '#ffd94a');
+      ctx.restore();
+      ctx.globalAlpha = (1 - t) * 0.5;
+      ctx.strokeStyle = '#ffe98a';
+      ctx.lineWidth = 1;
+      for (var r0 = 0; r0 < 4; r0++) {
+        var ra = t * 0.5 + r0 * Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ra) * size * 0.12, cy + Math.sin(ra) * size * 0.12);
+        ctx.lineTo(cx + Math.cos(ra) * size * 0.34, cy + Math.sin(ra) * size * 0.34);
+        ctx.stroke();
       }
+      ctx.globalAlpha = 1;
+      for (var k = 0; k < 12; k++) {
+        var kph = k * 0.7;
+        var ang3 = (k / 12) * Math.PI * 2 + 0.4;
+        var rr = size * (0.15 + ((k * 37) % 10) / 10 * 0.35) * (1 + t * 0.12);
+        var qx = cx + Math.cos(ang3) * rr;
+        var qy = cy + Math.sin(ang3) * rr - t * size * 0.05;
+        var tw = 0.5 + 0.5 * Math.sin(t * Math.PI * 4 + kph);
+        var s2 = size * (0.06 + 0.10 * tw) * (1 - t * 0.35);
+        drawStar(ctx, qx, qy, Math.max(1, s2), '#ffd94a', '#fff7c8');
+      }
+      for (var m0 = 0; m0 < 6; m0++) {
+        var mPh = (m0 * 0.37) % 1;
+        var mT = (t * 0.8 + mPh) % 1;
+        ctx.globalAlpha = (1 - mT) * 0.7;
+        ctx.fillStyle = '#fff7c8';
+        ctx.beginPath();
+        ctx.arc(cx + Math.sin(m0 * 2.1) * size * 0.3, cy + size * 0.2 - mT * size * 0.5, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     } else if (fxName === 'fx_shield') {
-      /* Angular DS barrier: translucent blue hexagon, bright edge
-       * lines, diagonal shimmer. No circle, no bubble. */
-      var pulse = 1 + 0.08 * Math.sin(t * Math.PI * 2);
+      /* V43: angular DS barrier, richer and still procedural. A soft
+       * radial glow sits behind the hex, an inner hex counter-pulses
+       * against the outer one, the fill breathes on an envelope
+       * instead of a flat sine, two sets of shimmer lines slide in
+       * opposite directions, the edge is a glow stroke plus a crisp
+       * inner line, every vertex carries a bright node, and a ring
+       * ripples out as the shield forms. No circle, no bubble, no
+       * static image: the guard above still routes here. */
+      var pulse = 1 + 0.06 * Math.sin(t * Math.PI * 2);
       var rad2 = size * 0.48 * pulse;
       var pts = [];
       for (var i = 0; i < 6; i++) {
         var a = -Math.PI / 2 + i * Math.PI / 3;
         pts.push([cx + Math.cos(a) * rad2, cy + Math.sin(a) * rad2]);
       }
-      ctx.globalAlpha = 0.22 + 0.08 * Math.sin(t * Math.PI);
+      function hexPath(ctx2, cx2, cy2, r2) {
+        ctx2.beginPath();
+        for (var hi = 0; hi < 6; hi++) {
+          var ha = -Math.PI / 2 + hi * Math.PI / 3;
+          var hx = cx2 + Math.cos(ha) * r2;
+          var hy = cy2 + Math.sin(ha) * r2;
+          if (hi === 0) { ctx2.moveTo(hx, hy); } else { ctx2.lineTo(hx, hy); }
+        }
+        ctx2.closePath();
+      }
+      /* Soft glow behind the barrier. */
+      var glowGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, size * 0.75);
+      glowGrad.addColorStop(0, 'rgba(90,168,240,0.30)');
+      glowGrad.addColorStop(1, 'rgba(90,168,240,0)');
+      ctx.globalAlpha = 1 - t * 0.5;
+      ctx.fillStyle = glowGrad;
+      ctx.beginPath(); ctx.arc(cx, cy, size * 0.75, 0, Math.PI * 2); ctx.fill();
+      /* Forming ring, gone by half life. */
+      if (t < 0.5) {
+        ctx.globalAlpha = (1 - t / 0.5) * 0.5;
+        ctx.strokeStyle = '#c8e8ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(cx, cy, size * (0.2 + t * 0.6), 0, Math.PI * 2); ctx.stroke();
+      }
+      /* Main hex fill, breathing on an envelope. */
+      var fillA = 0.14 + 0.16 * Math.sin(t * Math.PI);
+      ctx.globalAlpha = fillA;
       ctx.fillStyle = '#5aa8f0';
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (var j = 1; j < 6; j++) { ctx.lineTo(pts[j][0], pts[j][1]); }
-      ctx.closePath();
+      hexPath(ctx, cx, cy, rad2);
+      ctx.fill();
+      /* Inner hex, counter-pulsing, fainter. */
+      var innerR = rad2 * (0.72 - 0.04 * Math.sin(t * Math.PI * 2));
+      ctx.globalAlpha = 0.20 + 0.10 * Math.sin(t * Math.PI);
+      ctx.fillStyle = '#9ac8f8';
+      hexPath(ctx, cx, cy, innerR);
       ctx.fill();
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (var k = 1; k < 6; k++) { ctx.lineTo(pts[k][0], pts[k][1]); }
-      ctx.closePath();
+      hexPath(ctx, cx, cy, rad2);
       ctx.clip();
+      /* Two shimmer sets sliding opposite ways. */
+      var off = (easeOutCubic(t) * rad2 * 0.8) - rad2 * 0.4;
       ctx.globalAlpha = 0.8 * (1 - t * 0.5);
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
-      var off = (t * rad2 * 0.8) - rad2 * 0.4;
       for (var m = -1; m <= 1; m++) {
         ctx.beginPath();
         ctx.moveTo(cx - rad2 * 0.7 + off + m * rad2 * 0.35, cy + rad2 * 0.9);
         ctx.lineTo(cx + rad2 * 0.2 + off + m * rad2 * 0.35, cy - rad2 * 0.9);
         ctx.stroke();
       }
+      ctx.globalAlpha = 0.35 * (1 - t * 0.5);
+      ctx.lineWidth = 1;
+      var off2 = rad2 * 0.4 - easeOutCubic(t) * rad2 * 0.8;
+      for (var m2 = -1; m2 <= 1; m2++) {
+        ctx.beginPath();
+        ctx.moveTo(cx - rad2 * 0.2 + off2 + m2 * rad2 * 0.35, cy + rad2 * 0.9);
+        ctx.lineTo(cx - rad2 * 0.7 + off2 + m2 * rad2 * 0.35, cy - rad2 * 0.9);
+        ctx.stroke();
+      }
       ctx.restore();
-      ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = '#c8e8ff';
+      /* Top highlight arc, bright early, gone late. */
+      ctx.globalAlpha = 0.6 * (1 - t);
+      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (var n = 1; n < 6; n++) { ctx.lineTo(pts[n][0], pts[n][1]); }
-      ctx.closePath();
+      ctx.arc(cx, cy, rad2 * 0.92, -Math.PI * 0.75, -Math.PI * 0.25);
       ctx.stroke();
+      /* Edge: wide glow stroke, then a crisp inner line. */
+      ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * Math.PI);
+      ctx.strokeStyle = '#6ab8ff';
+      ctx.lineWidth = 4;
+      hexPath(ctx, cx, cy, rad2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = '#e8f6ff';
+      ctx.lineWidth = 2;
+      hexPath(ctx, cx, cy, rad2);
+      ctx.stroke();
+      /* Bright nodes on every vertex, pulsing. */
+      ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * Math.PI * 2 + 1);
+      ctx.fillStyle = '#ffffff';
+      for (var n = 0; n < 6; n++) {
+        ctx.beginPath(); ctx.arc(pts[n][0], pts[n][1], 1.8, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.globalAlpha = 1;
     } else {
-      /* Generic burst fallback for any other missing effect image. */
+      /* V43: generic burst fallback for any other missing effect
+       * image. Twelve star sparks fly out on an ease-out with spin,
+       * over a white impact flash and an expanding ring, in the
+       * effect's own two colors, so a missing file still reads as
+       * a burst instead of plain dots. */
       var colors = {
         fx_fire: ['#ff7a2a', '#ffd23a'], fx_fira: ['#ff5a1a', '#ff9a3a'],
         fx_firaga: ['#ff3a1a', '#ffcf5a'], fx_blizzard: ['#bfe8ff', '#ffffff'],
@@ -477,14 +747,22 @@
         fx_holy: ['#ffe98a', '#ffffff'], fx_snare_burst: ['#e8b8ff', '#ffffff']
       };
       var pair = colors[fxName] || ['#ffffff', '#c8c8ff'];
-      for (var m = 0; m < 10; m++) {
-        var ang4 = (m / 10) * Math.PI * 2;
-        var d4 = size * 0.35 * t;
+      if (t < 0.3) {
+        ctx.globalAlpha = 0.55 * (1 - t / 0.3);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cx, cy, size * 0.18, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = (1 - t) * 0.7;
+      ctx.strokeStyle = pair[1];
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, size * (0.1 + easeOutCubic(t) * 0.4), 0, Math.PI * 2); ctx.stroke();
+      for (var m = 0; m < 12; m++) {
+        var ang4 = (m / 12) * Math.PI * 2 + t * 0.4;
+        var d4 = size * 0.35 * easeOutCubic(t);
         ctx.globalAlpha = 1 - t;
-        ctx.fillStyle = (m % 2 === 0) ? pair[0] : pair[1];
-        ctx.beginPath();
-        ctx.arc(cx + Math.cos(ang4) * d4, cy + Math.sin(ang4) * d4, size * 0.07, 0, Math.PI * 2);
-        ctx.fill();
+        var bx = cx + Math.cos(ang4) * d4;
+        var by = cy + Math.sin(ang4) * d4;
+        drawStar(ctx, bx, by, size * 0.07 * (1 - t * 0.4), (m % 2 === 0) ? pair[0] : pair[1], pair[1]);
       }
       ctx.globalAlpha = 1;
     }
@@ -535,6 +813,78 @@
     ctx.strokeStyle = unit.side === 'player' ? '#3a7ae8' : '#e84a3a';
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(sx, sy + 2, 13, 5, 0, 0, Math.PI * 2); ctx.stroke();
+    /* V20 U8/U11: the name label is NOT drawn here any more. It used
+     * to be drawn under the token inside the sprite pass, so a
+     * sprite drawn later (a foe standing in front) covered it, and
+     * only token units got a label at all. Labels are now drawn in
+     * one pass after every unit (drawUnitLabel, called from
+     * drawBottomScreen), so every unit is labelled the same way
+     * and no label can sit under another sprite. */
+    ctx.restore();
+  }
+
+  /* V20 U8/U11: one name label for every unit, drawn after all
+   * sprites so it always sits on top. Same spot the token label
+   * used (just below the sprite, on the ground) and same style
+   * (bold 7px, dark outline, white fill), for token, sheet and
+   * starter units alike. V21: the full name reads. The old rule
+   * cut every name to 12 chars, so a foe on the last column read
+   * "Saltwake Cut" / "Saltwake Loo" instead of Cutthroat /
+   * Lookout. The label is centered on the unit, then shifted
+   * left (or right) into the field when the centered text would
+   * run past an edge; it shrinks to 6px only when the full name
+   * is wider than the field itself, and truncates with "..."
+   * only as a last resort after that. */
+  function drawUnitLabel(ctx, unit, sx, sy, placed) {
+    ctx.save();
+    var label = String(unit.name || 'Unit');
+    ctx.font = 'bold 7px monospace';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#101010';
+    if (ctx.measureText(label).width > SCREEN_W - 4) {
+      ctx.font = 'bold 6px monospace';
+    }
+    while (label.length > 1 && ctx.measureText(label + '...').width > SCREEN_W - 4) {
+      label = label.slice(0, -1);
+    }
+    if (ctx.measureText(label).width > SCREEN_W - 4) { label = label + '...'; }
+    var labelW = ctx.measureText(label).width;
+    var lx = sx;
+    if (lx - labelW / 2 < 2) { lx = 2 + labelW / 2; }
+    if (lx + labelW / 2 > SCREEN_W - 2) { lx = SCREEN_W - 2 - labelW / 2; }
+    /* V35 FIX B3: labels de-collide. Units on adjacent tiles share
+     * nearly the same screen spot, so their labels used to stack on
+     * one line. When the caller passes the placed-label list, this
+     * label shifts down in 13px steps until it clears every placed
+     * label, up to three steps and never past baseline y 146, so it
+     * can never slide under the menu strip. If no down step clears
+     * it, two steps up are tried instead.
+     * V58 BATCH 4: the B3 steps (11px, threshold 10) still left
+     * stacked labels touching, because a 7px bold label with a 3px
+     * outline spans about 10px, and the base offset (sy+14) put the
+     * label top on the sprite's own feet (sprite bottom sy+6).
+     * The base is now sy+18, the step is 13px and the clash
+     * threshold is 12, so stacked labels keep a clear gap and no
+     * label sits on a sprite. */
+    var dy = 0;
+    if (placed) {
+      var shifts = [0, 13, 26, 39, -13, -26];
+      for (var si = 0; si < shifts.length; si++) {
+        var tryY = sy + 18 + shifts[si];
+        if (tryY > 146) { continue; }
+        var clash = false;
+        for (var pi = 0; pi < placed.length; pi++) {
+          var p = placed[pi];
+          if (Math.abs(tryY - p.y) < 12 && lx - labelW / 2 < p.x1 && lx + labelW / 2 > p.x0) { clash = true; break; }
+        }
+        if (!clash) { dy = shifts[si]; break; }
+      }
+      placed.push({ x0: lx - labelW / 2, x1: lx + labelW / 2, y: sy + 18 + dy });
+    }
+    ctx.strokeText(label, lx, sy + 18 + dy);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(label, lx, sy + 18 + dy);
     ctx.restore();
   }
 
@@ -549,6 +899,162 @@
   /* seen, so no call site has to change.                              */
   /* ------------------------------------------------------------------ */
 
+  /* V43: shared hit reaction. A smooth decaying sine shake replaces
+   * the old 60 ms stepped rattle, and the knockback set by
+   * setKnockback pushes the unit away from the attacker and eases
+   * it back over 240 ms. Both sprite draw functions use this, so
+   * starters and non-starters shake the same way. */
+  function hitPoseOffset(unit, now, poseAge) {
+    var p = clamp(poseAge / 300, 0, 1);
+    var decay = 1 - p;
+    var ox = 3 * decay * Math.sin(poseAge * 0.09);
+    var oy = 1.5 * decay * Math.cos(poseAge * 0.07);
+    if (unit.knockT !== undefined) {
+      var kAge = now - unit.knockT;
+      var kp = clamp(kAge / 240, 0, 1);
+      var koff = 5 * (1 - kp) * (1 - kp);
+      ox += (unit.knockDX || 0) * koff;
+      oy += (unit.knockDY || 0) * koff;
+    }
+    return { x: ox, y: oy };
+  }
+
+  /* V43: hit flash envelope. Smooth decay with a shimmer instead of
+   * the old 50 ms hard blink, so the white flash fades instead of
+   * strobing. */
+  function hitFlashAlpha(poseAge) {
+    if (poseAge >= 400) { return 0; }
+    return 0.55 * (1 - poseAge / 400) * (0.75 + 0.25 * Math.sin(poseAge * 0.05));
+  }
+
+  /* V45 gate fix 1: the gate verifier measured no status ring at all
+   * in v42 or v43 (the only ring under a unit was the side ring, rx
+   * 13), and the v43 bubbles and orbit dots were 1.5 to 2 px, too
+   * small to read at play zoom. So every status now gets a big ring
+   * of its own, rx 21 to 23, with a bright arc segment that orbits
+   * it once every 1.26 s, plus a bobbing badge above the head with
+   * the status glyph, and the per-status motion is bigger: poison
+   * bubbles are 2.5 px and rise 22 px, confuse dots are 3 px on a
+   * 14 by 7 orbit with a trailing ghost, blind shades are 20 by 6
+   * with a wider glint and a longer blink. Motion only, no status
+   * does anything different mechanically. rx, ry is the sprite
+   * rect, sx, sy the ground anchor. */
+  function drawStatusFx(ctx, unit, rx, ry, sx, sy, now) {
+    if (!unit.status) { return; }
+    var ph = unitPhase(unit);
+    var st = String(unit.status).toLowerCase();
+    var col = '#ff7ae8';
+    var dark = '#5a1040';
+    var glyph = '!';
+    var glyphCol = '#ffffff';
+    if (st === 'poison') { col = '#3ae84a'; dark = '#1a7a24'; glyph = 'P'; }
+    else if (st === 'confuse') { col = '#c88aff'; dark = '#4a1a7a'; glyph = '?'; }
+    else if (st === 'blind') { col = '#c8c8d8'; dark = '#202020'; glyph = 'X'; }
+    /* Big status ring, clearly larger than the side ring (rx 13) and
+     * the active gold ring (rx 15). It breathes in radius and alpha,
+     * phased per unit, so it never sits flat. Only the front half
+     * is drawn: the clip hides the back half behind the unit, the
+     * same way the side ring reads, so the ring never paints a
+     * white bar across the sprite. */
+    var ringPulse = Math.sin(now / 300 + ph);
+    var ringRx = 21 + 2 * ringPulse;
+    var ringRy = 8 + 1 * ringPulse;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, sy + 2, SCREEN_W, SCREEN_H);
+    ctx.clip();
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(now / 350 + ph);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(sx, sy + 2, ringRx, ringRy, 0, 0, Math.PI * 2); ctx.stroke();
+    /* Bright arc segment riding the ring, one full orbit every
+     * 1.26 s, so the ring itself visibly moves even at a glance.
+     * It vanishes behind the unit at the back of the ring and
+     * reappears at the front. */
+    var oa = now / 200 + ph;
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(sx, sy + 2, ringRx, ringRy, 0, oa, oa + 1.1); ctx.stroke();
+    ctx.restore();
+    /* Status badge above the head: a bobbing, pulsing disc with the
+     * status glyph, clear of the HP bar drawn later at sy - 38. */
+    var badgeY = sy - 48 + Math.sin(now / 320 + ph) * 2;
+    var badgeR = 6 + 0.8 * Math.sin(now / 280 + ph);
+    ctx.save();
+    ctx.fillStyle = dark;
+    ctx.beginPath(); ctx.arc(sx, badgeY, badgeR, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx, badgeY, badgeR, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = glyphCol;
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(glyph, sx, badgeY + 0.5);
+    ctx.restore();
+    if (st === 'poison') {
+      ctx.save();
+      ctx.globalAlpha = 0.30 + 0.25 * Math.sin(now / 200 + ph);
+      ctx.fillStyle = '#3ac84a';
+      ctx.fillRect(rx, ry, FRAME_W, FRAME_H);
+      ctx.restore();
+      for (var i = 0; i < 5; i++) {
+        var bt = ((now / 700) + i * 0.2) % 1;
+        var bx = sx - 10 + i * 5 + Math.sin(now / 300 + i) * 3;
+        var by = sy - 8 - bt * 22;
+        ctx.save();
+        ctx.globalAlpha = (1 - bt) * 0.9;
+        ctx.fillStyle = '#3ae84a';
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = (1 - bt) * 0.9;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(bx - 0.8, by - 0.8, 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    if (st === 'confuse') {
+      for (var j = 0; j < 3; j++) {
+        var ca = now / 220 + j * 2.094 + ph;
+        ctx.save();
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = '#c88aff';
+        ctx.beginPath();
+        ctx.arc(sx + Math.cos(ca - 0.6) * 14, sy - 18 + Math.sin(ca - 0.6) * 7, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = 0.55 + 0.35 * Math.sin(now / 250 + j);
+        ctx.fillStyle = '#c88aff';
+        ctx.beginPath();
+        ctx.arc(sx + Math.cos(ca) * 14, sy - 18 + Math.sin(ca) * 7, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    if (st === 'blind') {
+      ctx.save();
+      ctx.fillStyle = '#202020';
+      ctx.fillRect(sx - 10, sy - 21, 20, 6);
+      var glintX = sx - 10 + ((now / 500) % 1) * 20;
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fillRect(glintX, sy - 21, 5, 6);
+      /* Eye dots blink shut for a longer beat every 900 ms. */
+      if ((now % 900) >= 250) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx - 8, sy - 20, 4, 3);
+        ctx.fillRect(sx + 4, sy - 20, 4, 3);
+      }
+      ctx.restore();
+    }
+  }
+
   function drawStarterSprite(ctx, unit, sx, sy, pose, now) {
     var img = unit.sheetImg || loadImage('ow_puk.png');
     var dx = 0, dy = 0, bob = 0, rot = 0, alpha = 1, col = 0;
@@ -557,16 +1063,26 @@
       enterP = clamp((now - unit.enterT) / 600, 0, 1);
       if (enterP < 1) { dy = -30 * (1 - enterP) * (1 - enterP); }
     }
+    /* V43: landing squash. For 180 ms after the enter drop lands,
+     * the sprite squashes wide and short, then springs back. */
+    var landSquash = 0;
+    if (unit.enterT !== undefined) {
+      var landAge = now - (unit.enterT + 600);
+      if (landAge >= 0 && landAge < 180) { landSquash = Math.sin(landAge / 180 * Math.PI); }
+    }
     var poseAge = now - (unit.poseT || now);
     if (pose === POSE.IDLE) {
-      bob = Math.round(Math.sin(now / 280) * 1.5);
+      /* V43: smooth phased sine bob, slower and deeper than the
+       * old 280 ms bob, phased per unit so the field never bobs
+       * in lockstep. */
+      bob = Math.sin((now + unitPhase(unit)) / 320) * 1.5;
       col = 0;
     } else if (pose === POSE.WALK) {
       col = [0, 1, 2, 1][Math.floor(now / 140) % 4];
       bob = (col === 1) ? -1 : 0;
     } else if (pose === POSE.ATTACK || pose === POSE.CAST) {
       var ap = clamp(poseAge / 220, 0, 1);
-      var lunge = Math.round(8 * Math.sin(ap * Math.PI));
+      var lunge = Math.round(lungeProfile(ap));
       if (unit.facing === DIR.RIGHT) { dx = lunge; }
       else if (unit.facing === DIR.LEFT) { dx = -lunge; }
       else if (unit.facing === DIR.DOWN) { dy += Math.round(lunge * 0.5); }
@@ -575,29 +1091,38 @@
     } else if (pose === POSE.HIT) {
       var hp = clamp(poseAge / 300, 0, 1);
       if (hp < 1) {
-        dx = (Math.floor(now / 60) % 2 === 0) ? 2 : -2;
+        var ho = hitPoseOffset(unit, now, poseAge);
+        dx = ho.x;
+        dy += ho.y;
         col = 1;
       } else {
         /* Hit reaction over: settle back to the idle bob until this
          * unit acts again (nothing resets the pose for it). */
-        bob = Math.round(Math.sin(now / 280) * 1.5);
+        bob = Math.sin((now + unitPhase(unit)) / 320) * 1.5;
         col = 0;
       }
     } else if (pose === POSE.KO) {
       var kp = clamp((now - (unit.faintT || now)) / 600, 0, 1);
-      rot = -Math.PI / 2 * kp;
-      dy += Math.round(6 * kp);
+      /* V43: the tip over eases out, overshoots a few degrees past
+       * flat, then settles, instead of rotating at a flat rate. */
+      if (kp < 0.7) { rot = -Math.PI / 2 * easeOutCubic(kp / 0.7); }
+      else { rot = -Math.PI / 2 + 0.12 * Math.sin((kp - 0.7) / 0.3 * Math.PI); }
+      dy += Math.round(6 * easeOutCubic(kp));
       alpha = 1 - 0.25 * kp;
       col = 0;
     }
-    /* Ground shadow, grows in as the starter lands from the enter drop. */
+    /* Ground shadow, grows in as the starter lands from the enter drop.
+     * V43: the shadow narrows as the sprite bobs up, so the unit reads
+     * as leaving the ground instead of floating on a fixed blob. */
     ctx.save();
     ctx.globalAlpha = 0.30 * enterP;
     ctx.fillStyle = '#000000';
-    ctx.beginPath(); ctx.ellipse(sx, sy + 2, 11, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx, sy + 2, Math.max(6, 11 + bob * 0.8), 4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    /* Side ring, same as the token: blue for the party, red for foes. */
+    /* Side ring, same as the token: blue for the party, red for foes.
+     * V43: the ring breathes gently instead of sitting flat. */
     ctx.save();
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin((now + unitPhase(unit)) / 500);
     ctx.strokeStyle = unit.side === 'player' ? '#3a7ae8' : '#e84a3a';
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(sx, sy + 2, 13, 5, 0, 0, Math.PI * 2); ctx.stroke();
@@ -611,32 +1136,76 @@
     if (unit.facing === DIR.LEFT) { row = DIR.RIGHT; mirror = true; }
     var cx = sx + dx;
     var cy = sy + dy + bob;
+    /* V43: lunge speed streaks. Three short lines trail behind a
+     * lunging sprite, fading as the lunge peaks. */
+    if ((pose === POSE.ATTACK || pose === POSE.CAST) && ap !== undefined && ap > 0.25 && ap < 1) {
+      var streakA = (1 - ap) * 0.5;
+      var sdx = 0, sdy = 0;
+      if (unit.facing === DIR.RIGHT) { sdx = -1; }
+      else if (unit.facing === DIR.LEFT) { sdx = 1; }
+      else if (unit.facing === DIR.DOWN) { sdy = -1; }
+      else { sdy = 1; }
+      ctx.save();
+      ctx.globalAlpha = streakA;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      for (var si = 0; si < 3; si++) {
+        var offX = sdx * (6 + si * 4);
+        var offY = sdy * (6 + si * 4) + (si - 1) * 6;
+        ctx.beginPath();
+        ctx.moveTo(cx + offX, cy - 10 + offY);
+        ctx.lineTo(cx + offX + sdx * 5, cy - 10 + offY + sdy * 5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(cx, cy - 10);
     if (rot !== 0) { ctx.rotate(rot); }
-    if (mirror) { ctx.scale(-1, 1); }
+    ctx.scale(mirror ? -(1 + landSquash * 0.12) : (1 + landSquash * 0.12), 1 - landSquash * 0.18);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, col * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H, -FRAME_W / 2, -FRAME_H / 2, FRAME_W, FRAME_H);
     ctx.restore();
-    /* Hit flash: white blink while the hit reaction shakes. */
-    if (pose === POSE.HIT && poseAge < 300 && Math.floor(now / 60) % 2 === 0) {
-      ctx.save();
-      ctx.globalAlpha = 0.35;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx - FRAME_W / 2, cy - FRAME_H + 6, FRAME_W, FRAME_H);
-      ctx.restore();
+    /* Hit flash: white blink while the hit reaction shakes. V12: a
+     * longer, brighter blink so the hit reads at a glance. V43: a
+     * smooth decaying envelope replaces the 50 ms hard strobe. */
+    if (pose === POSE.HIT) {
+      var fa = hitFlashAlpha(poseAge);
+      if (fa > 0) {
+        ctx.save();
+        ctx.globalAlpha = fa;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx - FRAME_W / 2, cy - FRAME_H + 6, FRAME_W, FRAME_H);
+        ctx.restore();
+      }
     }
+    drawStatusFx(ctx, unit, cx - FRAME_W / 2, cy - FRAME_H + 6, cx, cy, now);
   }
 
   function drawUnitSprite(ctx, unit, sx, sy, frame, now) {
     if (unit.starterSprite) { drawStarterSprite(ctx, unit, sx, sy, frame, now); return; }
-    var bob = (frame === POSE.IDLE) ? ((Math.floor(now / 500) % 2 === 0) ? 0 : -1) : 0;
+    /* V43: smooth phased sine bob replaces the old 500 ms two-step
+     * toggle, so non-starters breathe instead of ticking. */
+    var bob = (frame === POSE.IDLE) ? Math.sin((now + unitPhase(unit)) / 300) : 0;
+    var poseAge = now - (unit.poseT || now);
     var img = unit.sheetImg;
     if (!img || img._fed13Missing || !img.complete || img.naturalWidth === 0) {
       drawUnitToken(ctx, unit, sx, sy, bob);
       return;
     }
+    /* V11: ground shadow and side ring on every unit, so units read
+     * clearly against the richer field. Blue ring for the party,
+     * red ring for foes, same as the starter sprites. V43: the
+     * shadow narrows as the sprite bobs up, and the ring breathes. */
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.30)';
+    ctx.beginPath(); ctx.ellipse(sx, sy + 2, Math.max(6, 11 + bob * 0.8), 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin((now + unitPhase(unit)) / 500);
+    ctx.strokeStyle = unit.side === 'player' ? '#3a7ae8' : '#e84a3a';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(sx, sy + 2, 13, 5, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
     /* Sheet layout: rows are directions, columns are poses. A sheet
      * shorter than 6 columns falls back to the idle column. */
     var cols = Math.max(1, Math.floor(img.naturalWidth / FRAME_W));
@@ -645,8 +1214,49 @@
     var row = Math.min(unit.facing, rows - 1);
     var mirror = false;
     if (unit.facing === DIR.LEFT && rows < 4) { row = DIR.RIGHT; mirror = true; }
-    var dx = sx - FRAME_W / 2;
-    var dy = sy - FRAME_H + 6 + bob;
+    /* V11: attack lunge toward the facing, same 8px lunge the starter
+     * sprites already play, so Bondkin and foes lunge too. V43: the
+     * lunge winds back first, then snaps out, and a hit shakes the
+     * whole sprite on a smooth decaying sine with knockback, so
+     * non-starters finally move when they are hit. */
+    var lungeX = 0, lungeY = 0;
+    var lap = 0;
+    if (frame === POSE.ATTACK || frame === POSE.CAST) {
+      lap = clamp(poseAge / 220, 0, 1);
+      var lunge = Math.round(lungeProfile(lap));
+      if (unit.facing === DIR.RIGHT) { lungeX = lunge; }
+      else if (unit.facing === DIR.LEFT) { lungeX = -lunge; }
+      else if (unit.facing === DIR.DOWN) { lungeY = Math.round(lunge * 0.5); }
+      else { lungeY = -Math.round(lunge * 0.5); }
+    }
+    var hitOff = { x: 0, y: 0 };
+    if (frame === POSE.HIT && poseAge < 300) {
+      hitOff = hitPoseOffset(unit, now, poseAge);
+    }
+    var dx = sx - FRAME_W / 2 + lungeX + hitOff.x;
+    var dy = sy - FRAME_H + 6 + bob + lungeY + hitOff.y;
+    /* V43: lunge speed streaks trailing behind the sprite. */
+    if ((frame === POSE.ATTACK || frame === POSE.CAST) && lap > 0.25 && lap < 1) {
+      var streakA = (1 - lap) * 0.5;
+      var sdx = 0, sdy = 0;
+      if (unit.facing === DIR.RIGHT) { sdx = -1; }
+      else if (unit.facing === DIR.LEFT) { sdx = 1; }
+      else if (unit.facing === DIR.DOWN) { sdy = -1; }
+      else { sdy = 1; }
+      ctx.save();
+      ctx.globalAlpha = streakA;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      for (var si = 0; si < 3; si++) {
+        var offX = sdx * (6 + si * 4);
+        var offY = sdy * (6 + si * 4) + (si - 1) * 6;
+        ctx.beginPath();
+        ctx.moveTo(sx + offX, sy - 10 + offY);
+        ctx.lineTo(sx + offX + sdx * 5, sy - 10 + offY + sdy * 5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     ctx.save();
     if (mirror) {
       ctx.translate(sx * 2, 0);
@@ -655,24 +1265,24 @@
     ctx.drawImage(img, col * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H,
       dx, dy, FRAME_W, FRAME_H);
     ctx.restore();
-    /* Status visuals, FFTA2 language. */
-    if (unit.status === 'poison' && Math.floor(now / 300) % 2 === 0) {
-      ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = '#3ac84a';
-      ctx.fillRect(dx, dy, FRAME_W, FRAME_H); ctx.restore();
+    /* V11: hit flash on every unit, not only starters. V12: longer
+     * and brighter, so the hit reads at a glance. V43: smooth
+     * decaying envelope instead of the 50 ms strobe. */
+    if (frame === POSE.HIT) {
+      var fa = hitFlashAlpha(poseAge);
+      if (fa > 0) {
+        ctx.save();
+        ctx.globalAlpha = fa;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(dx, dy, FRAME_W, FRAME_H);
+        ctx.restore();
+      }
     }
-    if (unit.status === 'confuse' && Math.floor(now / 300) % 2 === 0) {
-      ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = '#a84ae8';
-      ctx.fillRect(dx, dy, FRAME_W, FRAME_H); ctx.restore();
-    }
-    if (unit.status === 'blind') {
-      ctx.save();
-      ctx.fillStyle = '#202020';
-      ctx.fillRect(sx - 7, sy - 20, 14, 4);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(sx - 6, sy - 20, 3, 2);
-      ctx.fillRect(sx + 3, sy - 20, 3, 2);
-      ctx.restore();
-    }
+    /* V43: status visuals that move: poison bubbles, confuse orbit,
+     * blind glint and blink. V45 gate fix 1: bigger bubbles, dots
+     * and shades on a big status ring with an orbiting arc and a
+     * glyph badge. See drawStatusFx. */
+    drawStatusFx(ctx, unit, dx, dy, sx, sy, now);
   }
 
   /* ------------------------------------------------------------------ */
@@ -696,7 +1306,17 @@
       hp: def.hp || 30,
       maxHp: def.maxHp || def.hp || 30,
       dispHp: def.hp || 30,
+      /* V43: the pale ghost bar trails the displayed HP and catches
+       * up slower, so a big hit leaves a fading white wake on the
+       * bar instead of a single snapping edge. */
+      dispHpGhost: def.hp || 30,
       mp: 0,
+      /* V12 FIXPASS: the unit carries its own MP max. The old panel
+       * read a global 99 placeholder; mpMax is 20 by default (two
+       * turns of gain, enough for the 18 MP top spell) and a def
+       * can set its own. */
+      mpMax: (def.mpMax !== undefined && def.mpMax !== null) ? def.mpMax : MP_MAX,
+      level: def.level || null,
       speed: def.speed || 7,
       atk: def.atk || 7,
       def: def.def || 2,
@@ -716,6 +1336,8 @@
       enterT: undefined, /* battle clock when the unit stepped on field */
       fainting: false, /* starter Wildlife only: faint animation still playing */
       faintT: 0,
+      fading: false, /* V12: every KO unit fades out over 600ms, not just starters */
+      slide: null, /* V12: active glide { fx, fy, tx, ty, t, dur, finish } or null */
       px: 0, py: 0, /* animated pixel position */
       spells: def.spells || ['Fire', 'Cure']
     };
@@ -730,9 +1352,105 @@
       u.sheetImg = loadSheet(starterSheet);
       u.starterSprite = true;
     }
+    /* V12: a Ghoul with no color passed in gets a pale ghost purple,
+     * never the default field green, so even the token fallback
+     * reads apart from the grass. */
+    if (u.name === 'Ghoul' && !def.color) { u.color = '#9a8ab8'; u.accent = '#e8e0f0'; }
     var p = tileToScreen(u.x, u.y);
     u.px = p.x; u.py = p.y;
     return u;
+  }
+
+  /* V38 CANONICAL MAX HP (M3/L2): the same tables and formula as
+   * battle1v1.js, kept identical there. maxHp = lv1Base + 4 *
+   * (level - 1). The grid used to give Whelp a flat 36, the party
+   * 20 at Lv 3 and 1v1 32 at Lv 5; the canonical Whelp is 28 at
+   * Lv 5. Bondkin Lv 1 bases are their BLOODLINES hp minus 16, so
+   * their Lv 5 HP here is unchanged (Elf 34, Puffkin 38, Elderkin
+   * 42, Harefolk 30, Drakescale 40). Both grid rosters below are
+   * story-path Lv 5 parties, so they build at level 5. */
+  var GRID_WILDLIFE_LV1_BASE = { Whelp: 12, Puk: 10, Mandragora: 14, Ghoul: 10, Slime: 16, Goblin: 12, Defender: 14, Maren: 74 };
+  function canonicalWildlifeMaxHp(name, level) {
+    var lv = Math.max(1, level || 1);
+    var base = GRID_WILDLIFE_LV1_BASE[name];
+    if (typeof base !== 'number') { return 12 + 4 * (lv - 1); }
+    return base + 4 * (lv - 1);
+  }
+  function canonicalBondkinMaxHp(bloodId, level) {
+    var lv = Math.max(1, level || 1);
+    var blood = BLOODLINES[bloodId] || BLOODLINES.elf;
+    return (blood.hp - 16) + 4 * (lv - 1);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* V48 M1: the grid fights with the REAL party, not a fresh Lv 5     */
+  /* snapshot. The roster builders used to rebuild the Wildlife and    */
+  /* the arc Bondkin at canonical Lv 5 full HP, so a Lv 3 Whelp at     */
+  /* 20/20 (or 0/20 after fainting on the road) entered the grid at    */
+  /* 28/28, and grid damage never flowed back to the roster. The live  */
+  /* party lives on FED13.state.party (the same object the engine and  */
+  /* 1v1 read and write), so the grid reads it here and writes grid    */
+  /* damage back in persistGridToParty at the end of the battle.        */
+  /* A member with no live party entry (the arc Bondkin before she     */
+  /* joins, a standalone grid with no engine state) keeps the old      */
+  /* canonical Lv 5 build, so nothing changes for those paths.         */
+  /* ------------------------------------------------------------------ */
+
+  function livePartyEntry(kind, name, bloodId) {
+    var st = null;
+    try { st = (typeof FED13 !== 'undefined' && FED13.state) || null; } catch (e) { st = null; }
+    if (!st || !st.party || !st.party.length) { return null; }
+    var wantKind = String(kind || '').toLowerCase();
+    var wantName = String(name || '').toLowerCase();
+    var wantBlood = String(bloodId || '').toLowerCase();
+    for (var i = 0; i < st.party.length; i++) {
+      var p = st.party[i];
+      if (!p) { continue; }
+      if (String(p.kind || '').toLowerCase() !== wantKind) { continue; }
+      if (wantKind === 'wildlife') {
+        if (String(p.name || '').toLowerCase() === wantName) { return p; }
+      } else if (wantKind === 'bondkin') {
+        if (wantName && String(p.name || '').toLowerCase() === wantName) { return p; }
+        if (wantBlood && String(p.bloodlineId || p.bloodline || '').toLowerCase() === wantBlood) { return p; }
+      }
+    }
+    return null;
+  }
+
+  /* Copy a live party entry onto a fresh grid unit. Returns 'live'
+   * when the entry was applied, 'revived' when the entry was fainted
+   * and came back at full HP, null when there was no entry.
+   * DECIDED RULE (V48 M1): a fainted member is revived to FULL HP at
+   * grid entry, and the revive is written back to the roster (and
+   * saved) at once, so grid and party screen agree. The alternatives
+   * were healed-to-1 and benched: both leave the lengthened trial to
+   * a solo Bondkin, which no winnability sim covers, while the full
+   * revive keeps the trial sim (run at full HP for every story-path
+   * party) exact. It also upholds V46 FIX 1, never open a grid
+   * battle on a fainted lead, by construction, and mirrors the
+   * decided V38 loss rule that a loss never leaves a fainted member
+   * at 0 HP in the party record. Healthy members keep their real HP:
+   * only the fainted are revived, nobody is healed for free. */
+  function applyLiveParty(unit, entry, canonicalMaxHp) {
+    if (!unit || !entry) { return null; }
+    var lv = (typeof entry.level === 'number' && entry.level >= 1) ? entry.level : unit.level;
+    var maxHp = (typeof entry.maxHp === 'number' && entry.maxHp > 0) ? entry.maxHp : canonicalMaxHp;
+    var hp = (typeof entry.hp === 'number') ? entry.hp : maxHp;
+    var revived = false;
+    if (hp <= 0) {
+      hp = maxHp;
+      revived = true;
+      entry.hp = maxHp;
+      entry.maxHp = maxHp;
+      try { if (typeof FED13.saveGame === 'function') { FED13.saveGame(); } } catch (e) {}
+    }
+    unit.level = lv;
+    unit.maxHp = maxHp;
+    unit.hp = Math.max(0, Math.min(hp, maxHp));
+    unit.dispHp = unit.hp;
+    unit.dispHpGhost = unit.hp;
+    if (revived) { unit._gridRevived = true; }
+    return revived ? 'revived' : 'live';
   }
 
   function makeFirstGridRoster(cfg) {
@@ -745,7 +1463,7 @@
     var wildlife = makeUnit({
       name: starter.name, kind: 'Wildlife', side: 'player',
       x: 0, y: 2, facing: DIR.RIGHT,
-      hp: starter.hp, speed: starter.speed, atk: starter.atk, move: starter.move,
+      hp: canonicalWildlifeMaxHp(starter.name, 5), level: 5, speed: starter.speed, atk: starter.atk, move: starter.move,
       color: starter.color, accent: starter.accent,
       sheet: cfg.starterSprite || starter.sheet || null,
       spells: ['Tackle']
@@ -756,27 +1474,41 @@
       name: bondkinName, kind: 'Bondkin', bloodline: blood.id,
       totem: blood.totem, job: blood.job, side: 'player',
       x: 0, y: 3, facing: DIR.RIGHT,
-      hp: blood.hp, speed: blood.speed, atk: blood.atk, move: blood.move,
+      hp: canonicalBondkinMaxHp(blood.id, 5), level: 5, speed: blood.speed, atk: blood.atk, move: blood.move,
       color: blood.color, accent: blood.accent, sheet: blood.sheet,
-      spells: ['Fire', 'Cure']
+      /* V14 LEAF CUT: the Elf Bondkin carries her signature move. */
+      spells: blood.id === 'elf' ? ['Fire', 'Cure', 'Leaf Cut'] : ['Fire', 'Cure']
     });
     bondkin.offField = true;
 
+    /* V48 M1: fight with the real party when it exists. The arc
+     * Bondkin has not joined yet at the first grid, so she usually
+     * has no live entry and keeps the canonical Lv 5 build. */
+    var liveW = livePartyEntry('wildlife', starter.name);
+    applyLiveParty(wildlife, liveW, canonicalWildlifeMaxHp(starter.name, (liveW && liveW.level) || 5));
+    var liveB = livePartyEntry('bondkin', bondkinName, blood.id);
+    applyLiveParty(bondkin, liveB, canonicalBondkinMaxHp(blood.id, (liveB && liveB.level) || 5));
+
+    /* V19 CATEGORY VERBS: the Saltwake pirates are human, so their
+     * kind is Mankind, not Wildlife. They keep their jobs; Wildlife
+     * never has a job, per the Grimoire. */
     var foeA = makeUnit({
-      name: ENEMIES.saltwake_a.name, kind: 'Wildlife', side: 'enemy',
+      name: ENEMIES.saltwake_a.name, kind: 'Mankind', side: 'enemy',
       x: 5, y: 1, facing: DIR.LEFT,
       hp: ENEMIES.saltwake_a.hp, speed: ENEMIES.saltwake_a.speed,
       atk: ENEMIES.saltwake_a.atk, move: ENEMIES.saltwake_a.move,
       color: ENEMIES.saltwake_a.color, accent: ENEMIES.saltwake_a.accent,
-      sheet: ENEMIES.saltwake_a.sheet, spells: []
+      sheet: ENEMIES.saltwake_a.sheet, spells: [],
+      job: ENEMIES.saltwake_a.job
     });
     var foeB = makeUnit({
-      name: ENEMIES.saltwake_b.name, kind: 'Wildlife', side: 'enemy',
+      name: ENEMIES.saltwake_b.name, kind: 'Mankind', side: 'enemy',
       x: 5, y: 4, facing: DIR.LEFT,
       hp: ENEMIES.saltwake_b.hp, speed: ENEMIES.saltwake_b.speed,
       atk: ENEMIES.saltwake_b.atk, move: ENEMIES.saltwake_b.move,
       color: ENEMIES.saltwake_b.color, accent: ENEMIES.saltwake_b.accent,
-      sheet: ENEMIES.saltwake_b.sheet, spells: []
+      sheet: ENEMIES.saltwake_b.sheet, spells: [],
+      job: ENEMIES.saltwake_b.job
     });
     return { playerName: playerName, wildlife: wildlife, bondkin: bondkin, foes: [foeA, foeB] };
   }
@@ -784,10 +1516,10 @@
   /* ------------------------------------------------------------------ */
   /* Cold open grid roster: three defenders against Maren alone.      */
   /* COLD OPEN POLISH (adv-coldopen): only built when config.coldOpen */
-  /* is set, which nothing in the current build sets. The defenders   */
-  /* are plain Mankind tokens with no sheet, Maren fights on her grid */
-  /* sheet g_maren.png. The scripted loss itself lives in the 1v1     */
-  /* cold open battle, not here.                                       */
+  /* is set, which nothing in the current build sets. The defenders
+   * fight on the v13 grid sheet g_defender.png, Maren fights on her
+   * grid sheet g_maren.png. The scripted loss itself lives in the 1v1
+   * cold open battle, not here.                                       */
   /* ------------------------------------------------------------------ */
 
   function makeColdOpenGridRoster(cfg) {
@@ -800,7 +1532,7 @@
         x: spots[i].x, y: spots[i].y, facing: DIR.RIGHT,
         hp: 20, speed: 7, atk: 6, move: 4,
         color: '#2848c8', accent: '#a8c8f0',
-        sheet: null, spells: []
+        sheet: 'g_defender.png', spells: []
       }));
     }
     var maren = makeUnit({
@@ -825,15 +1557,17 @@
   /* player units reuse the first grid roster stats. Maren reuses her  */
   /* grid stats (speed 10, atk 12) from ENEMIES.maren.                 */
   /* DRAFT FOR GIT-FED REVISION: the design sets no trial level or HP  */
-  /* for Maren, so the trial Maren fights at 60 HP. 60 is the smallest */
-  /* round number that sims 100 percent winnable for every straight    */
-  /* story-path Lv 5 party (all 3 starters x all 5 arc bloodlines,    */
-  /* simple attack and Fire play); her grid HP 90 stays untouched for  */
-  /* the cold open staging roster, and the 1v1 Maren species HP is     */
-  /* untouched.                                                         */
+  /* for Maren. V48 L1: the trial Maren fights at 80 HP, up from 60,  */
+  /* so the trial lasts at least 3 rounds instead of 2. 60 died in 2   */
+  /* rounds on every live path (about 15 damage per player turn, two   */
+  /* turns a round); 80 needs about five and a half turns, which is    */
+  /* three rounds, while Maren still falls before she can kill both    */
+  /* party members (she lands about 14-16 a hit, once a round). Her    */
+  /* grid HP 90 stays untouched for the cold open staging roster, and  */
+  /* the 1v1 Maren species HP is untouched.                             */
   /* ------------------------------------------------------------------ */
 
-  var TRIAL_BATTLE_1_MAREN_HP = 60;
+  var TRIAL_BATTLE_1_MAREN_HP = 80;
 
   function makeTrialBattleRoster(cfg) {
     cfg = cfg || {};
@@ -842,22 +1576,42 @@
     var bondkinName = cfg.bondkinName || BONDIN_NAMES[blood.id];
     var playerName = cfg.playerName || 'Trainer';
 
+    /* V35 FIX B3: the trial party deploys SPREAD OUT, not stacked.
+     * Wildlife at (0,1) and Bondkin at (0,5) sit at opposite ends
+     * of the near edge, so when Maren closes in on her first turn
+     * she can only reach one of them. Before, both stood at (0,2)
+     * and (0,3) with Maren landing at (1,2) between them, and all
+     * three sprites and labels merged into one unreadable blob. */
     var wildlife = makeUnit({
       name: starter.name, kind: 'Wildlife', side: 'player',
-      x: 0, y: 2, facing: DIR.RIGHT,
-      hp: starter.hp, speed: starter.speed, atk: starter.atk, move: starter.move,
+      x: 0, y: 1, facing: DIR.RIGHT,
+      hp: canonicalWildlifeMaxHp(starter.name, 5), level: 5, speed: starter.speed, atk: starter.atk, move: starter.move,
       color: starter.color, accent: starter.accent,
       sheet: cfg.starterSprite || starter.sheet || null,
       spells: ['Tackle']
     });
-    var bondkin = makeUnit({
-      name: bondkinName, kind: 'Bondkin', bloodline: blood.id,
-      totem: blood.totem, job: blood.job, side: 'player',
-      x: 0, y: 3, facing: DIR.RIGHT,
-      hp: blood.hp, speed: blood.speed, atk: blood.atk, move: blood.move,
-      color: blood.color, accent: blood.accent, sheet: blood.sheet,
-      spells: ['Fire', 'Cure']
-    });
+    var bondkin = null;
+    /* V58 S1: the trial deploys ONLY the live party. After a
+     * declined ask the party holds no Bondkin, so there is no
+     * Bondkin unit: Trial Battle 1 is Whelp solo. A live Bondkin
+     * entry deploys exactly as before. With no live party at all
+     * (a standalone grid with no engine state) the canonical Lv 5
+     * Bondkin still deploys, the old fallback, so nothing changes
+     * for those paths. */
+    var liveParty = null;
+    try { liveParty = (typeof FED13 !== 'undefined' && FED13.state && FED13.state.party) || null; } catch (e) { liveParty = null; }
+    var liveB = livePartyEntry('bondkin', bondkinName, blood.id);
+    if (liveB || !liveParty || !liveParty.length) {
+      bondkin = makeUnit({
+        name: bondkinName, kind: 'Bondkin', bloodline: blood.id,
+        totem: blood.totem, job: blood.job, side: 'player',
+        x: 0, y: 5, facing: DIR.RIGHT,
+        hp: canonicalBondkinMaxHp(blood.id, 5), level: 5, speed: blood.speed, atk: blood.atk, move: blood.move,
+        color: blood.color, accent: blood.accent, sheet: blood.sheet,
+        /* V14 LEAF CUT: the Elf Bondkin carries her signature move. */
+        spells: blood.id === 'elf' ? ['Fire', 'Cure', 'Leaf Cut'] : ['Fire', 'Cure']
+      });
+    }
     var maren = makeUnit({
       name: ENEMIES.maren.name, kind: 'Mankind', side: 'enemy',
       x: 5, y: 2, facing: DIR.LEFT,
@@ -866,6 +1620,20 @@
       color: ENEMIES.maren.color, accent: ENEMIES.maren.accent,
       sheet: ENEMIES.maren.sheet
     });
+    /* V48 M1: fight with the real party when it exists. By the
+     * trial both the Wildlife and the arc Bondkin are party members,
+     * so both come in at their real level and HP. V58 S1: after a
+     * decline there is no Bondkin unit to apply, so the apply and
+     * the step-in below both skip it. */
+    var liveW = livePartyEntry('wildlife', starter.name);
+    applyLiveParty(wildlife, liveW, canonicalWildlifeMaxHp(starter.name, (liveW && liveW.level) || 5));
+    if (bondkin) {
+      applyLiveParty(bondkin, liveB, canonicalBondkinMaxHp(blood.id, (liveB && liveB.level) || 5));
+    }
+    /* V33: all three step in during runTrialEntrance, before deployment. */
+    wildlife.offField = true;
+    if (bondkin) { bondkin.offField = true; }
+    maren.offField = true;
     return { playerName: playerName, wildlife: wildlife, bondkin: bondkin, maren: maren };
   }
 
@@ -873,14 +1641,60 @@
   /* Battle state                                                        */
   /* ------------------------------------------------------------------ */
 
+  /* V19: honor staged foes. The player side stays the first-grid
+   * side (hatched Wildlife + arc Bondkin); only the foe side is
+   * swapped. The first-grid script and asking scene still run,
+   * and their dialogue still names the Saltwake.
+   * V26: a staged starter foe fights on its grid sheet (g_whelp,
+   * g_puk, g_mandragora from STARTERS), not its overworld sheet.
+   * makeUnit gives an explicit sheet priority over the
+   * STARTER_SHEETS ow_ fallback, so passing starter.sheet here
+   * is the whole switch. A staged Ghoul has no starter entry and
+   * still falls back to its ow_ghoul.png sheet, as before. */
+  var STAGED_FOE_SPOTS = [{ x: 5, y: 1 }, { x: 5, y: 4 }, { x: 5, y: 2 }, { x: 4, y: 0 }, { x: 4, y: 5 }, { x: 5, y: 0 }];
+  function makeStagedFoe(spec, index) {
+    spec = spec || {};
+    var name = spec.name || spec.species || 'Foe';
+    var starter = STARTERS[String(name).toLowerCase()] || null;
+    var spot = STAGED_FOE_SPOTS[index % STAGED_FOE_SPOTS.length];
+    return makeUnit({
+      name: name, kind: spec.kind || 'Wildlife', side: 'enemy',
+      x: (spec.x !== undefined) ? spec.x : spot.x,
+      y: (spec.y !== undefined) ? spec.y : spot.y,
+      facing: DIR.LEFT,
+      /* V38 M3/L2: a staged starter foe fights at the canonical HP
+       * for its level, not the old flat starter HP. */
+      hp: spec.hp || (starter ? canonicalWildlifeMaxHp(name, spec.level || 5) : 30),
+      level: spec.level || 5,
+      speed: spec.speed || (starter ? starter.speed : 7),
+      atk: spec.atk || (starter ? starter.atk : 7),
+      move: spec.move || (starter ? starter.move : 4),
+      color: spec.color || (starter ? starter.color : undefined),
+      accent: spec.accent || (starter ? starter.accent : undefined),
+      sheet: spec.sheet || (starter ? starter.sheet : null),
+      spells: spec.spells || []
+    });
+  }
+
   function newBattle(cfg, onEnd) {
     var roster = null;
     var units = [];
     if (cfg && cfg.units && cfg.units.length) {
       units = cfg.units.map(makeUnit);
+    } else if (cfg && cfg.foes && cfg.foes.length) {
+      /* V19: honor staged foes. The player side stays the first-grid
+       * side (hatched Wildlife + arc Bondkin); only the foe side is
+       * swapped. The first-grid script and asking scene still run,
+       * and their dialogue still names the Saltwake. */
+      roster = makeFirstGridRoster(cfg);
+      roster.foes = cfg.foes.map(makeStagedFoe);
+      units = [roster.wildlife, roster.bondkin].concat(roster.foes);
     } else if (cfg && cfg.trialBattle) {
       roster = makeTrialBattleRoster(cfg);
-      units = [roster.wildlife, roster.bondkin, roster.maren];
+      /* V58 S1: a declined ask deploys no Bondkin, so the roster
+       * carries bondkin null. Filter it out instead of deploying
+       * a null unit. */
+      units = [roster.wildlife, roster.bondkin, roster.maren].filter(function (u) { return !!u; });
     } else if (cfg && cfg.coldOpen) {
       roster = makeColdOpenGridRoster(cfg);
       units = roster.defenders.concat([roster.maren]);
@@ -890,12 +1704,13 @@
     }
     var mapImgName = gridMapImage(cfg);
     var themeName = mapThemeOf({ mapImage: mapImgName });
-    return {
+    var b = {
       cfg: cfg || {},
       onEnd: (typeof onEnd === 'function') ? onEnd : null,
       roster: roster,
       units: units,
       phase: 'deploy',      /* deploy, intro, turn, move, action, target, facing, enemy, anim, dialogue, won, lost */
+      endPressed: false,    /* V14: a confirm press or tap on the VICTORY / DEFEAT banner. */
       round: 1,
       order: [],
       orderIndex: 0,
@@ -925,8 +1740,46 @@
       speedForced: false,
       speedBefore: rememberedSpeed,
       animClock: 0,
-      cam: { ox: 0, oy: 0, tx: 0, ty: 0, t: 0, dur: 260, active: false }
+      cam: { ox: 0, oy: 0, tx: 0, ty: 0, t: 0, dur: 260, active: false },
+      /* V11 grid battle start: the first grid battle opens on a start
+       * overlay (phase 'start') with a big PRESS ENTER OR SPACE TO
+       * START prompt and tappable START / HOW TO PLAY buttons, then a
+       * short 3-step first-battle guide the first time ever. The
+       * overlay and guide are drawn on the bottom screen; waitStart
+       * resolves when the player starts, so the intro script and
+       * deployment never begin before the player knows what to do. */
+      startOverlay: false,
+      guideOpen: false,
+      guidePage: 0,
+      guideSeen: false,
+      _startResolve: null,
+      _deployStarted: false,
+      /* V11 effects: screen shake, hit flashes, combo bursts. */
+      shake: { t: 0, dur: 0, mag: 0 },
+      trialCardAt: 0,     /* V33: trial title card timestamp */
+      trialCardUntil: 0,
+      trialCardSkip: false,
+      hitFlashes: [],   /* { x, y, t, dur } */
+      comboBursts: [],  /* { x, y, t, dur } */
+      /* V43: ground rings and dust puffs. Rings expand and fade,
+       * dust rises and fades; both are motion only, spawned on
+       * landings, KOs, placements and entrances. */
+      rings: [],        /* { x, y, t, dur, color, maxR } */
+      dust: [],         /* { x, y, t, dur, dx, dy, r, color } */
+      hitStopUntil: 0,  /* rAF timestamp: clocks freeze until then */
+      promptPulse: -9999, /* animClock when a prompt pill was tapped */
+      endT: 0,          /* animClock when the battle ended, for the fade */
+      _startBtn: null, _howBtn: null, _guideNext: null, _guideSkip: null,
+      _deployBtn: null, _promptPill: null
     };
+    /* V48 M1: name the revive in the battle log, so the player sees
+     * why a fainted unit is fighting again. */
+    for (var _ri = 0; _ri < b.units.length; _ri++) {
+      if (b.units[_ri] && b.units[_ri]._gridRevived) {
+        log(b, b.units[_ri].name + ' was revived to full HP.');
+      }
+    }
+    return b;
   }
 
   function aliveUnits(b, side) {
@@ -941,13 +1794,27 @@
   }
   function buildOrder(b) {
     var list = aliveUnits(b);
+    sortActionOrder(list);
+    b.order = list;
+    b.orderIndex = 0;
+  }
+  /* V49: one action-order sort, shared by buildOrder and by the
+   * start-overlay list below. Speed first, then the player side
+   * on a tie, then unit id, so the order is stable. */
+  function sortActionOrder(list) {
     list.sort(function (a, c) {
       if (c.speed !== a.speed) { return c.speed - a.speed; }
       if (a.side !== c.side) { return a.side === 'player' ? -1 : 1; }
       return a.id < c.id ? -1 : 1;
     });
-    b.order = list;
-    b.orderIndex = 0;
+    return list;
+  }
+  /* V49: the start-overlay turn list. During the overlay b.order is
+   * still empty and the arc Bondkin is still offField (she steps in
+   * during the intro script), so the overlay must list every living
+   * unit in action order, staged ones included. */
+  function overlayOrderUnits(b) {
+    return sortActionOrder(b.units.filter(function (u) { return u.alive; }));
   }
   function log(b, text) {
     b.log.push(text);
@@ -1005,30 +1872,219 @@
     return out;
   }
 
-  function addFloat(b, unit, text, color) {
+  function addFloat(b, unit, text, color, size, yOff) {
     var p = tileToScreen(unit.x, unit.y);
-    b.floats.push({ x: p.x, y: p.y - 30, text: String(text), color: color || '#ffffff', t: 0 });
+    /* V12: yOff stacks floats downward from the anchor, so the damage
+     * number, the facing label and KO never print on top of each other.
+     * V12 FIXPASS: floats rise 18 px over their life and the log strip
+     * (y 0-26) is drawn after them, so a float on a top-row unit rose
+     * under the strip and its top half was covered. Shift the whole
+     * stack down so the tallest float (16 px damage number) still
+     * clears the strip at the end of its life: plate top =
+     * anchor - rise - size - 2 >= 32, with rise up to 23.4 px over
+     * FLOAT_LIFE, so shift = 32 + 30 + 24 + 16 + 2 - p.y = 104 - p.y.
+     * V13: clear line raised from 28 to 32, so a heavy-hit screen
+     * shake (up to 4 px, riding on the same translate) can never
+     * push the plate back under the strip.
+     * The shift depends only on the tile, so the damage, facing and
+     * KO floats on one unit move together and keep their stacking. */
+    var shift = Math.max(0, 104 - p.y);
+    b.floats.push({ x: p.x, y: p.y - 30 + (yOff || 0) + shift, text: String(text), color: color || '#ffffff', t: 0, size: size || 10 });
   }
   function addEffect(b, fxName, unit, size) {
     var p = tileToScreen(unit.x, unit.y);
     b.effects.push({ fx: fxName, x: p.x, y: p.y - 14, size: size || 48, t: 0, dur: 700 });
   }
 
+  /* V43: ground ring and dust spawners. A ring expands from a tile
+   * and fades; dust puffs rise off the ground and fade. Both are
+   * advanced in the frame loop and drawn in drawBottomScreen. */
+  function addRing(b, x, y, color, maxR, dur) {
+    if (!b || !b.rings) { return; }
+    b.rings.push({ x: x, y: y, t: 0, dur: dur || 500, color: color || '#ffffff', maxR: maxR || 24 });
+  }
+  function addDust(b, x, y, n, color) {
+    if (!b || !b.dust) { return; }
+    for (var i = 0; i < (n || 3); i++) {
+      b.dust.push({
+        x: x + (Math.random() - 0.5) * 10, y: y + (Math.random() - 0.5) * 3,
+        t: 0, dur: 400 + Math.random() * 250,
+        dx: (Math.random() - 0.5) * 6, dy: -4 - Math.random() * 6,
+        r: 1.5 + Math.random() * 1.5, color: color || '#c8b89a'
+      });
+    }
+  }
+
+  /* V43: knockback. The struck unit is pushed a few pixels away
+   * from the attacker and eases back over 240 ms, read by
+   * hitPoseOffset in both sprite draw functions. */
+  function setKnockback(b, attacker, target) {
+    if (!b || !attacker || !target) { return; }
+    var ap = tileToScreen(attacker.x, attacker.y);
+    var tp = tileToScreen(target.x, target.y);
+    var dx = tp.x - ap.x;
+    var dy = tp.y - ap.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    target.knockDX = dx / len;
+    target.knockDY = dy / len;
+    target.knockT = b.animClock;
+  }
+
+  /* V43: hitstop. Freezes every animated clock for a few frames on
+   * a heavy hit or a KO, so the impact lands instead of sliding
+   * past. The frame loop honors hitStopUntil against the rAF clock. */
+  function triggerHitstop(b, ms) {
+    if (!b || !ms) { return; }
+    try {
+      var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
+      if (now) { b.hitStopUntil = now + ms; }
+    } catch (e) {}
+  }
+
+  /* V11 effects: screen shake and hit flash. Shake is a short decaying
+   * offset applied in drawBottomScreen; a heavy hit, a back attack or
+   * a KO shakes harder than a light hit. */
+  function triggerShake(b, mag, dur) {
+    if (!b || !b.shake) { return; }
+    b.shake.t = 0;
+    b.shake.dur = dur || 260;
+    b.shake.mag = mag || 2;
+  }
+  function shakeOffset(b) {
+    var s = b && b.shake;
+    if (!s || !s.dur || s.t >= s.dur) { return { x: 0, y: 0, rot: 0 }; }
+    var prog = s.t / s.dur;
+    /* V43: two layered sines for an organic rattle instead of one
+     * clean wave, amplitude decaying on a curve, plus a tiny
+     * rotational shake around the field center. */
+    var amp = s.mag * Math.pow(1 - prog, 1.5);
+    return {
+      x: Math.round(amp * (Math.sin(s.t * 0.11) * 0.7 + Math.sin(s.t * 0.23) * 0.3)),
+      y: Math.round(amp * (Math.cos(s.t * 0.09) * 0.7 + Math.sin(s.t * 0.17) * 0.3)),
+      rot: 0.012 * (1 - prog) * Math.sin(s.t * 0.13)
+    };
+  }
+  function addHitFlash(b, unit) {
+    var p = tileToScreen(unit.x, unit.y);
+    b.hitFlashes.push({ x: p.x, y: p.y - 14, t: 0, dur: 450 });
+  }
+
   /* ------------------------------------------------------------------ */
   /* Damage, healing, KO                                                 */
   /* ------------------------------------------------------------------ */
 
+  /* V41 AUDIO: grid battle sounds through the engine audio API.
+   * Never throws, never plays before a gesture. */
+  function gridSfx(name) {
+    try {
+      var a = (typeof FED13 !== 'undefined' && FED13.audio) || null;
+      if (a && typeof a.playSfx === 'function') { a.playSfx(name); }
+    } catch (e) {}
+  }
+  function gridMusic(track) {
+    try {
+      var a = (typeof FED13 !== 'undefined' && FED13.audio) || null;
+      if (a && typeof a.playMusic === 'function') { a.playMusic(track); }
+    } catch (e) {}
+  }
+
+  /* V49 TRIAL WARD: Trial Battle 1 must last exactly 4 rounds on
+   * every play, whatever the damage output. Maren opens at 80 HP
+   * and the two party units land about 9-24 a hit, so a hot run
+   * killed her in round 3 (v48 Polar) while a cold run could
+   * stretch to round 5. The ward pins both ends. In rounds 1-3
+   * she cannot be reduced below 1 HP, so a hot run parks her at
+   * 1 instead of ending the trial early. When round 4 begins the
+   * ward breaks and she drops to 1 HP if she is above it, so a
+   * cold run also enters round 4 at 1 HP. Any hit deals at least
+   * 1 damage (dealDamage and the combo both floor at 1), so the
+   * first landed hit in round 4 finishes her: the trial ends in
+   * round 4 on every attacking play. A play that lands no hit at
+   * all in round 4 (both units Wait, or both fainted, which is a
+   * loss) is the only way past round 4, and no ward can fix a
+   * refusal to attack. The ward is trial-only: the cold-open
+   * Maren (grid HP 90) and the 1v1 Maren species HP are untouched,
+   * and Maren still lands about 14-16 a hit once a round, so she
+   * cannot wipe the party before round 4. */
+  function isTrialWardMaren(b, target) {
+    return !!(b && b.cfg && b.cfg.trialBattle && target &&
+      target.side === 'enemy' && target.name === ENEMIES.maren.name);
+  }
+  function applyTrialWard(b, target) {
+    if (!isTrialWardMaren(b, target)) { return; }
+    if (b.round < 4 && target.alive && target.hp < 1) {
+      target.hp = 1;
+      if (!b._trialWardShown) {
+        b._trialWardShown = true;
+        log(b, "Maren Saltwright's trial ward holds her at 1 HP.");
+      }
+    }
+  }
+  function breakTrialWard(b) {
+    if (!b || !b.cfg || !b.cfg.trialBattle) { return; }
+    for (var i = 0; i < b.units.length; i++) {
+      var u = b.units[i];
+      if (u && u.side === 'enemy' && u.name === ENEMIES.maren.name && u.alive && u.hp > 1) {
+        u.hp = 1;
+        log(b, "Maren Saltwright's trial ward breaks. She staggers, open to a finishing blow.");
+      }
+    }
+  }
+
   function dealDamage(b, attacker, target, base, fxName, label) {
     var mult = facingMult(attacker, target);
     var dmg = Math.max(1, Math.round((base + rand(4) - target.def) * mult));
+    /* V58 S1 SOLO TRIAL: Maren pulls her blows against a lone
+     * defender. Trial Battle 1 is ward-built to last exactly 4
+     * rounds: Maren cannot fall before round 4, and the first hit
+     * in round 4 ends it. A lone Wildlife must therefore survive
+     * Maren's hits in rounds 2 and 3 and her round 4 opener before
+     * it can land that finishing blow, but her uncut hits land
+     * 14-17 against a Lv 3 Whelp at 20 HP, so the solo trial was
+     * unwinnable as shipped (proven live: Whelp fell in round 3).
+     * Trial-only and solo-only: when Maren hits the single alive
+     * player unit in a trial, each hit is capped at a quarter of
+     * that unit's max HP, so three hits can never kill it (3 x
+     * maxHp/4 < maxHp at every level and starter: Lv 3 Whelp 20
+     * takes at most 5 a hit, 15 across the trial). The two-partner
+     * trial never has one alive player unit while both stand, so
+     * its damage is untouched, and no other battle is a trial. */
+    if (b && b.cfg && b.cfg.trialBattle && attacker && attacker.name === ENEMIES.maren.name &&
+        target && target.side === 'player') {
+      var soloDefenders = aliveUnits(b, 'player');
+      if (soloDefenders.length === 1 && soloDefenders[0] === target) {
+        var soloCap = Math.max(1, Math.floor(target.maxHp / 4));
+        if (dmg > soloCap) { dmg = soloCap; }
+      }
+    }
     target.hp = Math.max(0, target.hp - dmg);
+    applyTrialWard(b, target);
     target.pose = POSE.HIT;
+    /* V43: restart the pose clock on every hit, so a target hit
+     * twice in one combo shakes twice instead of once. */
+    target.poseT = b.animClock;
     faceToward(attacker, target.x, target.y);
+    /* V43: the struck unit is knocked back from the attacker, and
+     * heavy hits and KOs freeze the clocks for a few frames. */
+    setKnockback(b, attacker, target);
     if (fxName) { addEffect(b, fxName, target, 52); }
-    addFloat(b, target, '-' + dmg, '#ffffff');
-    if (mult > 1) { addFloat(b, target, facingLabel(mult), '#ffe98a'); }
-    log(b, (label || attacker.name + ' attacks') + ': ' + target.name + ' takes ' + dmg + ' damage. ' + facingLabel(mult) + '.');
+    addHitFlash(b, target);
+    /* V11: heavy hits, back attacks and KOs shake the field. V12: a
+     * touch harder, so the shake reads in motion, not only in code.
+     * V43: the shake is joined by hitstop on the same beats. */
+    if (target.hp <= 0) { triggerShake(b, 4, 320); triggerHitstop(b, 90); }
+    else if (dmg >= 15 || mult >= 2) { triggerShake(b, 4, 280); triggerHitstop(b, 60); }
+    else if (dmg >= 10) { triggerShake(b, 3, 220); triggerHitstop(b, 40); }
+    /* V12: damage numbers are bigger and sit on a dark plate (drawn
+     * in drawBottomScreen), so they read against any sky or field. */
+    addFloat(b, target, '-' + dmg, '#ffffff', (dmg >= 12 || mult >= 2) ? 16 : 14);
+    if (mult > 1) { addFloat(b, target, facingLabel(mult), '#ffe98a', 9, 13); }
+    /* V12: the facing call stays on the field as a float, so the log
+     * line stays short enough to fit its one-line slot. */
+    log(b, (label || attacker.name + ' attacks') + ': ' + target.name + ' takes ' + dmg + ' damage.');
     if (target.hp <= 0) { knockOut(b, target); }
+    /* V41 AUDIO: damage dealt lands the hit sound. */
+    gridSfx('hit');
     return dmg;
   }
 
@@ -1036,14 +2092,20 @@
     var healed = Math.min(amount, target.maxHp - target.hp);
     target.hp += healed;
     if (fxName) { addEffect(b, fxName, target, 48); }
-    addFloat(b, target, '+' + healed, '#3ae84a');
+    addFloat(b, target, '+' + healed, '#3ae84a', 12);
     log(b, caster.name + ' heals ' + target.name + ' for ' + healed + ' HP.');
+    /* V41 AUDIO: a real heal plays the cure sound. */
+    if (healed > 0) { gridSfx('heal'); }
     return healed;
   }
 
   function knockOut(b, unit) {
     unit.alive = false;
     unit.pose = POSE.KO;
+    /* V12: every KO unit fades out over 600ms (the frame loop clears
+     * the fade, the field draw fades the sprite), not just starters. */
+    unit.fading = true;
+    unit.faintT = b.animClock;
     /* V9: a starter Wildlife plays a faint animation (tips over,
      * sinks) instead of vanishing at once. It keeps drawing while
      * fainting; game logic already counts it dead. */
@@ -1051,7 +2113,12 @@
       unit.fainting = true;
       unit.faintT = b.animClock;
     }
-    addFloat(b, unit, 'KO', '#ff5a4a');
+    /* V43: a KO kicks up a dust burst and an expanding ring on the
+     * tile, so the fall reads as an impact, not a fade. */
+    var kp = tileToScreen(unit.x, unit.y);
+    addDust(b, kp.x, kp.y + 2, 6, '#c8b89a');
+    addRing(b, kp.x, kp.y + 2, '#ff5a4a', 26, 500);
+    addFloat(b, unit, 'KO', '#ff5a4a', 12, 26);
     log(b, unit.name + ' is knocked out.');
   }
 
@@ -1140,22 +2207,34 @@
 
   function openMenu(b, title, items) {
     resetCamPan(b);
-    var w = 148;
-    /* V9: menus with a description line get 12px more height, and
-     * every menu anchors with its bottom at y 150 so the help strip
-     * (y 152-190) is never covered. */
-    var hasDesc = false;
-    for (var di = 0; di < items.length; di++) { if (items[di].desc) { hasDesc = true; break; } }
-    var h = 22 + items.length * 18 + (hasDesc ? 12 : 0);
+    /* V15 MENU STRIP: the command menu no longer sits on the field
+     * at all. It is a horizontal strip in the help-strip band at
+     * the bottom of the bottom screen (y 152-190), drawn by
+     * drawMenu in place of the help strip while a menu is open,
+     * so it covers 0% of the grid field (field y 50-146). The
+     * title and the items share one row left to right, wrapping
+     * to a second row only when the labels are too long for one
+     * row (the 5-item Action menu). V35 FIX B2: title bold 10px,
+     * items 10px in 18px bordered button cells; the selected-item
+     * description sits on the strip's last lines when the items
+     * took one row, and in the log strip when they took two.
+     * The old vertical panel (v11 148 wide, v12 120, v13 104,
+     * anchored bottom y 150) covered about 40% of the field on
+     * either side; the side anchor is no longer needed because
+     * the strip never overlaps the field. The strip stays
+     * translucent (0.92 alpha) like the old panel. Item cells
+     * are laid out by drawMenu and stored on the menu as _cells
+     * for tap hit-testing; see menuHit. */
     var sel = 0;
     for (var i = 0; i < items.length; i++) { if (!items[i].disabled) { sel = i; break; } }
     b.menu = {
       title: title,
       items: items,
       sel: sel,
-      x: SCREEN_W - w - 6,
-      y: 150 - h,
-      w: w, h: h
+      x: 0,
+      y: 152,
+      w: SCREEN_W, h: 40,
+      _cells: null
     };
   }
   function closeMenu(b) { b.menu = null; }
@@ -1163,10 +2242,15 @@
   function menuHit(b, px, py) {
     var m = b.menu;
     if (!m) { return -1; }
-    if (px < m.x || px > m.x + m.w || py < m.y || py > m.y + m.h) { return -1; }
-    var idx = Math.floor((py - m.y - 20) / 18);
-    if (idx < 0 || idx >= m.items.length) { return -1; }
-    return idx;
+    /* V15 MENU STRIP: hit-test the item cells laid out by
+     * drawMenu. A tap before the first draw has no cells and
+     * misses rather than hitting a stale vertical panel. */
+    if (!m._cells) { return -1; }
+    for (var ci = 0; ci < m._cells.length; ci++) {
+      var c = m._cells[ci];
+      if (px >= c.x && px <= c.x + c.w && py >= c.y && py <= c.y + c.h) { return c.idx; }
+    }
+    return -1;
   }
 
   function runMenuItem(b, idx) {
@@ -1174,6 +2258,8 @@
     if (!m || idx < 0 || idx >= m.items.length) { return; }
     var item = m.items[idx];
     if (item.disabled) { return; }
+    /* V41 AUDIO: picking a menu item confirms it. */
+    gridSfx('confirm');
     closeMenu(b);
     item.run();
   }
@@ -1185,6 +2271,9 @@
   function startRound(b) {
     buildOrder(b);
     b.round++;
+    /* V49 TRIAL WARD: round 4 opens with the ward broken, so Maren
+     * enters the final round at 1 HP whatever the damage so far. */
+    if (b.round === 4) { breakTrialWard(b); }
     nextTurn(b);
   }
 
@@ -1196,13 +2285,17 @@
       var u = b.order[b.orderIndex++];
       if (!u.alive || u.offField) { continue; }
       b.active = u;
+      /* V43: the turn list animates from this clock, so the new
+       * active row slides in instead of just lighting up. */
+      b.activeSince = b.animClock;
       setCamPan(b, u);
       u.hasMoved = false;
       u.hasActed = false;
       u.waited = false;
-      u.mp = Math.min(MP_MAX, u.mp + MP_PER_TURN);
+      u.mp = Math.min(u.mpMax, u.mp + MP_PER_TURN);
       if (u.status === 'poison') {
         u.hp = Math.max(0, u.hp - 3);
+        applyTrialWard(b, u);
         addFloat(b, u, '-3', '#3ac84a');
         log(b, u.name + ' takes 3 poison damage.');
         if (u.hp <= 0) { knockOut(b, u); var e2 = checkEnd(b); if (e2) { return finishBattle(b, e2); } continue; }
@@ -1249,12 +2342,19 @@
   }
 
   function openCommandMenu(b, unit) {
+    /* V20 U7: the command menu is the clean state. Any range tiles
+     * left over from a move, targeting or combo phase are cleared
+     * here, so cancelling back to this menu can never leave stale
+     * range tiles on the field, whatever path the cancel took. */
+    b.moveTiles = [];
+    b.targetTiles = [];
+    b.pending = null;
     var canCombo = unit.kind === 'Bondkin' && unit.pathPoints >= COMBO_PP_COST;
     openMenu(b, unit.name + ' - Command', [
       { label: 'Move', desc: 'Step to a blue tile.', disabled: unit.hasMoved, run: function () { startMove(b, unit); } },
-      { label: 'Action', desc: 'Attack, spells, or heal.', disabled: unit.hasActed, run: function () { openActionMenu(b, unit); } },
-      { label: 'Combo' + (canCombo ? ' (' + COMBO_PP_COST + ' PP)' : ' (Bondkin only)'),
-        desc: 'Team attack. Costs 2 PP.',
+      { label: 'Action', desc: unit.kind === 'Wildlife' ? 'Attack a foe next to you.' : 'Attack, spells, or heal.', disabled: unit.hasActed, run: function () { openActionMenu(b, unit); } },
+      { label: 'Combo' + (canCombo ? ' (' + COMBO_PP_COST + ' PP)' : ' (Bondkin)'),
+        desc: 'Bondkin team attack. Costs 2 PP.',
         disabled: unit.hasActed || !canCombo,
         run: function () { startCombo(b, unit); } },
       { label: 'Wait', desc: 'End this turn now.', run: function () { endActiveTurn(b, true); } }
@@ -1262,15 +2362,36 @@
   }
 
   function openActionMenu(b, unit) {
+    /* V14 LEAF CUT: the Elf Bondkin's signature move is a grid spell
+     * now, 8 MP like Fire, range 3, power 16, on the slash effect.
+     * Grid has no per-move PP; grid PP is pathPoints for Combo, so
+     * Leaf Cut costs MP like the other spells, not 1v1 PP.
+     * The Back row is gone: B, cancel and X already return to the
+     * command menu, and the help strip says B: back. V15: the
+     * menu is a horizontal strip now, so a sixth item would wrap
+     * the strip to a third row and crowd the description line. */
     var items = [
-      { label: 'Attack', desc: 'Hit a foe next to you.', run: function () { startTargeting(b, unit, { kind: 'attack', name: 'Attack', range: 1, fx: 'fx_slash' }); } },
-      { label: 'Fire - 8 MP', desc: 'Fire damage, range 3.', disabled: unit.mp < COST_BASIC, run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Fire', cost: COST_BASIC, range: 3, fx: 'fx_fire', power: 14 }); } },
-      { label: 'Fira - 12 MP', desc: 'Strong fire, range 3.', disabled: unit.mp < COST_MID, run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Fira', cost: COST_MID, range: 3, fx: 'fx_fira', power: 20 }); } },
-      { label: 'Cure - 8 MP', desc: 'Heal an ally, range 3.', disabled: unit.mp < COST_BASIC, run: function () { startTargeting(b, unit, { kind: 'cure', name: 'Cure', cost: COST_BASIC, range: 3, fx: 'fx_cure', power: 16 }); } }
+      { label: 'Attack', desc: 'Hit a foe next to you.', run: function () { startTargeting(b, unit, { kind: 'attack', name: 'Attack', range: 1, fx: 'fx_slash' }); } }
     ];
-    openMenu(b, 'Action', items.concat([
-      { label: 'Back', desc: 'Back to commands.', run: function () { openCommandMenu(b, unit); } }
-    ]));
+    /* V19 CATEGORY VERBS: Arts are Mankind and Bondkin only. Wildlife
+     * (Beasts) fight with Attack and never see Fire, Fira, or Cure.
+     * Grimoire: "Beasts: No weapons, no Arts". */
+    if (unit.kind !== 'Wildlife') {
+      items.push(
+        { label: 'Fire - 8 MP', desc: 'Fire damage, range 3.', disabled: unit.mp < COST_BASIC, run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Fire', cost: COST_BASIC, range: 3, fx: 'fx_fire', power: 14 }); } },
+        { label: 'Fira - 12 MP', desc: 'Strong fire, range 3.', disabled: unit.mp < COST_MID, run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Fira', cost: COST_MID, range: 3, fx: 'fx_fira', power: 20 }); } },
+        { label: 'Cure - 8 MP', desc: 'Heal an ally, range 3.', disabled: unit.mp < COST_BASIC, run: function () { startTargeting(b, unit, { kind: 'cure', name: 'Cure', cost: COST_BASIC, range: 3, fx: 'fx_cure', power: 16 }); } }
+      );
+    }
+    if (unit.kind === 'Bondkin' && String(unit.bloodline || '').toLowerCase() === 'elf') {
+      items.splice(3, 0, { label: 'Leaf Cut - 8 MP', desc: 'Sharp leaf slash, range 3.', disabled: unit.mp < COST_BASIC, run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Leaf Cut', cost: COST_BASIC, range: 3, fx: 'fx_slash', power: 16 }); } });
+    }
+    /* V16 STALE LOG LINE: the strip below the field draws b.message,
+     * and this menu never logged, so the strip kept showing the
+     * move-phase line while the Action menu was open. Log the
+     * menu's own line here, like startMove does for its phase. */
+    log(b, 'Pick an action. B cancels.');
+    openMenu(b, 'Action', items);
   }
 
   function startMove(b, unit) {
@@ -1314,7 +2435,53 @@
     b.phase = 'target';
     b.pending = { kind: 'combo', name: 'Combo', range: 2, fx: 'fx_sparkle', cost: 0 };
     b.targetTiles = foes.map(function (f) { return { x: f.x, y: f.y }; });
-    log(b, 'Combo: pick a red tile. Nearby Bondkin and Wildlife join in.');
+    log(b, 'Combo: pick a red tile. Nearby Bondkin join in.');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* V12 slide. A unit glides from its current pixel spot to a target   */
+  /* pixel spot instead of jumping there. The frame loop advances the   */
+  /* slide by scaled time, so 2x/4x Fast Forward shortens it, and a    */
+  /* wall-clock fallback snaps it home if the loop ever stalls, so an  */
+  /* awaited slide can never hang the turn flow.                       */
+  /* ------------------------------------------------------------------ */
+
+  function slideUnitTo(b, unit, tx, ty, durMs, ease) {
+    return new Promise(function (resolve) {
+      var dur = Math.max(60, Math.round(durMs / speedOf(b)));
+      /* V43: the glide easing is selectable. Moves ease in and out
+       * so a unit starts and stops instead of gliding at a flat
+       * rate; attack lunges accelerate in and ease back out. */
+      var s = { fx: unit.px, fy: unit.py, tx: tx, ty: ty, t: 0, dur: dur, done: false, ease: ease || 'outQuad' };
+      unit.slide = s;
+      var finish = function () {
+        if (s.done) { return; }
+        s.done = true;
+        unit.px = tx; unit.py = ty;
+        if (unit.slide === s) { unit.slide = null; }
+        resolve();
+      };
+      s.finish = finish;
+      setTimeout(finish, dur + 400);
+    });
+  }
+
+  /* V12 attack slide: the attacker glides partway toward the target
+   * tile and back, so an attack reads as a step in, not a twitch in
+   * place. The hit lands at the far end of the slide, before the
+   * return glide. The pose lunge from v11 still plays on top. */
+  async function slideAttack(b, unit, target, base, fxName, label) {
+    unit.pose = POSE.ATTACK;
+    faceToward(unit, target.x, target.y);
+    /* V43: the camera kicks toward the target as the attacker steps
+     * in, so the strike has a frame to land in. */
+    setCamPan(b, target);
+    var fromX = unit.px, fromY = unit.py;
+    var tp = tileToScreen(target.x, target.y);
+    await slideUnitTo(b, unit, fromX + (tp.x - fromX) * 0.45, fromY + (tp.y - fromY) * 0.45, 140, 'inQuad');
+    dealDamage(b, unit, target, base, fxName, label);
+    await slideUnitTo(b, unit, fromX, fromY, 160, 'outCubic');
+    unit.pose = POSE.IDLE;
   }
 
   async function doMove(b, unit, tx, ty) {
@@ -1323,11 +2490,13 @@
     var path = findPath(b, unit, tx, ty);
     unit.pose = POSE.WALK;
     for (var i = 0; i < path.length; i++) {
+      /* V12: glide tile by tile, facing each step, instead of jumping
+       * straight to the next tile. */
+      faceToward(unit, path[i].x, path[i].y);
       unit.x = path[i].x;
       unit.y = path[i].y;
       var p = tileToScreen(unit.x, unit.y);
-      unit.px = p.x; unit.py = p.y;
-      await sleepScaled(b, 130);
+      await slideUnitTo(b, unit, p.x, p.y, 170, 'inOutCubic');
     }
     unit.pose = POSE.IDLE;
     unit.hasMoved = true;
@@ -1351,12 +2520,8 @@
   async function doAttack(b, unit, target) {
     b.phase = 'anim';
     b.targetTiles = [];
-    unit.pose = POSE.ATTACK;
-    faceToward(unit, target.x, target.y);
-    await sleepScaled(b, 220);
-    dealDamage(b, unit, target, unit.atk + 4, b.pending.fx || 'fx_slash', unit.name + ' attacks');
-    unit.pose = POSE.IDLE;
-    await sleepScaled(b, 650);
+    await slideAttack(b, unit, target, unit.atk + 4, b.pending.fx || 'fx_slash', unit.name + ' attacks');
+    await sleepScaled(b, 500);
     unit.hasActed = true;
     afterAction(b, unit);
   }
@@ -1391,11 +2556,17 @@
     b.phase = 'anim';
     b.targetTiles = [];
     unit.pathPoints -= COMBO_PP_COST;
+    /* V19 CATEGORY VERBS: Link Attacks are Bondkin only. Wildlife
+     * never join a Combo, per the Grimoire. */
     var joiners = aliveUnits(b, 'player').filter(function (u) {
-      return u !== unit && manhattan(unit.x, unit.y, u.x, u.y) <= 2;
+      return u !== unit && u.kind === 'Bondkin' && manhattan(unit.x, unit.y, u.x, u.y) <= 2;
     }).slice(0, COMBO_MAX_JOINERS);
     var hitters = [unit].concat(joiners);
     log(b, unit.name + ' starts a Combo. ' + hitters.length + ' unit(s) join in.');
+    /* V11 Combo flourish: a big sparkle burst and a shake on the
+     * target as the team piles in, then a gold ring burst at the end. */
+    addEffect(b, 'fx_sparkle', target, 72);
+    triggerShake(b, 2, 240);
     for (var i = 0; i < hitters.length; i++) {
       var h = hitters[i];
       h.pose = POSE.ATTACK;
@@ -1404,13 +2575,23 @@
       var mult = facingMult(h, target);
       var dmg = Math.max(1, Math.round((h.atk + 2) * 0.75 * mult));
       target.hp = Math.max(0, target.hp - dmg);
+      applyTrialWard(b, target);
+      /* V43: every combo hit knocks the target back and flashes,
+       * so a multi-hit combo reads as a volley, not one number. */
+      setKnockback(b, h, target);
+      target.pose = POSE.HIT;
+      target.poseT = b.animClock;
+      addHitFlash(b, target);
       addEffect(b, 'fx_sparkle', target, 56);
-      addFloat(b, target, '-' + dmg, '#ffffff');
+      addFloat(b, target, '-' + dmg, '#ffffff', 12);
       if (target.hp <= 0) { knockOut(b, target); break; }
       h.pose = POSE.IDLE;
       await sleepScaled(b, 260);
     }
-    addFloat(b, target, 'Combo!', '#ffd94a');
+    addFloat(b, target, 'Combo!', '#ffd94a', 14, 13);
+    var cp = tileToScreen(target.x, target.y);
+    b.comboBursts.push({ x: cp.x, y: cp.y - 14, t: 0, dur: 500 });
+    triggerShake(b, 2, 200);
     await sleepScaled(b, 500);
     unit.hasActed = true;
     afterAction(b, unit);
@@ -1442,11 +2623,8 @@
       unit.pose = POSE.IDLE;
       await sleepScaled(b, 600);
     } else if (best <= 1) {
-      unit.pose = POSE.ATTACK;
-      await sleepScaled(b, 220);
-      dealDamage(b, unit, nearest, unit.atk + 4, 'fx_slash', unit.name + ' attacks');
-      unit.pose = POSE.IDLE;
-      await sleepScaled(b, 600);
+      await slideAttack(b, unit, nearest, unit.atk + 4, 'fx_slash', unit.name + ' attacks');
+      await sleepScaled(b, 500);
     } else {
       var tiles = moveRange(b, unit);
       var step = null;
@@ -1457,17 +2635,15 @@
       });
       if (step) {
         unit.pose = POSE.WALK;
+        /* V12: the foe glides to its tile, same as the player units. */
+        faceToward(unit, step.x, step.y);
         unit.x = step.x; unit.y = step.y;
         var p = tileToScreen(unit.x, unit.y);
-        unit.px = p.x; unit.py = p.y;
-        await sleepScaled(b, 200);
+        await slideUnitTo(b, unit, p.x, p.y, 170, 'inOutCubic');
         unit.pose = POSE.IDLE;
         if (manhattan(unit.x, unit.y, nearest.x, nearest.y) <= 1) {
-          unit.pose = POSE.ATTACK;
-          await sleepScaled(b, 220);
-          dealDamage(b, unit, nearest, unit.atk + 4, 'fx_slash', unit.name + ' attacks');
-          unit.pose = POSE.IDLE;
-          await sleepScaled(b, 600);
+          await slideAttack(b, unit, nearest, unit.atk + 4, 'fx_slash', unit.name + ' attacks');
+          await sleepScaled(b, 500);
         }
       } else {
         log(b, unit.name + ' waits.');
@@ -1476,7 +2652,30 @@
     }
     if (checkEnd(b)) { return finishBattle(b, checkEnd(b)); }
     b.phase = 'anim';
-    chooseFacing(b, unit, function () { nextTurn(b); });
+    autoFaceEnemy(b, unit);
+    nextTurn(b);
+  }
+
+  /* V35 FIX B6: the enemy picks its own resting direction. The old
+   * tail opened the player-picked "Face which way?" menu for the
+   * enemy unit, so the game stopped after every enemy turn and
+   * waited for the player to aim the foe. An enemy now faces its
+   * nearest living player unit, the same faceToward the AI already
+   * uses while moving and attacking, so it ends its turn looking at
+   * the party and play continues with no prompt. The facing menu is
+   * player-only now: endActiveTurn still opens it for the player's
+   * own units, including after Wait. */
+  function autoFaceEnemy(b, unit) {
+    var players = aliveUnits(b, 'player');
+    if (!players.length) { return; }
+    var nearest = players[0];
+    var best = manhattan(unit.x, unit.y, nearest.x, nearest.y);
+    players.forEach(function (p) {
+      var d = manhattan(unit.x, unit.y, p.x, p.y);
+      if (d < best) { best = d; nearest = p; }
+    });
+    faceToward(unit, nearest.x, nearest.y);
+    log(b, unit.name + ' faces ' + nearest.name + '.');
   }
 
   /* ------------------------------------------------------------------ */
@@ -1486,21 +2685,38 @@
   function drawText(ctx, text, x, y, color, bold, size) {
     ctx.save();
     ctx.font = (bold ? 'bold ' : '') + (size || 8) + 'px monospace';
+    /* V12: the engine leaves textBaseline 'top' on the shared bottom
+     * canvas, which pushed every menu title and item down so the gold
+     * divider cut through the title. Every drawText caller passes a
+     * baseline y, so the baseline is pinned here. */
+    ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = color || '#ffffff';
     ctx.fillText(text, x, y);
     ctx.restore();
   }
 
+  /* V43: HP bar color now blends between the bands instead of
+   * snapping: green to yellow across the top half, yellow to red
+   * across the low band, red deepening toward empty. The anchors
+   * are the old band colors, so a full bar and an empty bar look
+   * exactly as before. */
   function hpColor(hp, max) {
-    var r = hp / max;
-    if (r > 0.5) { return '#3ac84a'; }
-    if (r > 0.2) { return '#e8c83a'; }
-    return '#e84a3a';
+    var r = clamp(hp / max, 0, 1);
+    if (r > 0.5) { return mixHex('#e8c83a', '#3ac84a', (r - 0.5) / 0.5); }
+    if (r > 0.2) { return mixHex('#e84a3a', '#e8c83a', (r - 0.2) / 0.3); }
+    return mixHex('#a82820', '#e84a3a', r / 0.2);
   }
 
-  function drawHpBar(ctx, x, y, w, hp, max) {
+  /* V43: the ghost segment draws the pale trailing bar behind the
+   * live bar when a ghost value is passed, so a hit leaves a
+   * fading white wake that catches up to the real bar. */
+  function drawHpBar(ctx, x, y, w, hp, max, ghost) {
     ctx.fillStyle = '#202028';
     ctx.fillRect(x, y, w, 5);
+    if (ghost !== undefined && ghost !== null && ghost > hp) {
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillRect(x, y, Math.max(0, Math.round(w * ghost / max)), 5);
+    }
     ctx.fillStyle = hpColor(hp, max);
     ctx.fillRect(x, y, Math.max(0, Math.round(w * hp / max)), 5);
     ctx.strokeStyle = '#000000';
@@ -1512,6 +2728,8 @@
    * loop, at a rate scaled by the battle speed. Text still shows the
    * real HP number; only the bar drains. */
   function dispHp(u) { return (u && u.dispHp !== undefined) ? u.dispHp : (u ? u.hp : 0); }
+  /* V43: the ghost bar value, trailing the displayed HP. */
+  function dispHpGhost(u) { return (u && u.dispHpGhost !== undefined) ? u.dispHpGhost : dispHp(u); }
 
   /* Fast Forward speed button, top right of the top screen, in the
    * gap between the icon strip (y 0-16) and the turn rows (first
@@ -1519,9 +2737,20 @@
    * Text is drawn with an explicit middle baseline: the top canvas
    * is shared with the engine, which leaves textBaseline 'top' set
    * after story scenes, and the old bare fillText at y+11 then drew
-   * the label from y 11 down, half below the box. */
-  function drawSpeedButton(b, ctx) {
+   * the label from y 11 down, half below the box. V43: the button
+   * dips on a press and carries a pulsing dot while the speed is
+   * above 1x, so it reads as a button instead of a label. */
+  function drawSpeedButton(b, ctx, now) {
     var r = SPEED_BUTTON;
+    var pressAge = (b && b.speedTapT !== undefined) ? (now - b.speedTapT) : 9999;
+    var pressScale = 1;
+    if (pressAge >= 0 && pressAge < 120) { pressScale = 1 - 0.12 * Math.sin(pressAge / 120 * Math.PI); }
+    var cx = r.x + r.w / 2;
+    var cy = r.y + r.h / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pressScale, pressScale);
+    ctx.translate(-cx, -cy);
     ctx.fillStyle = '#101826';
     ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.fillStyle = '#3a5a8a';
@@ -1536,6 +2765,14 @@
     ctx.fillStyle = '#ffe98a';
     ctx.fillText(speedLabel(b), r.x + r.w / 2, r.y + r.h / 2 + 1);
     ctx.restore();
+    ctx.restore();
+    if (b && speedOf(b) !== 1) {
+      ctx.save();
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(now / 240);
+      ctx.fillStyle = '#ffe98a';
+      ctx.beginPath(); ctx.arc(r.x + r.w - 5, r.y + r.h / 2, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawTopScreen(b, now) {
@@ -1555,43 +2792,110 @@
      * Rows start at y 38 so the header has clear space above them.
      * The speed button sits in the y 17-28 gap between the strip
      * and the first row highlight, clear of both. */
-    drawText(ctx, 'UNIT TURN LIST', 6, 27, '#ffe98a', true, 9);
-    drawText(ctx, 'Round ' + b.round, 150, 27, '#ffffff', false, 8);
-    drawSpeedButton(b, ctx);
+    drawText(ctx, 'UNIT TURN LIST', 6, 27, '#ffe98a', true, 10);
+    drawText(ctx, 'Round ' + b.round, 150, 27, '#ffffff', false, 9);
+    drawSpeedButton(b, ctx, now);
 
-    var list = b.order.length ? b.order : aliveUnits(b);
+    /* V38 L9: the list reads in ACTION order, not speed order.
+     * buildOrder sorts by speed, so Maren (speed 10) sat first
+     * while the round actually opened with the player's unit: the
+     * enemy opening turn auto-runs, and by the time a human looks
+     * the active unit is the player one. The displayed list is
+     * rotated to start at the active unit, so the first row is
+     * always the unit acting now, the rows after it are the units
+     * still to act, and the units that already acted this round
+     * ride at the bottom marked 'x '. '>' acts now, 'x' acted,
+     * blank still to act. Before the first turn there is no active
+     * unit and the list stays in speed order. */
+    var rawList = b.order.length ? b.order : (b.phase === 'start' ? overlayOrderUnits(b) : aliveUnits(b));
+    var list = rawList;
+    var actedIds = {};
+    if (b.active && b.order.length && b.orderIndex > 0) {
+      var activeIdx = -1;
+      for (var oi = 0; oi < b.order.length; oi++) {
+        if (b.order[oi].id === b.active.id) { activeIdx = oi; break; }
+      }
+      if (activeIdx > 0) {
+        for (var ai = 0; ai < activeIdx; ai++) { actedIds[b.order[ai].id] = true; }
+        list = b.order.slice(activeIdx).concat(b.order.slice(0, activeIdx));
+      }
+    }
+    /* V35 FIX B2: the turn list is bigger and clearer. Rows are
+     * 10px at a 17px pitch, five rows shown, with a "+N more" line
+     * when the order runs longer. The HP bar is 40px wide, the
+     * active row is a gold-bordered blue button, and a status
+     * rides right after the name instead of in a cramped column. */
     var y = 38;
-    for (var i = 0; i < list.length && i < 6; i++) {
+    for (var i = 0; i < list.length && i < 5; i++) {
       var u = list[i];
       var isActive = b.active && u.id === b.active.id;
+      var acted = !!actedIds[u.id];
+      var mark = isActive ? '> ' : (acted ? 'x ' : '  ');
+      /* V43: the active row slides in from the left over 200 ms
+       * when the turn changes, and its highlight breathes, so the
+       * turn order reads as movement, not a repaint. */
+      var slideX = 0;
       if (isActive) {
-        ctx.fillStyle = '#3a5a8a';
-        ctx.fillRect(2, y - 9, SCREEN_W - 4, 15);
+        var slideP = clamp((now - (b.activeSince || now)) / 200, 0, 1);
+        slideX = -5 * (1 - easeOutCubic(slideP));
       }
-      var label = (isActive ? '> ' : '  ') + u.name + '  ' + u.kind;
+      if (isActive) {
+        ctx.save();
+        ctx.globalAlpha = 0.85 + 0.15 * Math.sin(now / 300);
+        ctx.fillStyle = '#3a5a8a';
+        ctx.fillRect(2 + slideX, y - 10, SCREEN_W - 4, 16);
+        ctx.restore();
+        ctx.strokeStyle = '#ffe98a';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(2.5 + slideX, y - 9.5, SCREEN_W - 5, 15);
+      }
+      var label = mark + u.name + '  ' + u.kind;
       /* GRID-FIX: a long name plus kind runs into the HP label at
-       * x152 ("Saltwake Cutthroat WildlifeHP 30/30" had a 2px gap).
+       * x142 ("Saltwake Cutthroat MankindHP 30/30" had a 2px gap).
        * Shorten the kind to a 4-letter abbreviation with a dot
-       * ("Wild.") until the whole label measures 140px or less, so
+       * ("Wild.") until the whole label measures 126px or less, so
        * at least 6px of clear space stays before the HP label. The
        * unit name itself is never cut. */
-      ctx.font = (isActive ? 'bold ' : '') + '8px monospace';
-      if (ctx.measureText(label).width > 140) {
+      ctx.font = (isActive ? 'bold ' : '') + '10px monospace';
+      if (ctx.measureText(label).width > 126) {
         var labelKind = String(u.kind || '').slice(0, 4);
-        label = (isActive ? '> ' : '  ') + u.name + '  ' + labelKind + '.';
-        while (labelKind.length > 1 && ctx.measureText(label).width > 140) {
+        label = mark + u.name + '  ' + labelKind + '.';
+        while (labelKind.length > 1 && ctx.measureText(label).width > 126) {
           labelKind = labelKind.slice(0, -1);
-          label = (isActive ? '> ' : '  ') + u.name + '  ' + labelKind + '.';
+          label = mark + u.name + '  ' + labelKind + '.';
+        }
+        if (ctx.measureText(label).width > 126) {
+          /* The name alone is too long for name plus kind at 10px:
+           * drop the kind. It still shows in the status box for
+           * the active unit. */
+          label = mark + u.name;
+        }
+        if (ctx.measureText(label).width > 126) {
+          /* Last resort, a very long name: trim it with "...".
+           * The full name still shows in the status box. */
+          var labelName = String(u.name || '');
+          while (labelName.length > 1 && ctx.measureText(mark + labelName + '...').width > 126) {
+            labelName = labelName.slice(0, -1);
+          }
+          label = mark + labelName + '...';
         }
       }
-      drawText(ctx, label, 6, y, u.alive ? '#ffffff' : '#888888', isActive, 8);
+      drawText(ctx, label, 6 + slideX, y, u.alive ? '#ffffff' : '#888888', isActive, 10);
+      if (u.status) {
+        var labelW = ctx.measureText(label).width;
+        if (6 + labelW + 4 + ctx.measureText(u.status.toUpperCase()).width < 140) {
+          drawText(ctx, u.status.toUpperCase(), 6 + slideX + labelW + 4, y, '#e8a8ff', true, 8);
+        }
+      }
       /* HP label and HP bar share the row but never the same x range:
-       * the label reads in full at x 152, the bar sits to its right
-       * at x 194, so the bar can no longer cover the "HP" text. */
-      drawText(ctx, 'HP ' + Math.max(0, u.hp) + '/' + u.maxHp, 152, y, '#ffffff', false, 8);
-      drawHpBar(ctx, 194, y - 5, 28, Math.max(0, Math.round(dispHp(u))), u.maxHp);
-      if (u.status) { drawText(ctx, u.status.toUpperCase(), 226, y, '#e8a8ff', true, 7); }
-      y += 16;
+       * the label reads in full at x 142, the bar sits to its right
+       * at x 200, so the bar can no longer cover the "HP" text. */
+      drawText(ctx, 'HP ' + Math.max(0, u.hp) + '/' + u.maxHp, 142 + slideX, y, '#ffffff', false, 9);
+      drawHpBar(ctx, 200 + slideX, y - 5, 40, Math.max(0, Math.round(dispHp(u))), u.maxHp, Math.max(0, Math.round(dispHpGhost(u))));
+      y += 17;
+    }
+    if (list.length > 5) {
+      drawText(ctx, '+' + (list.length - 5) + ' more in turn order', 6, 121, '#a8c8e8', false, 8);
     }
 
     /* Active unit status box with portrait. */
@@ -1602,7 +2906,8 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(2.5, 122.5, SCREEN_W - 5, 68);
     if (a) {
-      /* Portrait: sprite frame drawn large, token fallback if missing. */
+      /* Portrait: sprite frame drawn large. v13: no blob fallback;
+       * every unit has a real sheet. */
       ctx.save();
       ctx.beginPath(); ctx.rect(8, 128, 56, 56); ctx.clip();
       ctx.fillStyle = '#28344f'; ctx.fillRect(8, 128, 56, 56);
@@ -1610,28 +2915,58 @@
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(a.sheetImg, 0, 0, FRAME_W, FRAME_H, 8, 128, 56, 56);
       } else {
-        ctx.fillStyle = a.color || '#7a9a5a';
-        ctx.beginPath(); ctx.arc(36, 152, 16, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = a.accent || '#ffffff';
-        ctx.beginPath(); ctx.arc(36, 172, 20, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = '#202020';
-        ctx.fillRect(28, 150, 4, 5);
-        ctx.fillRect(40, 150, 4, 5);
+        /* V20 U6: a unit with no sheet (a staged unit, or a sheet
+         * that failed to load) left this box as an empty dark
+         * square. Draw its field token in the box instead, so the
+         * panel always shows the unit. The box itself stays: it
+         * frames the portrait either way. */
+        drawUnitToken(ctx, a, 36, 156, 0);
       }
       ctx.restore();
-      drawText(ctx, a.name, 72, 140, '#ffffff', true, 10);
-      drawText(ctx, a.kind + (a.job ? ' - ' + a.job : ''), 72, 152, '#a8c8e8', false, 8);
-      drawText(ctx, 'HP ' + Math.max(0, a.hp) + '/' + a.maxHp, 72, 164, '#ffffff', false, 8);
-      drawHpBar(ctx, 120, 158, 80, Math.max(0, Math.round(dispHp(a))), a.maxHp);
-      drawText(ctx, 'MP ' + a.mp + '/' + MP_MAX, 72, 176, '#8ac8ff', false, 8);
-      drawText(ctx, 'SPD ' + a.speed + '  ATK ' + a.atk + '  PP ' + a.pathPoints, 120, 176, '#ffffff', false, 8);
-      if (a.status) { drawText(ctx, 'Status: ' + a.status, 72, 186, '#e8a8ff', true, 8); }
+      drawText(ctx, a.name + (a.level ? '  Lv ' + a.level : ''), 72, 140, '#ffffff', true, 11);
+      drawText(ctx, a.kind + (a.job ? ' - ' + a.job : ''), 72, 152, '#a8c8e8', false, 9);
+      drawText(ctx, 'HP ' + Math.max(0, a.hp) + '/' + a.maxHp, 72, 164, '#ffffff', false, 9);
+      drawHpBar(ctx, 120, 158, 100, Math.max(0, Math.round(dispHp(a))), a.maxHp, Math.max(0, Math.round(dispHpGhost(a))));
+      drawText(ctx, 'MP ' + a.mp + '/' + a.mpMax, 72, 176, '#8ac8ff', false, 9);
+      drawText(ctx, 'SPD ' + a.speed + '  ATK ' + a.atk + '  PP ' + a.pathPoints, 120, 176, '#ffffff', false, 9);
+      if (a.status) { drawText(ctx, 'Status: ' + a.status, 72, 186, '#e8a8ff', true, 9); }
     } else {
-      drawText(ctx, 'No active unit.', 8, 140, '#a8a8c8', false, 8);
+      /* V11: during the start overlay the top screen echoes the big
+       * prompt inside the empty status box, clear of the turn list.
+       * v13: the three lines sit 8px higher than before, so the
+       * last line reads whole with clear space below it inside the
+       * box instead of crowding the box bottom edge. */
+      if (b.phase === 'start') {
+        drawCentered(ctx, 'FIRST GRID BATTLE', 128, 134, '#ffe98a', true, 11);
+        drawCentered(ctx, 'Press Enter or Space, or tap', 128, 150, '#ffffff', false, 8);
+        drawCentered(ctx, 'START on the field below.', 128, 162, '#ffffff', false, 8);
+      } else {
+        drawText(ctx, 'No active unit.', 8, 140, '#a8a8c8', false, 8);
+      }
     }
 
     /* Dialogue on the top screen, portrait plus text. */
     if (b.dialogue) { drawDialogue(b, ctx, now); }
+  }
+
+  /* V16 IDENTITY COLORS: grid dialogue speaker names carry the same
+   * code as the engine tags (gold Mankind, blue Bondkin, green
+   * Wildlife, red Thirteen, white angel and 7 Hidden). Only the name
+   * text changes; rings stay side-coded and the data colors at
+   * grid.js:110-140 are untouched. */
+  var IDENTITY_GRID_BONDKIN = ['aelindra', 'pip', 'halden', 'marnie', 'cinder'];
+  var IDENTITY_GRID_WILDLIFE = ['whelp', 'puk', 'mandragora', 'ghoul'];
+  function identitySpeakerColor(name) {
+    var n = String(name || '').toLowerCase();
+    if (n.indexOf('maren') !== -1) { return '#ff6a5a'; }
+    if (n.indexOf('angel') !== -1 || n.indexOf('hidden') !== -1) { return '#ffffff'; }
+    for (var bi = 0; bi < IDENTITY_GRID_BONDKIN.length; bi++) {
+      if (n.indexOf(IDENTITY_GRID_BONDKIN[bi]) !== -1) { return '#8ab4f8'; }
+    }
+    for (var wi = 0; wi < IDENTITY_GRID_WILDLIFE.length; wi++) {
+      if (n.indexOf(IDENTITY_GRID_WILDLIFE[wi]) !== -1) { return '#9ad86a'; }
+    }
+    return '#ffe98a';
   }
 
   function drawDialogue(b, ctx, now) {
@@ -1650,10 +2985,15 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(1.5, 97.5, SCREEN_W - 3, 93);
     var speaker = line.speaker || '';
-    drawText(ctx, speaker, 8, 110, '#ffe98a', true, 9);
+    drawText(ctx, speaker, 8, 110, identitySpeakerColor(speaker), true, 9);
     wrapText(ctx, line.text, 8, 124, SCREEN_W - 16, 11, '#ffffff');
-    var blink = Math.floor(now / 400) % 2 === 0;
-    if (blink) { drawText(ctx, 'A: next', 210, 186, '#a8c8e8', false, 8); }
+    /* V43: the continue prompt breathes instead of blinking on and
+     * off: a smooth sine alpha with a 1 px bob on the same beat. */
+    var blinkA = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now / 400 * Math.PI));
+    ctx.save();
+    ctx.globalAlpha = blinkA;
+    drawText(ctx, 'A: next', 210, 186 + Math.round(Math.sin(now / 400 * Math.PI)), '#a8c8e8', false, 8);
+    ctx.restore();
   }
 
   function wrapText(ctx, text, x, y, maxW, lineH, color) {
@@ -1707,6 +3047,9 @@
 
   var TERRAIN_PATH_GRASS = { '2,0': true, '2,1': true, '2,2': true, '3,2': true, '3,3': true, '3,4': true, '4,4': true, '4,5': true };
   var TERRAIN_PATH_FOREST = { '1,0': true, '1,1': true, '2,1': true, '2,2': true, '3,3': true, '4,3': true, '4,4': true, '5,5': true };
+  /* V12: a second dirt clearing so dirt is not only the one diagonal
+   * path: bare earth at the top right corner and the bottom left. */
+  var TERRAIN_CLEARING_GRASS = { '4,0': true, '5,0': true, '0,5': true, '1,5': true };
 
   function buildTerrain(theme) {
     var t = [];
@@ -1723,12 +3066,15 @@
         } else if (theme === 'forest') {
           if (TERRAIN_PATH_FOREST[key(x, y)]) { kind = 'dirt'; }
           else if (h % 8 === 0) { kind = 'mushroom'; }
-          else if (h % 10 === 0) { kind = 'stone'; }
+          else if (h % 8 === 3) { kind = 'stone'; }
           else { kind = 'moss'; }
         } else {
-          if (TERRAIN_PATH_GRASS[key(x, y)]) { kind = 'dirt'; }
-          else if (h % 7 === 0) { kind = 'stone'; }
-          else if (h % 9 === 0) { kind = 'flower'; }
+          /* V12: more non-grass tiles, so the field is not a near
+           * uniform green: dirt clearing plus path, stone and flower
+           * both more common than in v11. */
+          if (TERRAIN_PATH_GRASS[key(x, y)] || TERRAIN_CLEARING_GRASS[key(x, y)]) { kind = 'dirt'; }
+          else if (h % 5 === 0) { kind = 'stone'; }
+          else if (h % 7 === 0) { kind = 'flower'; }
           else { kind = 'grass'; }
         }
         row.push(kind);
@@ -1740,15 +3086,21 @@
 
   function terrainBase(kind, x, y) {
     var shade = (x + y) % 2 === 0;
-    if (kind === 'grass') { return shade ? '#58b848' : '#4da33f'; }
-    if (kind === 'dirt') { return '#a8793f'; }
-    if (kind === 'stone') { return '#8d8d96'; }
-    if (kind === 'flower') { return shade ? '#58b848' : '#4da33f'; }
-    if (kind === 'moss') { return shade ? '#3f7d38' : '#376e31'; }
-    if (kind === 'mushroom') { return shade ? '#3f7d38' : '#376e31'; }
-    if (kind === 'water') { return '#3a7ac8'; }
-    if (kind === 'plank') { return shade ? '#8a6a3a' : '#7d5f33'; }
-    if (kind === 'quay') { return shade ? '#7d7d88' : '#71717c'; }
+    var h = terrainHash(x, y);
+    /* V11: grass and moss vary across three close greens by hash, so
+     * the field reads as varied ground instead of a flat checker.
+     * V12: the spread is wider, a dark green and a yellow green join
+     * the mix, and dirt, stone, water, planks and cobbles each sit
+     * further from grass, so every terrain reads apart at a glance. */
+    if (kind === 'grass') { return ['#58b848', '#3f8f37', '#6fc455', '#7ac74f'][h % 4]; }
+    if (kind === 'dirt') { return ['#a8793f', '#96682f', '#b08248'][h % 3]; }
+    if (kind === 'stone') { return '#9a9aa5'; }
+    if (kind === 'flower') { return shade ? '#58b848' : '#3f8f37'; }
+    if (kind === 'moss') { return ['#3f7d38', '#2f6b2c', '#4a8a40', '#5a9a48'][h % 4]; }
+    if (kind === 'mushroom') { return shade ? '#3f7d38' : '#2f6b2c'; }
+    if (kind === 'water') { return '#2f6fc0'; }
+    if (kind === 'plank') { return shade ? '#9a7438' : '#8a6a33'; }
+    if (kind === 'quay') { return shade ? '#8a8a96' : '#7d7d88'; }
     return '#58b848';
   }
 
@@ -1763,7 +3115,7 @@
     return p;
   }
 
-  function drawTerrainTile(ctx, x, y, kind) {
+  function drawTerrainTile(ctx, x, y, kind, now) {
     var p = diamondPath(ctx, x, y);
     ctx.fillStyle = terrainBase(kind, x, y);
     ctx.fill();
@@ -1834,10 +3186,17 @@
       ctx.fillRect(p.x - 2, p.y + 4, 1, 1);
       ctx.fillRect(p.x + 1, p.y + 5, 1, 1);
     } else if (kind === 'water') {
+      /* V11 water glint: the highlight arcs drift with the battle
+       * clock, so the harbor edge shimmers instead of sitting flat. */
+      var glint = Math.sin(((now || 0) / 350) + x * 1.3 + y) * 2;
       ctx.strokeStyle = 'rgba(190,225,255,0.8)';
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(p.x - 4, p.y + 7, 3, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-      ctx.beginPath(); ctx.arc(p.x + 5, p.y + 10, 3, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x - 4 + glint, p.y + 7, 3, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x + 5 - glint, p.y + 10, 3, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      if (Math.sin(((now || 0) / 350) + x * 1.3 + y) > 0.7) {
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(p.x + Math.round(glint), p.y + 5, 2, 2);
+      }
       ctx.strokeStyle = 'rgba(20,60,120,0.5)';
       ctx.beginPath(); ctx.moveTo(p.x - 9, p.y + 12); ctx.lineTo(p.x + 9, p.y + 12); ctx.stroke();
     } else if (kind === 'plank') {
@@ -1935,9 +3294,18 @@
      * that always eases back to zero, so the full field stays in view
      * and the camera is back to the full field view before any player
      * choice opens (openMenu resets it). The log strip, menus and
-     * banners below are drawn untranslated. */
+     * banners below are drawn untranslated. V11: screen shake from
+     * heavy hits rides on the same translate. */
+    var sh = shakeOffset(b);
     ctx.save();
-    ctx.translate(b.cam ? (b.cam.ox || 0) : 0, b.cam ? (b.cam.oy || 0) : 0);
+    /* V43: the shake rotates a touch around the field center as
+     * well as translating, so a heavy hit rocks the field instead
+     * of just sliding it. The camera pan rides the same transform. */
+    var camX = (b.cam ? (b.cam.ox || 0) : 0) + sh.x;
+    var camY = (b.cam ? (b.cam.oy || 0) : 0) + sh.y;
+    ctx.translate(SCREEN_W / 2 + camX, SCREEN_H / 2 + camY);
+    if (sh.rot) { ctx.rotate(sh.rot); }
+    ctx.translate(-SCREEN_W / 2, -SCREEN_H / 2);
 
     /* Field background image when present, else painted grass tiles. */
     var bg = b.mapImg;
@@ -1960,29 +3328,99 @@
     for (var x = 0; x < GRID_N; x++) {
       for (var y = 0; y < GRID_N; y++) {
         var kind = (b.terrain && b.terrain[y] && b.terrain[y][x]) || 'grass';
-        drawTerrainTile(ctx, x, y, kind);
+        drawTerrainTile(ctx, x, y, kind, now);
       }
     }
     drawFieldBorder(ctx, b.mapTheme || 'grass');
     if (b.phase === 'deploy') {
+      /* V11: deploy tiles pulse gently so the green zone is easy to see.
+       * V43: the pulse travels across the zone as a wave, phased by
+       * tile, so the deploy zone shimmers instead of blinking as one. */
       for (var dx = 0; dx < GRID_N; dx++) {
         for (var dy = 0; dy < GRID_N; dy++) {
-          if (dx <= 1) { drawTile(ctx, dx, dy, 'rgba(60,200,80,0.45)', null); }
+          if (dx <= 1) {
+            var deployPulse = 0.38 + 0.12 * Math.sin(now / 220 + dx * 0.7 + dy * 0.5);
+            drawTile(ctx, dx, dy, 'rgba(60,200,80,' + deployPulse.toFixed(2) + ')', null);
+          }
         }
       }
     }
 
-    /* Blue movement tiles, red target tiles. */
+    /* Blue movement tiles, red target tiles. V11: both pulse, and each
+     * carries a marker so the meaning reads at a glance: a white dot
+     * on every move tile, a white crosshair on every target tile.
+     * Tapping the prompt pill flashes them brighter for a beat. V35
+     * FIX B2: target tiles are unmistakably red now. The old fill
+     * sat under the target's sprite, so all the player saw was the
+     * foe's thin red side ring and the "CLICK A RED TILE" prompt
+     * read as a lie. The fill is stronger, the diamond carries a
+     * thick red outline, the crosshair is bigger, and a red ground
+     * ring marks the tile center, so a target reads as a target
+     * even where the sprite covers the diamond. */
+    /* V43: the prompt-pill flash now travels as a wave from the
+     * cursor, nearer tiles flashing harder, instead of a flat
+     * 0.25 boost on every tile at once. */
+    var promptAge = now - b.promptPulse;
+    function promptWave(tx, ty) {
+      if (promptAge < 0 || promptAge >= 600) { return 0; }
+      var d = manhattan(tx, ty, b.cursor.x, b.cursor.y);
+      return 0.25 * (1 - promptAge / 600) * Math.max(0, 1 - d / 6);
+    }
     b.moveTiles.forEach(function (t) {
-      drawTile(ctx, t.x, t.y, 'rgba(60,120,255,0.65)', '#c8dcff');
+      /* V43: move tiles pulse as a wave phased by tile, and the
+       * white dot on each tile rises and fades in a loop, so the
+       * range reads as alive ground instead of a blinking wash. */
+      var movePulse = 0.55 + 0.15 * Math.sin(now / 180 + t.x * 0.7 + t.y * 0.5) + promptWave(t.x, t.y);
+      drawTile(ctx, t.x, t.y, 'rgba(60,120,255,' + Math.min(0.9, movePulse).toFixed(2) + ')', '#c8dcff');
+      var mp = tileToScreen(t.x, t.y);
+      var dotPh = ((now / 500) + t.x * 0.3 + t.y * 0.2) % 1;
+      ctx.save();
+      ctx.globalAlpha = 1 - dotPh;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(mp.x - 1, mp.y + 10 - dotPh * 7, 3, 3);
+      ctx.restore();
     });
     b.targetTiles.forEach(function (t) {
-      drawTile(ctx, t.x, t.y, 'rgba(255,60,50,0.65)', '#ffc8c8');
+      /* V43: target tiles pulse as a wave phased by tile, and the
+       * white crosshair slowly rocks and breathes, so a target
+       * reads as locked on instead of painted on. */
+      var targetPulse = 0.78 + 0.12 * Math.sin(now / 150 + t.x * 0.7 + t.y * 0.5) + promptWave(t.x, t.y);
+      drawTile(ctx, t.x, t.y, 'rgba(255,60,50,' + Math.min(0.95, targetPulse).toFixed(2) + ')', '#ff5040');
+      var tp = tileToScreen(t.x, t.y);
+      ctx.strokeStyle = '#ff2a1a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(tp.x, tp.y);
+      ctx.lineTo(tp.x + TILE_W / 2, tp.y + TILE_H / 2);
+      ctx.lineTo(tp.x, tp.y + TILE_H);
+      ctx.lineTo(tp.x - TILE_W / 2, tp.y + TILE_H / 2);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(tp.x, tp.y + TILE_H / 2, 14, 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      var crossRock = Math.sin(now / 600 + t.x) * 0.15;
+      var crossScale = 1 + 0.12 * Math.sin(now / 240 + t.y);
+      ctx.save();
+      ctx.translate(tp.x, tp.y + 8);
+      ctx.rotate(crossRock);
+      ctx.scale(crossScale, crossScale);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6, -6); ctx.lineTo(6, 6);
+      ctx.moveTo(6, -6); ctx.lineTo(-6, 6);
+      ctx.stroke();
+      ctx.restore();
     });
 
     /* Cursor tile. ov3 cursor art is 64x64, the iso diamond is
      * 32x16, so the art is scaled into the diamond footprint and
-     * clipped to the diamond. Diamond size and position unchanged. */
+     * clipped to the diamond. Diamond size and position unchanged.
+     * V43: the cursor finally moves. Its outline breathes, a soft
+     * glow pulses under the art, and four corner brackets slide
+     * in and out on a slow beat, so the cursor is findable at a
+     * glance instead of a static white edge. */
     if (b.phase !== 'dialogue') {
       var c = b.cursor;
       var cursorImg = loadImage('ov3_grid_cursor.png');
@@ -1998,6 +3436,20 @@
         ctx.clip();
         ctx.drawImage(cursorImg, cp.x - TILE_W / 2, cp.y, TILE_W, TILE_H);
         ctx.restore();
+        var cursorA = 0.6 + 0.4 * Math.sin(now / 240);
+        ctx.save();
+        ctx.globalAlpha = 0.10 + 0.06 * Math.sin(now / 240);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(cp.x, cp.y);
+        ctx.lineTo(cp.x + TILE_W / 2, cp.y + TILE_H / 2);
+        ctx.lineTo(cp.x, cp.y + TILE_H);
+        ctx.lineTo(cp.x - TILE_W / 2, cp.y + TILE_H / 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = cursorA;
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -2007,31 +3459,131 @@
         ctx.lineTo(cp.x - TILE_W / 2, cp.y + TILE_H / 2);
         ctx.closePath();
         ctx.stroke();
+        /* Corner brackets that breathe outward and back. */
+        var bracketOut = 1 + Math.sin(now / 300) * 1.5;
+        ctx.strokeStyle = '#ffe98a';
+        ctx.lineWidth = 2;
+        function bracket(px, py, ox, oy, dir) {
+          ctx.beginPath();
+          ctx.moveTo(px + ox - 4, py + oy + 3 * dir);
+          ctx.lineTo(px + ox, py + oy);
+          ctx.lineTo(px + ox + 4, py + oy + 3 * dir);
+          ctx.stroke();
+        }
+        bracket(cp.x, cp.y, 0, -bracketOut, 1);
+        bracket(cp.x, cp.y + TILE_H, 0, bracketOut, -1);
+        ctx.beginPath();
+        ctx.moveTo(cp.x + TILE_W / 2 + bracketOut - 3, cp.y + TILE_H / 2 - 4);
+        ctx.lineTo(cp.x + TILE_W / 2 + bracketOut, cp.y + TILE_H / 2);
+        ctx.lineTo(cp.x + TILE_W / 2 + bracketOut - 3, cp.y + TILE_H / 2 + 4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cp.x - TILE_W / 2 - bracketOut + 3, cp.y + TILE_H / 2 - 4);
+        ctx.lineTo(cp.x - TILE_W / 2 - bracketOut, cp.y + TILE_H / 2);
+        ctx.lineTo(cp.x - TILE_W / 2 - bracketOut + 3, cp.y + TILE_H / 2 + 4);
+        ctx.stroke();
+        ctx.restore();
       } else {
         drawTile(ctx, c.x, c.y, 'rgba(255,255,255,0.12)', '#ffffff');
       }
     }
 
     /* Units, sorted by tile depth so nearer units draw over farther ones.
-     * A fainting starter Wildlife keeps drawing through its faint animation. */
-    var drawList = b.units.filter(function (u) { return (u.alive || u.fainting) && !u.offField; });
+     * A fainting starter Wildlife keeps drawing through its faint animation.
+     * V12: a fading KO unit keeps drawing too, until its fade clears. */
+    var drawList = b.units.filter(function (u) { return (u.alive || u.fainting || u.fading) && !u.offField; });
     drawList.sort(function (a, c) { return (a.x + a.y) - (c.x + c.y); });
     drawList.forEach(function (u) {
+      /* V12: the KO fade wraps the whole unit, ring, sprite and HP bar. */
+      var fadeA = 1;
+      if (u.fading) { fadeA = 1 - clamp((now - (u.faintT || now)) / 600, 0, 1); }
+      ctx.save();
+      if (fadeA < 1) { ctx.globalAlpha = fadeA; }
+      /* V11: a gold ring under the active unit, so it is obvious whose
+       * turn it is even at a glance. V43: the ring breathes in radius
+       * and alpha, and a gold chevron floats above the HP bar, so the
+       * active unit is findable without reading any text. */
+      if (b.active && u.id === b.active.id) {
+        var ringR = 15 + 1.5 * Math.sin(now / 240);
+        ctx.save();
+        ctx.globalAlpha = 0.7 + 0.3 * Math.sin(now / 240);
+        ctx.strokeStyle = '#ffe98a';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(u.px, u.py + 2, ringR + 1, 6, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = 0.7 + 0.3 * Math.sin(now / 300);
+        ctx.fillStyle = '#ffe98a';
+        var chevY = u.py - 38 + Math.round(Math.sin(now / 300) * 2);
+        ctx.beginPath();
+        ctx.moveTo(u.px - 4, chevY);
+        ctx.lineTo(u.px + 4, chevY);
+        ctx.lineTo(u.px, chevY + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
       drawUnitSprite(ctx, u, u.px, u.py + 8, u.pose, now);
-      /* Small HP bar over each unit. */
+      /* Small HP bar over each unit. V43: the pale ghost segment
+       * trails the live bar, same as the top screen bars. */
       var hpW = 24;
       ctx.fillStyle = '#202028';
       ctx.fillRect(u.px - hpW / 2, u.py - 30, hpW, 3);
-      ctx.fillStyle = hpColor(u.hp, u.maxHp);
-      ctx.fillRect(u.px - hpW / 2, u.py - 30, Math.max(0, Math.round(hpW * dispHp(u) / u.maxHp)), 3);
-      if (b.active && u.id === b.active.id) {
-        drawText(ctx, '>', u.px - 20, u.py - 28, '#ffe98a', true, 9);
+      var ghostW = Math.max(0, Math.round(hpW * dispHpGhost(u) / u.maxHp));
+      var liveW = Math.max(0, Math.round(hpW * dispHp(u) / u.maxHp));
+      if (ghostW > liveW) {
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.fillRect(u.px - hpW / 2, u.py - 30, ghostW, 3);
       }
+      ctx.fillStyle = hpColor(u.hp, u.maxHp);
+      ctx.fillRect(u.px - hpW / 2, u.py - 30, liveW, 3);
+      if (b.active && u.id === b.active.id) {
+        /* V13: the active marker sits right of the HP bar, not left:
+         * with the menu anchored away from the active unit, the left
+         * side can sit under the menu edge, the right side never does.
+         * V43: the marker pulses with the ring. */
+        ctx.save();
+        ctx.globalAlpha = 0.6 + 0.4 * Math.sin(now / 240);
+        drawText(ctx, '>', u.px + 20, u.py - 28, '#ffe98a', true, 9);
+        ctx.restore();
+      }
+      ctx.restore();
+    });
+
+    /* V20 U8/U11: name labels for every unit, in one pass after all
+     * sprites. Drawn last among the units, a label can never be
+     * hidden behind a sprite standing in front of it, and sheet
+     * and starter units get the same label token units had. The
+     * placed list lets drawUnitLabel shift stacked labels apart. */
+    var placedLabels = [];
+    drawList.forEach(function (u) {
+      drawUnitLabel(ctx, u, u.px, u.py + 8, placedLabels);
+    });
+
+    /* V43: ground rings and dust puffs. Rings expand on an ease-out
+     * and fade; dust rises and fades. Both spawn on landings, KOs,
+     * placements and entrances. */
+    b.rings.forEach(function (rg) {
+      var rp = clamp(rg.t / rg.dur, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = (1 - rp) * 0.8;
+      ctx.strokeStyle = rg.color;
+      ctx.lineWidth = Math.max(1, 2 * (1 - rp));
+      ctx.beginPath(); ctx.ellipse(rg.x, rg.y, rg.maxR * easeOutCubic(rp), rg.maxR * 0.35 * easeOutCubic(rp), 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    });
+    b.dust.forEach(function (d) {
+      var dp = clamp(d.t / d.dur, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = (1 - dp) * 0.55;
+      ctx.fillStyle = d.color;
+      ctx.beginPath(); ctx.arc(d.x + d.dx * dp, d.y + d.dy * dp, d.r * (1 + dp), 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     });
 
     /* KO markers for fallen units stay visible on their tile, once the
-     * faint animation has finished. */
-    b.units.filter(function (u) { return !u.alive && !u.fainting && !u.offField; }).forEach(function (u) {
+     * faint animation has finished. V12: not while the fade is playing. */
+    b.units.filter(function (u) { return !u.alive && !u.fainting && !u.fading && !u.offField; }).forEach(function (u) {
       var p = tileToScreen(u.x, u.y);
       drawText(ctx, 'KO', p.x - 8, p.y + 4, '#ff5a4a', true, 9);
     });
@@ -2042,18 +3594,116 @@
       drawFxImage(ctx, e.fx, e.x, e.y, e.size, t);
     });
 
-    /* Damage numbers: bold white with a dark outline, healing green. */
-    b.floats.forEach(function (f) {
-      var rise = f.t * 22;
+    /* V11: hit flashes (white star burst on the struck unit) and
+     * combo bursts (expanding gold ring). V12: a solid white disc
+     * flash joins the star, so the hit lands visibly. V43: the star
+     * rotates as it expands, eight sparks fly out with trails, and
+     * a shockwave ring rides the burst outward. */
+    b.hitFlashes.forEach(function (f) {
+      var ft = clamp(f.t / f.dur, 0, 1);
+      var fr = 8 + ft * 18;
       ctx.save();
-      ctx.font = 'bold 10px monospace';
+      ctx.globalAlpha = (1 - ft) * 0.55;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(f.x, f.y, Math.max(1, 10 - ft * 6), 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = (1 - ft) * 0.8;
+      ctx.strokeStyle = '#ffe98a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(f.x, f.y, 4 + ft * 20, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1 - ft;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      var starRot = ft * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(f.x - Math.cos(starRot) * fr, f.y - Math.sin(starRot) * fr);
+      ctx.lineTo(f.x + Math.cos(starRot) * fr, f.y + Math.sin(starRot) * fr);
+      ctx.moveTo(f.x + Math.sin(starRot) * fr, f.y - Math.cos(starRot) * fr);
+      ctx.lineTo(f.x - Math.sin(starRot) * fr, f.y + Math.cos(starRot) * fr);
+      ctx.stroke();
+      for (var si = 0; si < 8; si++) {
+        var sa = si * Math.PI / 4 + ft * 0.3;
+        var sr1 = 6 + ft * 16;
+        var sr2 = sr1 + 6 * (1 - ft);
+        ctx.globalAlpha = (1 - ft) * 0.9;
+        ctx.strokeStyle = (si % 2 === 0) ? '#ffffff' : '#ffe98a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(f.x + Math.cos(sa) * sr1, f.y + Math.sin(sa) * sr1);
+        ctx.lineTo(f.x + Math.cos(sa) * sr2, f.y + Math.sin(sa) * sr2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1 - ft;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(f.x, f.y, Math.max(1, 5 - ft * 4), 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+    /* V43: the combo burst is three staggered rings, gold, white,
+     * gold, plus a center flash and sparks at the rim, so a combo
+     * finish reads as a detonation instead of one ring. */
+    b.comboBursts.forEach(function (cb) {
+      var ct = clamp(cb.t / cb.dur, 0, 1);
+      ctx.save();
+      if (ct < 0.3) {
+        ctx.globalAlpha = 0.6 * (1 - ct / 0.3);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cb.x, cb.y, 8, 0, Math.PI * 2); ctx.fill();
+      }
+      var ringColors = ['#ffd94a', '#ffffff', '#ffd94a'];
+      for (var ri = 0; ri < 3; ri++) {
+        var rp = clamp(ct * 1.6 - ri * 0.3, 0, 1);
+        if (rp <= 0) { continue; }
+        ctx.globalAlpha = (1 - rp) * 0.9;
+        ctx.strokeStyle = ringColors[ri];
+        ctx.lineWidth = ri === 1 ? 1 : 3;
+        ctx.beginPath(); ctx.arc(cb.x, cb.y, 6 + rp * 30, 0, Math.PI * 2); ctx.stroke();
+      }
+      for (var ci = 0; ci < 6; ci++) {
+        var ca = ci * Math.PI / 3 + ct * 0.5;
+        var cr = 8 + ct * 28;
+        ctx.globalAlpha = (1 - ct) * 0.9;
+        drawStar(ctx, cb.x + Math.cos(ca) * cr, cb.y + Math.sin(ca) * cr, 3 * (1 - ct * 0.5), '#ffd94a', '#ffffff');
+      }
+      ctx.restore();
+    });
+
+    /* Damage numbers: bold white with a dark outline, healing green.
+     * V11: heavy hits draw bigger. V12: every number sits on a dark
+     * plate, so it reads against sky, field or flash alike. V43:
+     * every float pops in with an overshoot scale, drifts up on an
+     * ease-out instead of a flat rise, heavy hits carry a white
+     * flash plate behind the number, and KO floats shudder. */
+    b.floats.forEach(function (f) {
+      var rise = f.t * 18;
+      var fsize = f.size || 10;
+      ctx.save();
+      ctx.font = 'bold ' + fsize + 'px monospace';
       ctx.textAlign = 'center';
+      /* V12: pin the baseline, same as drawText. The engine leaves
+       * 'top' on this canvas, which put the dark plate above the
+       * glyphs instead of behind them. */
+      ctx.textBaseline = 'alphabetic';
+      var fw = ctx.measureText(f.text).width;
+      var fbase = f.y - rise;
+      var popScale = 1;
+      if (f.t < 0.15) { popScale = 1 + 0.35 * (1 - easeOutCubic(f.t / 0.15)); }
+      var floatX = f.x;
+      if (f.text === 'KO') { floatX += Math.sin(f.t * 40) * 1.5 * (1 - f.t); }
+      ctx.translate(floatX, fbase);
+      ctx.scale(popScale, popScale);
+      if (fsize >= 16 && f.t < 0.2) {
+        ctx.globalAlpha = (1 - f.t / 0.2) * 0.5;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-fw / 2 - 5, -fsize - 4, fw + 10, fsize + 9);
+      }
+      ctx.globalAlpha = (1 - f.t * 0.7) * 0.92;
+      ctx.fillStyle = '#101018';
+      ctx.fillRect(-fw / 2 - 3, -fsize - 2, fw + 6, fsize + 5);
+      ctx.globalAlpha = 1 - f.t * 0.7;
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#101010';
-      ctx.globalAlpha = 1 - f.t * 0.7;
-      ctx.strokeText(f.text, f.x, f.y - rise);
+      ctx.strokeText(f.text, 0, 0);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, f.y - rise);
+      ctx.fillText(f.text, 0, 0);
       ctx.restore();
     });
 
@@ -2061,70 +3711,224 @@
     drawWeather(ctx, b, now);
     ctx.restore();
 
+    /* V11 defeat fade: when the battle is won or lost, a dark veil
+     * settles over the field while the banner shows, so the ending
+     * reads as a scene change, not a freeze. V43: the veil settles
+     * on an ease-out instead of a flat ramp. */
+    if (b.phase === 'won' || b.phase === 'lost') {
+      var fadeA = 0.10 + 0.30 * easeOutCubic(clamp((now - b.endT) / 1200, 0, 1));
+      ctx.fillStyle = 'rgba(8,10,18,' + fadeA.toFixed(2) + ')';
+      ctx.fillRect(0, 26, SCREEN_W, 126);
+    }
+
     /* Battle log strip. Top of the bottom screen, in its own dedicated
-     * strip, clear of the menus: menus anchor with their bottom at
-     * y 150, so the highest menu top (5-item Action menu, y 26) only
-     * touches the bottom edge of this strip (y 0-26), never covering
-     * it. The message wraps by measured width to at most two lines, so a
-     * long hint is never sliced mid-word: the old 52-char slice cut
-     * the deployment hint off at "Press" and the single line was
-     * drawn at y 10 with the ambient 'top' baseline, hanging below
-     * the 14px strip. Lines are drawn with an explicit 'top'
-     * baseline at y 4 and y 15, inside the 26px strip. */
+     * strip. V15: the menu is a strip in the help-strip band
+     * (y 152-190), so it never reaches this strip or the field.
+     * V11: the current step prompt is the gold bold first line of
+     * this strip, so the player always sees what to do next right on
+     * the field screen; the battle message takes the lines below it,
+     * wrapped to two lines at 7px when a prompt is showing, so it is
+     * never truncated mid-word. With no prompt, the message wraps to
+     * at most two lines as before. */
+    var prompt = currentPrompt(b);
     ctx.fillStyle = 'rgba(8,10,18,0.85)';
     ctx.fillRect(0, 0, SCREEN_W, 26);
+    /* V20 U9: while a menu is open, the message line under the
+     * prompt shows the SELECTED item's description, re-read on
+     * every frame from b.menu.sel. The old line showed b.message,
+     * which only changes when something logs, so it kept showing
+     * a stale line from an earlier action ("Combo needs a foe
+     * within 2 tiles.") while the highlight sat on Action. With
+     * no menu open the line is the battle message as before.
+     * This is also the V20 U7 prompt reset: after cancelling out
+     * of move phase the command menu is open, so the strip shows
+     * the selected command's description, never the stale
+     * "pick a blue tile" line. */
+    var menuSelItem = (b.menu && b.menu.items && typeof b.menu.sel === 'number') ? b.menu.items[b.menu.sel] : null;
+    var msgText = (menuSelItem && menuSelItem.desc) ? menuSelItem.desc : (b.message || '');
     ctx.save();
     ctx.font = '8px monospace';
     ctx.textBaseline = 'top';
-    var logWords = String(b.message || '').split(' ');
-    var logLine = '';
-    var logY = 4;
-    var logDrawn = 0;
-    for (var wi = 0; wi < logWords.length && logDrawn < 2; wi++) {
-      var logTest = logLine ? logLine + ' ' + logWords[wi] : logWords[wi];
-      if (ctx.measureText(logTest).width > SCREEN_W - 8 && logLine) {
-        drawText(ctx, logLine, 4, logY, '#ffffff', false, 8);
-        logLine = logWords[wi];
-        logY += 11;
-        logDrawn++;
-      } else { logLine = logTest; }
+    if (prompt) {
+      /* Gold bold prompt on line 1, message wrapped to two lines
+       * below it. V14: no more mid-word truncation with no ellipsis. */
+      ctx.save();
+      ctx.font = 'bold 8px monospace';
+      ctx.fillStyle = '#ffe98a';
+      ctx.fillText(prompt, 4, 3);
+      ctx.restore();
+      if (b.phase === 'target') {
+        /* V35 FIX B2: while targeting, the two message lines are the
+         * cursor/target readout, not the log line: who is under the
+         * cursor, their HP and MP, and what the hit would do. The
+         * prompt line above already says B cancels, so nothing is
+         * lost by replacing the message here. */
+        var ro = targetReadout(b);
+        ctx.save();
+        ctx.font = 'bold 8px monospace';
+        ctx.fillStyle = '#ffe98a';
+        ctx.fillText(ro.info, 4, 12);
+        ctx.restore();
+        ctx.font = '8px monospace';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(ro.pred, 4, 20);
+      } else if (b.phase !== 'move') {
+        /* V52: at move phase the gold prompt line above already
+         * carries the whole instruction, so the log line below it
+         * ("Aelindra: pick a blue tile to move to. B cancels.")
+         * only repeated it a second time. The message lines are
+         * skipped here for the move prompt only; startMove still
+         * logs the line for the narration history, it is just not
+         * drawn twice. Target phase is untouched: it uses the
+         * cursor/target readout branch above, not this one. */
+        ctx.font = '7px monospace';
+        var msgWords = String(msgText).split(' ');
+        var msgLine = '';
+        var msgY = 12;
+        var msgDrawn = 0;
+        for (var mi = 0; mi < msgWords.length && msgDrawn < 2; mi++) {
+          var msgTest = msgLine ? msgLine + ' ' + msgWords[mi] : msgWords[mi];
+          if (ctx.measureText(msgTest).width > SCREEN_W - 8 && msgLine) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(msgLine, 4, msgY);
+            msgLine = msgWords[mi];
+            msgY += 8;
+            msgDrawn++;
+          } else { msgLine = msgTest; }
+        }
+        if (msgLine && msgDrawn < 2) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(msgLine, 4, msgY);
+        }
+      }
+    } else {
+      var logWords = String(msgText).split(' ');
+      var logLine = '';
+      var logY = 4;
+      var logDrawn = 0;
+      for (var wi = 0; wi < logWords.length && logDrawn < 2; wi++) {
+        var logTest = logLine ? logLine + ' ' + logWords[wi] : logWords[wi];
+        if (ctx.measureText(logTest).width > SCREEN_W - 8 && logLine) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(logLine, 4, logY);
+          logLine = logWords[wi];
+          logY += 11;
+          logDrawn++;
+        } else { logLine = logTest; }
+      }
+      if (logLine && logDrawn < 2) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(logLine, 4, logY);
+      }
     }
-    if (logLine && logDrawn < 2) { drawText(ctx, logLine, 4, logY, '#ffffff', false, 8); }
     ctx.restore();
 
-    /* Command menu. Menus anchor with their bottom at y 150, above
-     * the help strip, so the strip is never covered. */
-    if (b.menu) { drawMenu(ctx, b.menu); }
+    /* V15 MENU STRIP: while a menu is open the menu strip takes
+     * the help-strip band (y 152-190) and the help strip is not
+     * drawn, so the two never stack. With no menu the help strip
+     * draws as before. The menu never covers the field. */
+    if (b.menu) { drawMenu(ctx, b.menu, now); }
+    else { drawHelpStrip(ctx, b); }
 
-    /* V9 control help strip: every grid control in plain words,
-     * always on screen at the bottom of the field. Drawn last so
-     * no menu or banner can cover it. */
-    drawHelpStrip(ctx);
+    /* V11: the step prompt pill and the start overlay / guide sit on
+     * top of everything else on the field screen. */
+    drawPromptPill(ctx, b, now);
+    if (b.phase === 'start') {
+      if (b.guideOpen) { drawGuideOverlay(ctx, b, now); }
+      else { drawStartOverlay(ctx, b, now); }
+    }
 
-    /* Win and lose banners. */
+    /* V33 trial title card over a dimmed field. The bounty line
+     * flashes gold twice over 400 ms. V43: the card slides down
+     * and fades in over its first 300 ms instead of popping on,
+     * and a gold rule grows beneath the title. */
+    if (b.trialCardAt && Date.now() < (b.trialCardUntil || 0)) {
+      var cardAge = Date.now() - b.trialCardAt;
+      var bountyA = 0.4 + 0.6 * Math.abs(Math.sin(cardAge / 200 * Math.PI));
+      var cardIn = clamp(cardAge / 300, 0, 1);
+      var cardDrop = -12 * (1 - easeOutCubic(cardIn));
+      var cardAlpha = 0.4 + 0.6 * easeOutCubic(cardIn);
+      ctx.save();
+      ctx.globalAlpha = cardAlpha;
+      ctx.fillStyle = 'rgba(5,5,15,0.55)';
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillStyle = '#e8c838';
+      ctx.fillText('TRIAL BATTLE 1', SCREEN_W / 2, 80 + cardDrop);
+      ctx.fillStyle = '#e8c838';
+      ctx.fillRect(SCREEN_W / 2 - 50 * cardIn, 86 + cardDrop, 100 * cardIn, 2);
+      ctx.font = '10px monospace';
+      ctx.fillStyle = 'rgba(232,200,56,' + bountyA.toFixed(2) + ')';
+      ctx.fillText('Maren Saltwright - 1,000,000 Cr', SCREEN_W / 2, 100 + cardDrop);
+      ctx.textAlign = 'left';
+      ctx.restore();
+      ctx.restore();
+    }
+
+    /* Win and lose banners. V43: the title punches in with an
+     * overshoot scale over the first 300 ms, and a gold underline
+     * (red on defeat) grows beneath it, so the result lands as a
+     * moment instead of a painted label. */
+    /* V48 M6: the banner is taller and its rows are spaced apart.
+     * The old 50 px banner (y 60-110) put the 20 px VICTORY title
+     * baseline at 86, the rule at 92 and the result line at 102, so
+     * the punched-in title (1.25x) and the rule crossed the top of
+     * "The harbor is safe." Now the title sits at 78, the rule at
+     * 86, the result line at 100 and the prompt at 112, inside a
+     * 64 px banner (y 56-120), with at least 6 px between rows at
+     * every banner age.
+     * V47 correction: that spacing assumed an alphabetic baseline,
+     * but the shared canvas still carries the engine's 'top'
+     * baseline here, so the title hung DOWN from y78 and the rule
+     * at 86 struck straight through the middle of VICTORY. The
+     * baseline is pinned to alphabetic in the title block itself,
+     * and the title moves up to y70, so its ink ends at y70 and
+     * the rule at 86 clears it by 16 px at every banner age. */
     if (b.phase === 'won' || b.phase === 'lost') {
       ctx.fillStyle = 'rgba(8,10,18,0.75)';
-      ctx.fillRect(0, 60, SCREEN_W, 50);
+      ctx.fillRect(0, 52, SCREEN_W, 68);
       var title = b.phase === 'won' ? 'VICTORY' : 'DEFEAT';
       var color = b.phase === 'won' ? '#ffe98a' : '#ff5a4a';
+      var bannerAge = now - b.endT;
+      var bannerScale = 1;
+      if (bannerAge >= 0 && bannerAge < 300) { bannerScale = 1.25 - 0.25 * easeOutBack(bannerAge / 300); }
       ctx.save();
+      ctx.translate(SCREEN_W / 2, 70);
+      ctx.scale(bannerScale, bannerScale);
       ctx.font = 'bold 20px monospace';
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#101010';
-      ctx.strokeText(title, SCREEN_W / 2, 86);
+      ctx.strokeText(title, 0, 0);
       ctx.fillStyle = color;
-      ctx.fillText(title, SCREEN_W / 2, 86);
+      ctx.fillText(title, 0, 0);
       ctx.restore();
-      drawText(ctx, b.phase === 'won' ? 'The harbor is safe.' : 'The party has fallen.', 78, 102, '#ffffff', false, 8);
+      var underW = Math.min(120, Math.max(0, bannerAge * 0.3));
+      if (underW > 2) {
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = color;
+        ctx.fillRect(SCREEN_W / 2 - underW / 2, 86, underW, 2);
+        ctx.restore();
+      }
+      drawText(ctx, b.phase === 'won' ? 'The harbor is safe.' : 'The party has fallen.', 78, 100, '#ffffff', false, 8);
+      /* V14 PRESS PROMPTS: the banner names the key that dismisses it. */
+      drawCentered(ctx, 'PRESS ENTER OR TAP TO CONTINUE', SCREEN_W / 2, 112, '#ffe98a', true, 8);
     }
   }
 
   /* V9 control help strip. Every grid control in plain words, on
    * the bottom screen below the field (y 152-190, the field ends at
    * y 146), so the player never has to guess. Drawn last in
-   * drawBottomScreen so it is always visible. */
-  function drawHelpStrip(ctx) {
+   * drawBottomScreen so it is always visible.
+   * V12 FIXPASS: the tap line matches the phase. Green tiles are
+   * deployment only; moving uses blue tiles, attacking uses red,
+   * so the strip no longer says "green tile" during the move phase
+   * while the command menu says "Step to a blue tile." */
+  function drawHelpStrip(ctx, b) {
     ctx.fillStyle = 'rgba(8,10,18,0.88)';
     ctx.fillRect(0, 152, SCREEN_W, 40);
     ctx.strokeStyle = '#ffe98a';
@@ -2134,69 +3938,575 @@
     ctx.font = '8px monospace';
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('Arrows/WASD: move cursor  A/Enter: select  B: back', 4, 156);
+    ctx.fillText('Arrows/WASD: move cursor  A/Z/Enter: select  B: back', 4, 156);
     ctx.fillText('X: menu  Start: end deployment  F: speed 1x/2x/4x', 4, 167);
     ctx.fillStyle = '#a8c8e8';
-    ctx.fillText('Tap a tile to move. Tap a unit, then a green tile.', 4, 178);
+    var tapLine = 'Tap a tile to move. Step to a blue tile.';
+    /* V20 U5: the deploy instruction lives once, in the gold header
+     * prompt. The help strip used to repeat it word for word, so
+     * this line names the deploy zone instead of repeating the
+     * instruction. */
+    /* V35 FIX B2: when the cursor sits on a live unit outside
+     * targeting, this line names who is under it and their HP and
+     * MP. During targeting the log strip carries the full readout.
+     * V53: the tap instruction is gone from this line (see the
+     * move/target branch below): the gold prompt line already
+     * carries it, and this line repeating it was the last
+     * duplicate rendering of the prompt. */
+    var curUnit = null;
+    if (b && (b.phase === 'move' || b.phase === 'deploy' || b.phase === 'turn')) {
+      curUnit = unitAt(b, b.cursor.x, b.cursor.y);
+    }
+    if (curUnit) {
+      var curName = String(curUnit.name || 'Unit');
+      if (curName.length > 20) { curName = curName.slice(0, 17) + '...'; }
+      tapLine = 'Cursor: ' + curName + '  HP ' + Math.max(0, curUnit.hp) + '/' + curUnit.maxHp +
+        '  MP ' + curUnit.mp + '/' + curUnit.mpMax;
+    } else if (b && b.phase === 'deploy') { tapLine = 'Green tiles are the deploy zone.'; }
+    else if (b && (b.phase === 'move' || b.phase === 'target') && b.active) {
+      /* V53: the move/target instruction renders exactly once, in
+       * the gold prompt line of the log strip. The old lines here
+       * ("Tap a tile to move. Step to a blue tile." at move phase,
+       * "Tap a red tile to attack." at target phase) repeated that
+       * same instruction in different words, and were the last
+       * duplicate after the V52 narration-line and pill removals.
+       * This line now shows the acting unit instead, in the same
+       * HP/MP shape as the cursor readout above. */
+      var actName = String(b.active.name || 'Unit');
+      if (actName.length > 20) { actName = actName.slice(0, 17) + '...'; }
+      tapLine = 'Active: ' + actName + '  HP ' + Math.max(0, b.active.hp) + '/' + b.active.maxHp +
+        '  MP ' + b.active.mp + '/' + b.active.mpMax;
+    }
+    ctx.fillText(tapLine, 4, 178);
     ctx.restore();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* V11 GRID BATTLE START. The first grid battle opens on a start     */
+  /* overlay with a big PRESS ENTER OR SPACE TO START prompt and two    */
+  /* tappable buttons (START and HOW TO PLAY), then a short 3-step      */
+  /* guide the first time ever. Every later step also says what to do   */
+  /* on the screen itself: currentPrompt is the gold bold line in the   */
+  /* log strip, and the prompt pill sits in the free band above the     */
+  /* field (y 28-46, between the log strip and the top tile).           */
+  /* ------------------------------------------------------------------ */
+
+  function readGuideSeen() {
+    try {
+      if (typeof localStorage !== 'undefined') { return localStorage.getItem('fed13_grid_guide_seen') === '1'; }
+    } catch (e) {}
+    return false;
+  }
+  function persistGuideSeen() {
+    try {
+      if (typeof localStorage !== 'undefined') { localStorage.setItem('fed13_grid_guide_seen', '1'); }
+    } catch (e) {}
+  }
+
+  function waitStart(b) {
+    return new Promise(function (resolve) {
+      b._startResolve = resolve;
+      b.phase = 'start';
+      b.startOverlay = true;
+      b.guideOpen = false;
+      b.guidePage = 0;
+      b.guideSeen = readGuideSeen();
+      log(b, 'First grid battle. Press Enter or Space to start.');
+    });
+  }
+
+  function finishStart(b) {
+    if (!b._startResolve) { return; }
+    var resolve = b._startResolve;
+    b._startResolve = null;
+    b.startOverlay = false;
+    b.guideOpen = false;
+    b.guideSeen = true;
+    persistGuideSeen();
+    resolve();
+  }
+
+  function advanceStart(b) {
+    if (!b._startResolve) { return; }
+    if (b.guideOpen) {
+      if (b.guidePage < 2) { b.guidePage++; }
+      else { finishStart(b); }
+      return;
+    }
+    if (!b.guideSeen) { b.guideOpen = true; b.guidePage = 0; return; }
+    finishStart(b);
+  }
+
+  function skipGuide(b) { finishStart(b); }
+
+  function deployStart(b) {
+    if (b._deployStarted) { return; }
+    b._deployStarted = true;
+    closeMenu(b);
+    if (typeof b._deployResolve === 'function') {
+      var r = b._deployResolve;
+      b._deployResolve = null;
+      r();
+    }
+  }
+
+  function pointIn(r, px, py) {
+    return !!r && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+  }
+
+  function handleStartTap(b, px, py) {
+    if (b.guideOpen) {
+      if (pointIn(b._guideNext, px, py)) { advanceStart(b); return; }
+      if (pointIn(b._guideSkip, px, py)) { skipGuide(b); return; }
+      return;
+    }
+    if (pointIn(b._startBtn, px, py)) { advanceStart(b); return; }
+    if (pointIn(b._howBtn, px, py)) { b.guideOpen = true; b.guidePage = 0; return; }
+  }
+
+  function currentPrompt(b) {
+    if (!b || b.phase === 'start') { return null; }
+    /* V48 L11: the victory and defeat banners carry their own
+     * "PRESS ENTER OR TAP TO CONTINUE" (drawn with the banner), so
+     * the log strip must not print it a second time. Returning null
+     * here leaves exactly one copy, on the banner. The dialogue
+     * case below keeps its strip copy: dialogue has no banner. */
+    if (b.phase === 'won' || b.phase === 'lost') { return null; }
+    if (b.dialogue) { return 'PRESS ENTER OR TAP TO CONTINUE'; }
+    switch (b.phase) {
+      case 'deploy': return 'TAP A UNIT, THEN A GREEN TILE';
+      case 'turn': return b.menu ? 'PICK A COMMAND: MOVE, ACTION, COMBO, WAIT' : 'PRESS ENTER TO OPEN COMMANDS';
+      case 'move': return 'CLICK A BLUE TILE TO MOVE - B TO CANCEL';
+      case 'target': {
+        var p = b.pending || {};
+        if (p.kind === 'spell') { return 'CLICK A RED TILE TO CAST ' + String(p.name || 'SPELL').toUpperCase() + ' - B TO CANCEL'; }
+        if (p.kind === 'cure') { return 'CLICK AN ALLY TO HEAL - B TO CANCEL'; }
+        if (p.kind === 'combo') { return 'CLICK A RED TILE FOR THE COMBO - B TO CANCEL'; }
+        return 'CLICK A RED TILE TO ATTACK - B TO CANCEL';
+      }
+      case 'facing': return 'PICK A DIRECTION TO FACE';
+      case 'enemy': return 'FOE TURN - WATCH AND WAIT';
+      case 'anim': return 'WATCH THE ACTION';
+      default: return null;
+    }
+  }
+
+  /* V35 FIX B2: the cursor/target readout for the log strip. While
+   * targeting it answers the three questions the old interface left
+   * to guesswork: who is under the cursor, what shape they are in,
+   * and what the hit would do. Damage is the same formula
+   * dealDamage uses, (base + rand 0-3 - def) times the facing
+   * multiplier, shown with "~" because the rand roll is unknown
+   * until the hit lands. Spells use their power, attacks use
+   * atk + 4, Cure shows the heal after the target's missing HP
+   * caps it. A cursor on an empty tile says so plainly instead of
+   * leaving the player to wonder why nothing is red. */
+  function targetReadout(b) {
+    var u = b.active;
+    var p = b.pending || {};
+    var t = unitAt(b, b.cursor.x, b.cursor.y);
+    if (!t) {
+      return { info: 'CURSOR: empty tile', pred: 'Move onto a red tile to see the hit.' };
+    }
+    var info = (t.side === 'enemy' ? 'TARGET: ' : 'CURSOR: ') + t.name + ' - ' + t.kind +
+      '  HP ' + Math.max(0, t.hp) + '/' + t.maxHp + '  MP ' + t.mp + '/' + t.mpMax;
+    /* The strip fits 51 chars at bold 8px. A long name plus kind
+     * overflows it, so drop the kind first, then the MP, rather
+     * than let the HP clip off the right edge. */
+    if (info.length > 51) {
+      info = (t.side === 'enemy' ? 'TARGET: ' : 'CURSOR: ') + t.name +
+        '  HP ' + Math.max(0, t.hp) + '/' + t.maxHp + '  MP ' + t.mp + '/' + t.mpMax;
+    }
+    if (info.length > 51) {
+      info = (t.side === 'enemy' ? 'TARGET: ' : 'CURSOR: ') + t.name +
+        '  HP ' + Math.max(0, t.hp) + '/' + t.maxHp;
+    }
+    var pred;
+    if (p.kind === 'cure') {
+      if (t.side === 'player') {
+        pred = 'Cure heals ~' + Math.min(p.power, t.maxHp - t.hp) + ' HP.';
+      } else {
+        pred = 'Cure only heals allies, not foes.';
+      }
+    } else if (p.kind === 'combo') {
+      if (t.side === 'enemy') {
+        pred = 'Combo: ' + (u ? u.name : 'You') + ' strikes, nearby Bondkin join in.';
+      } else {
+        pred = 'Combo only hits foes.';
+      }
+    } else if (t.side !== 'enemy') {
+      pred = 'Not a foe. Pick a red tile.';
+    } else {
+      var mult = facingMult(u, t);
+      var base = (p.kind === 'spell') ? (p.power || 0) : ((u ? u.atk : 0) + 4);
+      var dmg = Math.max(1, Math.round((base - (t.def || 0)) * mult));
+      var what = (p.kind === 'spell') ? p.name : 'Attack';
+      pred = what + ' hits for ~' + dmg + ' (' + facingLabel(mult) + ')';
+      if (dmg >= t.hp) { pred += ' - KNOCKOUT'; }
+    }
+    return { info: info, pred: pred };
+  }
+
+  var GUIDE_PAGES = [
+    { step: 'STEP 1 - DEPLOY', lines: ['Tap one of your units, then tap', 'a green tile to place it.', 'When both are placed, press', 'START BATTLE.'] },
+    { step: 'STEP 2 - YOUR TURN', lines: ['Pick Move, Action, Combo or', 'Wait from the menu.', 'Move first, then attack. Or', 'attack first, then move.'] },
+    { step: 'STEP 3 - ATTACK', lines: ['Pick Action, then Attack, then', 'tap a red tile.', 'Side hits deal +50%. Back hits', 'deal x2. F changes speed.'] }
+  ];
+
+  function drawCentered(ctx, text, cx, y, color, bold, size) {
+    ctx.save();
+    ctx.font = (bold ? 'bold ' : '') + (size || 8) + 'px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color || '#ffffff';
+    ctx.fillText(text, cx, y);
+    ctx.restore();
+  }
+
+  function drawStartOverlay(ctx, b, now) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,10,18,0.88)';
+    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    ctx.fillStyle = '#101826';
+    ctx.fillRect(8, 18, 240, 132);
+    ctx.strokeStyle = '#ffe98a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(8.5, 18.5, 239, 131);
+    drawCentered(ctx, 'FIRST GRID BATTLE', 128, 38, '#ffe98a', true, 13);
+    drawCentered(ctx, 'Saltquay Harbor - your first group fight', 128, 56, '#ffffff', false, 8);
+    /* V43: the prompt fades smoothly between white and gold on a
+     * sine instead of snapping color on a 450 ms toggle, and the
+     * START button breathes behind its label. */
+    var promptMix = 0.5 + 0.5 * Math.sin(now / 450 * Math.PI);
+    var promptColor = mixHex('#ffffff', '#ffe98a', promptMix);
+    drawCentered(ctx, 'PRESS ENTER OR SPACE TO START', 128, 78, promptColor, true, 10);
+    /* START button, tappable. */
+    var sb = { x: 58, y: 94, w: 140, h: 22 };
+    b._startBtn = sb;
+    ctx.save();
+    ctx.globalAlpha = 0.10 + 0.08 * Math.sin(now / 400);
+    ctx.fillStyle = '#ffe98a';
+    ctx.fillRect(sb.x - 3, sb.y - 3, sb.w + 6, sb.h + 6);
+    ctx.restore();
+    ctx.fillStyle = '#ffe98a';
+    ctx.fillRect(sb.x, sb.y, sb.w, sb.h);
+    ctx.strokeStyle = '#101030';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sb.x + 0.5, sb.y + 0.5, sb.w - 1, sb.h - 1);
+    drawCentered(ctx, 'TAP HERE TO START', 128, sb.y + 11, '#101030', true, 9);
+    /* HOW TO PLAY button, tappable. */
+    var hb = { x: 78, y: 120, w: 100, h: 16 };
+    b._howBtn = hb;
+    ctx.fillStyle = '#1a2438';
+    ctx.fillRect(hb.x, hb.y, hb.w, hb.h);
+    ctx.strokeStyle = '#ffe98a';
+    ctx.strokeRect(hb.x + 0.5, hb.y + 0.5, hb.w - 1, hb.h - 1);
+    drawCentered(ctx, 'HOW TO PLAY', 128, hb.y + 8, '#ffe98a', true, 8);
+    /* V22 GRID OVERLAY LINE: the footnote sat at y144, and its
+     * descenders dipped onto the panel gold border (bottom edge
+     * y149.5, border stroke from y148.5). Buttons moved up (START
+     * y96 to y94, HOW TO PLAY y124 to y120) and the footnote to
+     * y141, so its descenders end clear of the border with room to
+     * spare, and clear of the HOW TO PLAY button above it. */
+    drawCentered(ctx, 'A, Z, Enter and Space all work. Tap works too.', 128, 141, '#a8a8c8', false, 7);
+    ctx.restore();
+  }
+
+  function drawGuideOverlay(ctx, b, now) {
+    var page = GUIDE_PAGES[clamp(b.guidePage, 0, 2)];
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,10,18,0.88)';
+    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    ctx.fillStyle = '#101826';
+    ctx.fillRect(8, 18, 240, 132);
+    ctx.strokeStyle = '#ffe98a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(8.5, 18.5, 239, 131);
+    drawCentered(ctx, 'HOW A GRID BATTLE WORKS', 128, 36, '#ffe98a', true, 10);
+    drawCentered(ctx, page.step, 128, 54, '#ffffff', true, 9);
+    ctx.save();
+    ctx.font = '8px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#ffffff';
+    for (var i = 0; i < page.lines.length; i++) {
+      ctx.fillText(page.lines[i], 128, 66 + i * 11);
+    }
+    ctx.restore();
+    drawCentered(ctx, 'Page ' + (b.guidePage + 1) + ' of 3', 128, 118, '#a8c8e8', false, 8);
+    /* NEXT / GOT IT button, tappable. */
+    var nb = { x: 168, y: 124, w: 72, h: 18 };
+    b._guideNext = nb;
+    ctx.fillStyle = '#ffe98a';
+    ctx.fillRect(nb.x, nb.y, nb.w, nb.h);
+    drawCentered(ctx, b.guidePage < 2 ? 'NEXT' : 'GOT IT', nb.x + nb.w / 2, nb.y + 9, '#101030', true, 9);
+    /* SKIP GUIDE button, tappable. */
+    var kb = { x: 16, y: 124, w: 72, h: 18 };
+    b._guideSkip = kb;
+    ctx.fillStyle = '#1a2438';
+    ctx.fillRect(kb.x, kb.y, kb.w, kb.h);
+    ctx.strokeStyle = '#ffe98a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(kb.x + 0.5, kb.y + 0.5, kb.w - 1, kb.h - 1);
+    drawCentered(ctx, 'SKIP GUIDE', kb.x + kb.w / 2, kb.y + 9, '#ffe98a', true, 8);
+    ctx.restore();
+  }
+
+  function drawPromptPill(ctx, b, now) {
+    b._deployBtn = null;
+    b._promptPill = null;
+    if (b.phase === 'deploy') {
+      /* V13: gold START BATTLE button in the free band above the
+       * field (y 30-46, the field top tile starts at y 50), at the
+       * right end of the band so it stays clear of the green deploy
+       * zone tiles on the left. The Deployment menu no longer
+       * auto-opens, so nothing covers field tiles during deploy. */
+      var db = { x: 156, y: 30, w: 92, h: 16 };
+      b._deployBtn = db;
+      ctx.save();
+      ctx.fillStyle = '#ffe98a';
+      ctx.fillRect(db.x, db.y, db.w, db.h);
+      ctx.strokeStyle = '#101030';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(db.x + 0.5, db.y + 0.5, db.w - 1, db.h - 1);
+      drawCentered(ctx, 'START BATTLE', db.x + db.w / 2, db.y + 8, '#101030', true, 8);
+      ctx.restore();
+      return;
+    }
+    /* V52: the prompt pill used to repeat the move/target prompt a
+     * second time across the field, under the gold prompt line in
+     * the log strip (which itself sat above the same instruction
+     * in b.message), so the instruction showed three times at
+     * move phase and twice at target phase. The V20 U10 note
+     * said the log strip alone did not name the tiles, but
+     * currentPrompt does name them, so the pill is now gone for
+     * move and target phases and the log-strip prompt is the
+     * single copy. The deploy START BATTLE button above is
+     * untouched, and b._promptPill stays null, so the tap
+     * handler at handleTap falls through to tile handling and
+     * the V43 tile-flash wave simply never fires. The blue/red
+     * tiles keep their own pulse and markers. */
+    return;
   }
 
   function drawWeather(ctx, b, now) {
     if (b.weather === 'rain') {
+      /* V43: rain now falls at varied speeds and lengths with a
+       * slight wind slant, and each streak lands as a splash ring
+       * on the ground line, so the rain reads as weather instead
+       * of 24 identical diagonal lines. */
       ctx.save();
       ctx.strokeStyle = 'rgba(180,200,255,0.7)';
       ctx.lineWidth = 1;
-      for (var i = 0; i < 24; i++) {
+      for (var i = 0; i < 32; i++) {
+        var speed = 5 + (i * 3) % 4;
+        var len = 6 + (i * 7) % 5;
+        var slant = 3 + (i % 3);
         var rx = ((i * 37 + Math.floor(now / 30) * 3) % 270) - 8;
-        var ry = (i * 53 + Math.floor(now / 18) * 7) % 150;
+        var ry = (i * 53 + Math.floor(now / 18) * speed) % 150;
         ctx.beginPath();
         ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 3, ry + 8);
+        ctx.lineTo(rx - slant, ry + len);
         ctx.stroke();
+        /* Splash ring where the streak meets the ground line. */
+        var groundY = 140 + (i * 13) % 16;
+        if (ry > groundY - 14 && ry <= groundY) {
+          ctx.globalAlpha = (1 - (ry - (groundY - 14)) / 14) * 0.6;
+          ctx.strokeStyle = 'rgba(200,220,255,0.8)';
+          ctx.beginPath();
+          ctx.ellipse(rx - slant, groundY, 2 + (ry - (groundY - 14)) * 0.4, 1, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = 'rgba(180,200,255,0.7)';
+        }
       }
       ctx.restore();
-    } else if (b.weather === 'fog') {
+      /* Faint mist along the ground under the rain. */
       ctx.save();
-      var off = (now / 40) % 256;
-      ctx.fillStyle = 'rgba(200,200,210,0.16)';
-      ctx.fillRect(-off, 20, 256, 26);
-      ctx.fillRect(256 - off, 70, 256, 30);
-      ctx.fillRect(-off + 128, 110, 256, 24);
+      ctx.fillStyle = 'rgba(180,200,255,0.05)';
+      ctx.fillRect(0, 132, SCREEN_W, 20);
+      ctx.restore();
+    } else if (b.weather === 'fog') {
+      /* V43: fog is five soft banks drifting at different speeds
+       * and directions with breathing alpha and a slow vertical
+       * bob, instead of three flat grey bars. */
+      ctx.save();
+      var banks = [
+        { y: 30, rx: 80, ry: 12, sp: 22, a: 0.10, dir: 1 },
+        { y: 60, rx: 95, ry: 14, sp: 34, a: 0.12, dir: -1 },
+        { y: 90, rx: 70, ry: 10, sp: 18, a: 0.08, dir: 1 },
+        { y: 115, rx: 90, ry: 13, sp: 28, a: 0.11, dir: -1 },
+        { y: 140, rx: 75, ry: 11, sp: 24, a: 0.09, dir: 1 }
+      ];
+      banks.forEach(function (bk, bi) {
+        var off = ((now / bk.sp) * bk.dir) % 320;
+        var bx = off - 32;
+        var bobY = Math.sin(now / 900 + bi * 1.3) * 2;
+        var breathe = bk.a * (0.75 + 0.25 * Math.sin(now / 700 + bi * 2));
+        ctx.fillStyle = 'rgba(200,200,210,' + breathe.toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(bx, bk.y + bobY, bk.rx, bk.ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(bx + 256, bk.y + bobY, bk.rx, bk.ry, 0, 0, Math.PI * 2); ctx.fill();
+      });
       ctx.restore();
     }
   }
 
-  function drawMenu(ctx, m) {
-    /* One menu layer only. The ov3 menu art carries baked-in menu
-     * text of its own (Move / Attack / Ability / Item / Wait /
-     * Combo), so drawing it under the live items showed two item
-     * sets at once. The panel is drawn plain and the live items
-     * are the only text, exactly as the pre-v3 menu was. */
-    ctx.fillStyle = '#101826';
-    ctx.fillRect(m.x, m.y, m.w, m.h);
+  /* V15 MENU STRIP: the menu is a horizontal strip in the
+   * help-strip band (y 152-190), never on the field. Layout,
+   * all in 256x40: row 0 (cells y 153-171) holds the gold title
+   * then the item labels left to right, each in its own button
+   * cell (label width plus 6 px padding); items that do not fit
+   * wrap to row 1 (cells y 171-189). V35 FIX B2: title bold
+   * 10px, items 10px, cells 18px tall with a real border, so
+   * every item reads as a button. The selected-item description
+   * sits on the last lines in gold 8px when the items took one
+   * row (baselines y 180 and y 190); with two rows of items the
+   * description lives only in the log strip, which already shows
+   * the selected item's description on every frame. A menu with
+   * no description shows the control hint instead
+   * ("Left/Right pick - Enter select - B back"); the hint also
+   * shares the description line, right aligned, when the
+   * description is short enough to leave room for it. The
+   * selected cell is a gold-bordered blue button; disabled items
+   * are grey. drawBottomScreen skips the help strip while a menu
+   * is open, so the strip is the only thing in this band. Cells
+   * are stored on the menu as _cells for menuHit tap testing.
+   * The ov3 menu art is still not drawn under the live items:
+   * it carries baked-in menu text of its own. */
+  function drawMenu(ctx, m, now) {
+    ctx.fillStyle = 'rgba(16,24,38,0.92)';
+    ctx.fillRect(0, 152, SCREEN_W, 40);
     ctx.strokeStyle = '#ffe98a';
     ctx.lineWidth = 1;
-    ctx.strokeRect(m.x + 0.5, m.y + 0.5, m.w - 1, m.h - 1);
-    drawText(ctx, m.title, m.x + 6, m.y + 12, '#ffe98a', true, 8);
-    ctx.strokeStyle = '#5a7ab8';
-    ctx.beginPath(); ctx.moveTo(m.x + 4, m.y + 16); ctx.lineTo(m.x + m.w - 4, m.y + 16); ctx.stroke();
-    m.items.forEach(function (item, i) {
-      var y = m.y + 20 + i * 18;
-      if (i === m.sel) {
-        ctx.fillStyle = '#3a5a8a';
-        ctx.fillRect(m.x + 2, y, m.w - 4, 16);
-      }
-      drawText(ctx, item.label, m.x + 6, y + 8, item.disabled ? '#666a78' : '#ffffff', false, 8);
-    });
-    /* V9: one-line description of the selected command, so every
-     * menu label explains itself. */
-    var selItem = m.items[m.sel];
-    if (selItem && selItem.desc) {
-      var descY = m.y + 20 + m.items.length * 18;
-      ctx.strokeStyle = '#5a7ab8';
-      ctx.beginPath(); ctx.moveTo(m.x + 4, descY - 2); ctx.lineTo(m.x + m.w - 4, descY - 2); ctx.stroke();
-      drawText(ctx, selItem.desc, m.x + 6, descY + 8, '#ffe98a', false, 8);
+    ctx.beginPath(); ctx.moveTo(0, 152.5); ctx.lineTo(SCREEN_W, 152.5); ctx.stroke();
+    /* V35 FIX B2: the menu grew up inside its own band. The strip
+     * stays y 152-190 because the field's bottom-row unit labels
+     * sit at y 145-152, so a taller strip would paint over them.
+     * Title bold 10px gold, trimmed with "..." past 132 px so at
+     * least one item cell fits beside it on row 0. */
+    var title = String(m.title || '');
+    ctx.save();
+    ctx.font = 'bold 10px monospace';
+    if (ctx.measureText(title).width > 132) {
+      while (title.length > 4 && ctx.measureText(title + '...').width > 132) { title = title.slice(0, -1); }
+      title = title + '...';
     }
+    var titleW = ctx.measureText(title).width;
+    ctx.restore();
+    drawText(ctx, title, 6, 166, '#ffe98a', true, 10);
+    /* Flow the items left to right after the title, wrapping to
+     * a second row when the next cell would pass the right edge.
+     * Every menu in the game fits in two rows at 10px with 6 px
+     * padding, so the wrap fires at most once. */
+    var cells = [];
+    var cx = 6 + titleW + 10;
+    var cy = 153;
+    var rowH = 18;
+    ctx.save();
+    ctx.font = '10px monospace';
+    m.items.forEach(function (item, i) {
+      var cw = Math.ceil(ctx.measureText(item.label).width) + 6;
+      if (cx + cw > SCREEN_W - 4 && cx > 6 + titleW + 10 && cy === 153) { cx = 6; cy = 171; }
+      cells.push({ idx: i, x: cx, y: cy, w: cw, h: rowH });
+      cx += cw + 2;
+    });
+    ctx.restore();
+    var twoRows = cy > 153;
+    m._cells = cells;
+    /* V43: the selected cell is alive now. Its gold border pulses,
+     * it pops a pixel wider for 120 ms when the selection lands on
+     * it, and a small gold diamond marks its top-right corner, so
+     * moving the selection reads as movement instead of a repaint. */
+    if (m.sel !== m._lastSel) { m._lastSel = m.sel; m._selT = now; }
+    var selAge = (m._selT !== undefined && now !== undefined) ? (now - m._selT) : 9999;
+    var selPop = (selAge >= 0 && selAge < 120) ? 1.5 * (1 - selAge / 120) : 0;
+    cells.forEach(function (c) {
+      var item = m.items[c.idx];
+      if (c.idx === m.sel) {
+        ctx.save();
+        ctx.globalAlpha = 0.7 + 0.3 * Math.sin(now / 250);
+        ctx.fillStyle = '#3a5a8a';
+        ctx.fillRect(c.x - selPop, c.y - selPop, c.w + selPop * 2, c.h + selPop * 2);
+        ctx.strokeStyle = '#ffe98a';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(c.x + 0.5 - selPop, c.y + 0.5 - selPop, c.w - 1 + selPop * 2, c.h - 1 + selPop * 2);
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = 0.7 + 0.3 * Math.sin(now / 250);
+        ctx.fillStyle = '#ffe98a';
+        ctx.beginPath();
+        ctx.moveTo(c.x + c.w - 3, c.y + 1);
+        ctx.lineTo(c.x + c.w - 1, c.y + 3);
+        ctx.lineTo(c.x + c.w - 3, c.y + 5);
+        ctx.lineTo(c.x + c.w - 5, c.y + 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.strokeStyle = '#5a7ab8';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+      }
+      drawText(ctx, item.label, c.x + 3, c.y + 13, item.disabled ? '#666a78' : '#ffffff', c.idx === m.sel, 10);
+    });
+    /* Description of the selected command, gold 8px, wrapped to
+     * at most two lines at the strip width. One-row menus get both
+     * lines here; two-row menus leave it to the log strip, which
+     * already shows the selected item's description. */
+    var selItem = m.items[m.sel];
+    var hint = 'Left/Right pick - Enter select - B back';
+    if (selItem && selItem.desc) {
+      var descLines = wrapMenuText(ctx, String(selItem.desc), SCREEN_W - 12);
+      if (!twoRows) {
+        drawText(ctx, descLines[0] || '', 6, 180, '#ffe98a', false, 8);
+        if (descLines[1]) { drawText(ctx, descLines[1], 6, 190, '#ffe98a', false, 8); }
+      }
+      /* Hint shares the first description line, right aligned,
+       * when the description leaves room for it. */
+      ctx.save();
+      ctx.font = '8px monospace';
+      var descW = ctx.measureText(descLines[0] || '').width;
+      var hintW = ctx.measureText(hint).width;
+      ctx.restore();
+      if (!twoRows && descW + 8 + hintW < SCREEN_W - 12) {
+        ctx.save();
+        ctx.font = '8px monospace';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#a8c8e8';
+        ctx.fillText(hint, SCREEN_W - 6 - hintW, 180);
+        ctx.restore();
+      }
+    } else if (!twoRows) {
+      drawText(ctx, hint, 6, 180, '#a8c8e8', false, 8);
+    }
+  }
+
+  /* V14: word-wrap a menu description to at most two lines at 8px,
+   * so a long description reads whole instead of trimming with "...".
+   * V23: when words are dropped past the second line, the second
+   * line ends with "..." so the cut is visible instead of silent. */
+  function wrapMenuText(ctx, text, maxWidth) {
+    ctx.save();
+    ctx.font = '8px monospace';
+    var words = String(text || '').split(' ');
+    var lines = [''];
+    var dropped = false;
+    for (var i = 0; i < words.length; i++) {
+      var test = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + words[i] : words[i];
+      if (ctx.measureText(test).width > maxWidth && lines[lines.length - 1]) {
+        if (lines.length >= 2) { dropped = true; break; }
+        lines.push(words[i]);
+      } else { lines[lines.length - 1] = test; }
+    }
+    if (dropped && lines[1]) {
+      var tail = lines[1];
+      while (tail.length > 0 && ctx.measureText(tail + '...').width > maxWidth) { tail = tail.slice(0, -1); }
+      lines[1] = tail + '...';
+    }
+    ctx.restore();
+    return lines;
   }
 
   /* ------------------------------------------------------------------ */
@@ -2254,9 +4564,21 @@
   }
 
   function handleTap(b, px, py) {
+    /* V14 PRESS PROMPTS: a tap on the victory / defeat banner
+     * dismisses it. This runs before the ended guard: the banner
+     * wait is the only input live after the battle ends. */
+    if (b.ended && (b.phase === 'won' || b.phase === 'lost')) { b.endPressed = true; return; }
     if (b.ended) { return; }
     if (b.dialogue) { advanceDialogue(b); return; }
     if (b.phase === 'won' || b.phase === 'lost') { return; }
+    /* V11: the start overlay, the deploy START BATTLE button and the
+     * prompt pill are tappable before any menu or tile handling. */
+    if (b.phase === 'start') { handleStartTap(b, px, py); return; }
+    if (b.phase === 'deploy' && pointIn(b._deployBtn, px, py)) { deployStart(b); return; }
+    if ((b.phase === 'move' || b.phase === 'target') && pointIn(b._promptPill, px, py)) {
+      b.promptPulse = b.animClock;
+      return;
+    }
     if (b.menu) {
       var idx = menuHit(b, px, py);
       if (idx >= 0) { runMenuItem(b, idx); return; }
@@ -2272,6 +4594,12 @@
           sel.x = tile.x; sel.y = tile.y;
           var p = tileToScreen(tile.x, tile.y);
           sel.px = p.x; sel.py = p.y;
+          /* V43: placing a unit replays its enter drop on the new
+           * tile, with a ring and dust when it lands, so deployment
+           * feels like placing a piece instead of teleporting one. */
+          sel.enterT = b.animClock;
+          sel._landed = false;
+          addRing(b, p.x, p.y + 2, '#3ac84a', 22, 500);
           b.selectedDeploy = null;
           log(b, sel.name + ' placed.');
         }
@@ -2306,26 +4634,55 @@
   }
 
   function handleKey(b, ev) {
+    /* V14 PRESS PROMPTS: a confirm key on the victory / defeat
+     * banner dismisses it. This runs before the ended guard. */
+    /* V48 M9: Z is a confirm key on the grid, like Enter, Space
+     * and A. The engine maps KeyZ to press('confirm'), but on a
+     * delegated grid screen a real keyboard press stops in press()
+     * and only reaches the grid through this listener, so every
+     * confirm branch here takes 'z' and 'Z' too. */
+    if (b.ended && (b.phase === 'won' || b.phase === 'lost')) {
+      var k0 = ev.key;
+      if (k0 === 'Enter' || k0 === ' ' || k0 === 'a' || k0 === 'A' || k0 === 'z' || k0 === 'Z') { b.endPressed = true; gridSfx('confirm'); }
+      return;
+    }
     if (b.ended) { return; }
     var k = ev.key;
     if (k === 'f' || k === 'F') { cycleSpeed(b); return; }
     if (b.dialogue) {
-      if (k === 'Enter' || k === ' ' || k === 'a' || k === 'A') { advanceDialogue(b); }
+      if (k === 'Enter' || k === ' ' || k === 'a' || k === 'A' || k === 'z' || k === 'Z') { gridSfx('confirm'); advanceDialogue(b); }
       return;
     }
     if (b.phase === 'won' || b.phase === 'lost') { return; }
+    /* V11: on the start overlay, Enter, Space and A advance (into the
+     * guide the first time, straight into battle after that) and
+     * Escape / B skips the guide and starts the battle. */
+    if (b.phase === 'start') {
+      if (k === 'Enter' || k === ' ' || k === 'a' || k === 'A' || k === 'z' || k === 'Z') { gridSfx('confirm'); advanceStart(b); }
+      else if (k === 'Escape' || k === 'b' || k === 'B') { gridSfx('cancel'); skipGuide(b); }
+      return;
+    }
     if (b.menu && (k >= '1' && k <= '9')) {
       var idx = parseInt(k, 10) - 1;
       runMenuItem(b, idx);
       return;
     }
     if (k === 'Escape' || k === 'b' || k === 'B') {
-      if (b.phase === 'move') { b.phase = 'turn'; b.moveTiles = []; openCommandMenu(b, b.active); }
-      else if (b.phase === 'target') { b.phase = 'turn'; b.targetTiles = []; openActionMenu(b, b.active); }
+      if (b.phase === 'move') { gridSfx('cancel'); b.phase = 'turn'; b.moveTiles = []; openCommandMenu(b, b.active); }
+      else if (b.phase === 'target') { gridSfx('cancel'); b.phase = 'turn'; b.targetTiles = []; openActionMenu(b, b.active); }
       return;
     }
-    if (k === 'Enter' || k === ' ') {
+    if (k === 'Enter' || k === ' ' || k === 'a' || k === 'A' || k === 'z' || k === 'Z') {
+      /* V15 MENU STRIP: with a menu open, confirm runs the
+       * selected item instead of reopening the command menu. */
+      if (b.menu) { runMenuItem(b, (typeof b.menu.sel === 'number') ? b.menu.sel : 0); return; }
+      gridSfx('confirm');
       if (b.phase === 'turn' && b.active) { openCommandMenu(b, b.active); }
+      else if (b.phase === 'deploy') { deployStart(b); }
+      else if (b.phase === 'move' || b.phase === 'target') {
+        var p = tileToScreen(b.cursor.x, b.cursor.y);
+        handleTap(b, p.x, p.y);
+      }
       return;
     }
     var dx = 0, dy = 0;
@@ -2334,6 +4691,16 @@
     else if (k === 'ArrowUp') { dy = -1; }
     else if (k === 'ArrowDown') { dy = 1; }
     else { return; }
+    /* V15 MENU STRIP: with a menu open the arrows move the menu
+     * selection (left/up back, right/down forward) instead of
+     * the field cursor, so the horizontal strip is keyboard
+     * drivable. The on-screen D-pad does the same in
+     * handlePress. */
+    if (b.menu) {
+      moveMenuSel(b, (dx === 1 || dy === 1) ? 1 : -1);
+      ev.preventDefault();
+      return;
+    }
     b.cursor = {
       x: clamp(b.cursor.x + dx, 0, GRID_N - 1),
       y: clamp(b.cursor.y + dy, 0, GRID_N - 1)
@@ -2382,7 +4749,7 @@
     var idx = (typeof m.sel === 'number') ? m.sel : 0;
     for (var step = 0; step < n; step++) {
       idx = ((idx + delta) % n + n) % n;
-      if (!m.items[idx].disabled) { m.sel = idx; return; }
+      if (!m.items[idx].disabled) { m.sel = idx; gridSfx('menu-move'); return; }
     }
   }
 
@@ -2395,11 +4762,17 @@
   }
 
   function cancelToMenu(b) {
+    /* V20 U7: cancelling out of move or targeting clears the range
+     * tiles and the pending action, then reopens the command menu.
+     * The log-strip prompt is reset by the menu itself: while a
+     * menu is open the strip shows the selected item's description
+     * (see drawBottomScreen, V20 U9), so the stale "pick a blue
+     * tile" line can never survive a cancel. */
     if (b.phase === 'move') {
-      b.phase = 'turn'; b.moveTiles = [];
+      b.phase = 'turn'; b.moveTiles = []; b.pending = null;
       if (b.active) { openCommandMenu(b, b.active); }
     } else if (b.phase === 'target') {
-      b.phase = 'turn'; b.targetTiles = [];
+      b.phase = 'turn'; b.targetTiles = []; b.pending = null;
       if (b.active) { openActionMenu(b, b.active); }
     }
   }
@@ -2408,26 +4781,48 @@
     if (!b) { return; }
     action = normalizeAction(action);
     if (!action) { return; }
+    /* V14 PRESS PROMPTS: a confirm or START press on the victory /
+     * defeat banner dismisses it. This runs before the ended guard:
+     * the banner wait is the only input live after the battle ends. */
+    if (b.ended && (b.phase === 'won' || b.phase === 'lost')) {
+      if (action === 'confirm' || action === 'start') { b.endPressed = true; gridSfx('confirm'); }
+      return;
+    }
     if (b.ended) { return; }
     if (action === 'speed') { cycleSpeed(b); return; }
+    /* V33: a confirm press during the trial title card skips the
+     * hold (the card itself still shows for the press). */
+    if (b.trialCardAt && (action === 'confirm' || action === 'start')) { b.trialCardSkip = true; return; }
     if (b.dialogue) {
-      if (action === 'confirm' || action === 'start') { advanceDialogue(b); }
+      if (action === 'confirm' || action === 'start') { gridSfx('confirm'); advanceDialogue(b); }
+      return;
+    }
+    /* V11: on the start overlay, confirm / START advances (into the
+     * guide the first time, straight into battle after that) and
+     * cancel skips the guide and starts the battle. */
+    if (b.phase === 'start') {
+      if (action === 'confirm' || action === 'start') { gridSfx('confirm'); advanceStart(b); }
+      else if (action === 'cancel') { gridSfx('cancel'); skipGuide(b); }
       return;
     }
     if (b.phase === 'won' || b.phase === 'lost') { return; }
     if (b.menu) {
       if (action === 'up') { moveMenuSel(b, -1); }
       else if (action === 'down') { moveMenuSel(b, 1); }
+      /* V15 MENU STRIP: left and right move the selection too,
+       * so the horizontal strip is D-pad drivable both ways. */
+      else if (action === 'left') { moveMenuSel(b, -1); }
+      else if (action === 'right') { moveMenuSel(b, 1); }
       else if (action === 'confirm' || action === 'start') {
         runMenuItem(b, (typeof b.menu.sel === 'number') ? b.menu.sel : 0);
       }
       else if (action === 'cancel') {
-        if (b.menu.title === 'Action' && b.active) { openCommandMenu(b, b.active); }
+        if (b.menu.title === 'Action' && b.active) { gridSfx('cancel'); openCommandMenu(b, b.active); }
       }
       else if (action === 'menu') {
-        if (b.menu.title === 'Deployment') { closeMenu(b); }
-        else if (b.menu.title === 'Action' && b.active) { openCommandMenu(b, b.active); }
-        else if (b.phase === 'turn') { closeMenu(b); }
+        if (b.menu.title === 'Deployment') { gridSfx('cancel'); closeMenu(b); }
+        else if (b.menu.title === 'Action' && b.active) { gridSfx('cancel'); openCommandMenu(b, b.active); }
+        else if (b.phase === 'turn') { gridSfx('cancel'); closeMenu(b); }
       }
       return;
     }
@@ -2444,18 +4839,20 @@
       return;
     }
     if (action === 'confirm' || action === 'start') {
+      gridSfx('confirm');
       if (b.phase === 'turn' && b.active) { openCommandMenu(b, b.active); }
-      else if (b.phase === 'deploy' || b.phase === 'move' || b.phase === 'target') {
+      else if (b.phase === 'deploy') { deployStart(b); }
+      else if (b.phase === 'move' || b.phase === 'target') {
         var p = tileToScreen(b.cursor.x, b.cursor.y);
         handleTap(b, p.x, p.y);
       }
       return;
     }
-    if (action === 'cancel') { cancelToMenu(b); return; }
+    if (action === 'cancel') { gridSfx('cancel'); cancelToMenu(b); return; }
     if (action === 'menu') {
       if (b.phase === 'deploy') { reopenDeployMenu(b); }
       else if (b.phase === 'turn' && b.active) { openCommandMenu(b, b.active); }
-      else if (b.phase === 'move' || b.phase === 'target') { cancelToMenu(b); }
+      else if (b.phase === 'move' || b.phase === 'target') { gridSfx('cancel'); cancelToMenu(b); }
       return;
     }
   }
@@ -2477,11 +4874,22 @@
     return new Promise(function (resolve) {
       b.phase = 'deploy';
       var players = aliveUnits(b, 'player');
+      /* V35 FIX B3: trial deploy spots are spread to opposite ends
+       * of the near edge, (0,1) and (0,5), matching the entrance
+       * walk-in. Every other battle keeps the old (0,1) and (1,3)
+       * pairing. Both trial spots sit inside the green deploy zone
+       * (x <= 1), so the player can still move them by hand. */
+      var trialSpots = (b.cfg && b.cfg.trialBattle) ? [{ x: 0, y: 1 }, { x: 0, y: 5 }] : null;
       players.forEach(function (u, i) {
         if (!u.offField) {
-          u.x = i % 2;
-          u.y = 1 + i * 2;
-          if (u.y >= GRID_N) { u.y = GRID_N - 1; }
+          if (trialSpots && trialSpots[i]) {
+            u.x = trialSpots[i].x;
+            u.y = trialSpots[i].y;
+          } else {
+            u.x = i % 2;
+            u.y = 1 + i * 2;
+            if (u.y >= GRID_N) { u.y = GRID_N - 1; }
+          }
           var p = tileToScreen(u.x, u.y);
           u.px = p.x; u.py = p.y;
           /* V9: deployment is when the player first sees the field,
@@ -2489,11 +4897,21 @@
           u.enterT = b.animClock;
         }
       });
-      log(b, 'Deployment: tap a unit, then tap a green tile. Press Start when ready.');
+      /* V12: short enough to fit the one-line log slot under the gold
+       * prompt, so the deploy line no longer cuts off at the edge.
+       * V13: no auto-opened Deployment menu here. The menu is 104
+       * wide and bottom anchored, so open it covered the
+       * bottom-right field tiles, and the gold START BATTLE button
+       * in the free band above the field is the deploy control.
+       * X reopens the menu on demand (reopenDeployMenu).
+       * V20 U5: the deploy instruction lives once, in the gold
+       * header prompt ("TAP A UNIT, THEN A GREEN TILE"). This
+       * log line used to repeat it word for word, and the help
+       * strip did too, so the same instruction showed three
+       * times. This line now says what comes next instead. */
+      log(b, 'Place your units, then press START BATTLE.');
       b._deployResolve = resolve;
-      openMenu(b, 'Deployment', [
-        { label: 'Start Battle', run: function () { resolve(); } }
-      ]);
+      b._deployStarted = false;
     });
   }
 
@@ -2524,9 +4942,113 @@
     if (unitAt(b, k.x, k.y) && k.y > 0) { k.y = w.y - 1; }
     var p = tileToScreen(k.x, k.y);
     k.px = p.x; k.py = p.y;
+    /* V43: the step-in lands with a ring and dust as well as the
+     * sparkle, so the Bondkin arrives instead of appearing. */
+    addRing(b, p.x, p.y + 2, '#3a7ae8', 24, 500);
+    addDust(b, p.x, p.y + 2, 4, '#c8b89a');
     addEffect(b, 'fx_sparkle', k, 56);
     log(b, k.name + ' steps in beside ' + w.name + '.');
     await sleepScaled(b, 700);
+  }
+
+  /* V14 TRIAL RUNNER: Trial Battle 1 opens with a short Maren
+   * briefing before deploy, so the trial reads as a trial and not
+   * a bare grid battle. Maren stays at 60 HP on the harbor map;
+   * the trial itself is unchanged. The dialogue carries its own
+   * PRESS ENTER OR TAP TO CONTINUE prompt. */
+  async function runTrialBriefing(b) {
+    await showDialogue(b, [
+      { speaker: 'Maren Saltwright', text: 'One year ago I broke your defense line without trying. Today you come back with a Wildlife and a Bondkin at your side.' },
+      { speaker: 'You', text: 'This time I am not the last one standing alone.' },
+      { speaker: 'Maren Saltwright', text: 'Then show me. Trial Battle 1. Beat me, and the harbor Hollow pen breaks with me.' }
+    ]);
+    log(b, 'Trial Battle 1. Maren Saltwright stands alone.');
+  }
+
+  /* V33 TRIAL ENTRANCE: Maren and the party walk in, reusing the
+   * cold open grid pattern (sparkle burst plus 700 ms hold), then a
+   * 1200 ms title card. Runs before deployment and never changes
+   * deployment positions. The bounty is presentation only here: it
+   * still lands only on the trial-result win dismiss in the engine. */
+  async function runTrialEntrance(b) {
+    var r = b.roster;
+    if (!r) { await runTrialBriefing(b); return; }
+    var maren = r.maren || null;
+    var w = r.wildlife || null;
+    var k = r.bondkin || null;
+    if (!maren) {
+      b.units.forEach(function (u) { if (u.name === 'Maren Saltwright') { maren = u; } });
+    }
+    await showDialogue(b, [
+      { speaker: 'Maren Saltwright', text: 'One year ago I broke your defense line without trying. Today you come back with ' + (k ? 'a Wildlife and a Bondkin at your side.' : 'only your Wildlife at your side.') }
+    ]);
+    if (maren) {
+      if (!maren.sheet) { maren.sheet = ENEMIES.maren.sheet; maren.sheetImg = loadSheet(ENEMIES.maren.sheet); }
+      maren.offField = false;
+      maren.x = GRID_N - 1;
+      maren.y = 2;
+      maren.facing = DIR.LEFT;
+      var p = tileToScreen(maren.x, maren.y);
+      maren.px = p.x; maren.py = p.y;
+      /* V43: Maren lands with a ring and a dust burst, so her
+       * step onto the field reads as an arrival, not a spawn. */
+      addRing(b, p.x, p.y + 2, '#ff6a5a', 30, 600);
+      addDust(b, p.x, p.y + 2, 5, '#c8b89a');
+      addEffect(b, 'fx_sparkle', maren, 56);
+      log(b, 'Maren Saltwright steps onto the far edge of the field.');
+      await sleepScaled(b, 700);
+    }
+    /* Party walk-in: Wildlife and Bondkin step in beside the player
+     * from the near edge, same burst at smaller size. V35 FIX B3:
+     * they walk straight to their spread deploy spots (0,1) and
+     * (0,5), the same tiles runDeployment places them on, so there
+     * is no snap between the entrance and deployment. V43: they
+     * step in one at a time, 150 ms apart, each with its own ring
+     * and dust, instead of appearing together. */
+    if (w) {
+      w.offField = false;
+      w.x = 0; w.y = 1; w.facing = DIR.RIGHT;
+      var wp = tileToScreen(w.x, w.y);
+      w.px = wp.x; w.py = wp.y;
+      addRing(b, wp.x, wp.y + 2, '#3a7ae8', 22, 500);
+      addDust(b, wp.x, wp.y + 2, 4, '#c8b89a');
+      addEffect(b, 'fx_sparkle', w, 40);
+      await sleepScaled(b, 150);
+    }
+    if (k) {
+      k.offField = false;
+      k.x = 0; k.y = 5; k.facing = DIR.RIGHT;
+      var kp = tileToScreen(k.x, k.y);
+      k.px = kp.x; k.py = kp.y;
+      addRing(b, kp.x, kp.y + 2, '#3a7ae8', 22, 500);
+      addDust(b, kp.x, kp.y + 2, 4, '#c8b89a');
+      addEffect(b, 'fx_sparkle', k, 40);
+    }
+    if (w || k) {
+      /* V58 S1: a solo trial steps in one Wildlife, no Bondkin. */
+      log(b, k ? 'Your Wildlife and Bondkin step in beside you.' : 'Your Wildlife steps in beside you.');
+      await sleepScaled(b, 700);
+    }
+    await showDialogue(b, [
+      { speaker: 'You', text: 'This time I am not the last one standing alone.' },
+      { speaker: 'Maren Saltwright', text: 'Then show me. Trial Battle 1. Beat me, and the harbor Hollow pen breaks with me.' }
+    ]);
+    /* Camera punch and shake on the challenge line. */
+    if (maren) {
+      setCamPan(b, maren);
+      triggerShake(b, 3, 260);
+      addEffect(b, 'fx_sparkle', maren, 72);
+    }
+    log(b, 'Trial Battle 1. Maren Saltwright stands alone.');
+    /* Title card: 1200 ms over a dimmed field, A skips the hold
+     * but not the card. Scaled by sleepScaled, so Fast Forward
+     * speeds it like every other grid timing. */
+    b.trialCardAt = Date.now();
+    b.trialCardUntil = Date.now() + scaledSleepMs(1200, speedOf(b));
+    b.trialCardSkip = false;
+    while (Date.now() < b.trialCardUntil && !b.trialCardSkip) { await sleepScaled(b, 100); }
+    b.trialCardAt = 0;
+    b.trialCardSkip = false;
   }
 
   /* COLD OPEN POLISH: Maren entrance staging on the grid. Only runs
@@ -2560,6 +5082,10 @@
       maren.facing = DIR.LEFT;
       var p = tileToScreen(maren.x, maren.y);
       maren.px = p.x; maren.py = p.y;
+      /* V43: Maren lands with a ring and a dust burst, so her step
+       * onto the field reads as an arrival, not a spawn. */
+      addRing(b, p.x, p.y + 2, '#ff6a5a', 30, 600);
+      addDust(b, p.x, p.y + 2, 5, '#c8b89a');
       addEffect(b, 'fx_sparkle', maren, 56);
       log(b, 'Maren Saltwright steps onto the far edge of the field.');
       await sleepScaled(b, 700);
@@ -2611,19 +5137,180 @@
   /* End of battle                                                       */
   /* ------------------------------------------------------------------ */
 
+  /* V50 TRIAL HEAL: a trial win fully heals the whole party.
+   * V49 L2: Whelp fainted in the trial and stayed 0/20 HP after
+   * the win, and Aelindra finished at 17/34 and carried that into
+   * the wild battle, where a faster Lv3 Whelp one-shot her with
+   * Ember. Both lows are this one missing step. A trial win now
+   * revives fainted members to full HP and restores hurt members
+   * to full HP, so the party enters the wild battle after the
+   * trial at full HP. It is the win-side mirror of the V38 loss
+   * rule that heals the whole party on every loss, and it uses
+   * the same write-back as V48 M1: grid units are healed in
+   * place (hp plus the display HP fields) and every roster entry
+   * is set to full HP and saved at once, so the party screen and
+   * the wild battle after the trial both see full HP. A unit that
+   * fainted is also stood back up (alive, idle pose, no KO fade),
+   * so the victory summary lists it among the survivors instead
+   * of dropping it from the turn list and the record. Only a
+   * trial win heals: non-trial wins still keep real end HP, and
+   * the mid-battle faint flow is untouched. */
+  function healPartyOnTrialWin(b) {
+    if (!b) { return; }
+    var i;
+    for (i = 0; i < b.units.length; i++) {
+      var u = b.units[i];
+      if (!u || u.side !== 'player') { continue; }
+      if (u.hp <= 0) {
+        u.alive = true;
+        u.pose = POSE.IDLE;
+        u.fading = false;
+        u.fainting = false;
+        u.faintT = 0;
+      }
+      u.hp = u.maxHp;
+      u.dispHp = u.maxHp;
+      u.dispHpGhost = u.maxHp;
+    }
+    var st = null;
+    try { st = (typeof FED13 !== 'undefined' && FED13.state) || null; } catch (e) { st = null; }
+    if (st && st.party && st.party.length) {
+      for (i = 0; i < st.party.length; i++) {
+        var p = st.party[i];
+        if (!p) { continue; }
+        if (typeof p.maxHp === 'number' && p.maxHp > 0) { p.hp = p.maxHp; }
+      }
+      try { if (typeof FED13.saveGame === 'function') { FED13.saveGame(); } } catch (e) {}
+    }
+    log(b, 'Your party was fully healed.');
+    gridSfx('heal');
+  }
+
+  /* V48 M1: grid damage carries back to the roster. The 1v1 module
+   * owns the same job (battle1v1.js persistWinToParty / healPartyOnLoss)
+   * and the grid mirrors its rules: a win writes each deployed
+   * member's real end HP (a member fainted in the grid stays at 0,
+   * exactly as the party screen already renders a 1v1 faint), and a
+   * loss heals the whole live party to full, so a loss never leaves
+   * a fainted member at 0 HP (V38 M4/L14). A unit with no matching
+   * party entry (a staged foe, a cold open Defender, the arc Bondkin
+   * before she joins) is skipped, never added. */
+  function persistGridToParty(b, won) {
+    var st = null;
+    try { st = (typeof FED13 !== 'undefined' && FED13.state) || null; } catch (e) { st = null; }
+    if (!st || !st.party || !st.party.length) { return; }
+    function matchEntry(u) {
+      for (var i = 0; i < st.party.length; i++) {
+        var p = st.party[i];
+        if (!p) { continue; }
+        var kind = String(p.kind || '').toLowerCase();
+        if (kind === 'wildlife' && String(p.name || '').toLowerCase() === String(u.name || '').toLowerCase()) { return p; }
+        if (kind === 'bondkin') {
+          if (u.bloodline && p.bloodlineId && String(p.bloodlineId).toLowerCase() === String(u.bloodline).toLowerCase()) { return p; }
+          if (String(p.name || '').toLowerCase() === String(u.name || '').toLowerCase()) { return p; }
+        }
+      }
+      return null;
+    }
+    var changed = false;
+    var j;
+    for (j = 0; j < b.units.length; j++) {
+      var u = b.units[j];
+      if (!u || u.side !== 'player') { continue; }
+      var entry = matchEntry(u);
+      if (!entry) { continue; }
+      if (won) {
+        entry.level = u.level;
+        entry.maxHp = u.maxHp;
+        entry.hp = Math.max(0, Math.min(u.hp, u.maxHp));
+      } else {
+        entry.maxHp = u.maxHp;
+        entry.hp = u.maxHp;
+      }
+      changed = true;
+    }
+    if (!won) {
+      for (j = 0; j < st.party.length; j++) {
+        var q = st.party[j];
+        if (!q) { continue; }
+        if (typeof q.maxHp === 'number' && q.maxHp > 0) { q.hp = q.maxHp; changed = true; }
+      }
+    }
+    if (changed) {
+      try { if (typeof FED13.saveGame === 'function') { FED13.saveGame(); } } catch (e) {}
+    }
+  }
+
+  /* V48 M1: the first-grid Bondkin was not a party member when the
+   * grid ended, so persistGridToParty could not reach her. The engine
+   * adds her fresh at full HP when the asking scene says yes, so this
+   * runs after onEnd (when she is in the party) and syncs her grid
+   * end HP into the new party record, so grid damage carries back
+   * for her too. A no answer adds nobody, so there is nothing to
+   * sync. */
+  function syncJoinedBondkinHp(b, summary) {
+    if (!summary || !summary.joined) { return; }
+    var bondkin = null;
+    for (var i = 0; i < b.units.length; i++) {
+      var u = b.units[i];
+      if (u && u.side === 'player' && String(u.kind || '').toLowerCase() === 'bondkin') { bondkin = u; break; }
+    }
+    if (!bondkin) { return; }
+    var st = null;
+    try { st = (typeof FED13 !== 'undefined' && FED13.state) || null; } catch (e) { st = null; }
+    if (!st || !st.party) { return; }
+    for (var j = 0; j < st.party.length; j++) {
+      var p = st.party[j];
+      if (!p || String(p.kind || '').toLowerCase() !== 'bondkin') { continue; }
+      if (String(p.name || '').toLowerCase() !== String(bondkin.name || '').toLowerCase()) { continue; }
+      p.hp = Math.max(0, Math.min(bondkin.hp, bondkin.maxHp));
+      p.maxHp = bondkin.maxHp;
+      p.level = bondkin.level;
+      try { if (typeof FED13.saveGame === 'function') { FED13.saveGame(); } } catch (e) {}
+      return;
+    }
+  }
+
   function finishBattle(b, result) {
     if (b.ended) { return; }
     b.ended = true;
     b.phase = result;
+    b.endT = b.animClock; /* V11: defeat fade starts from this clock. */
     b.moveTiles = [];
     b.targetTiles = [];
     b.pending = null;
     closeMenu(b);
+    /* V41 AUDIO: win plays the victory fanfare, a Trial Battle 1
+     * win adds the fanfare sting, a loss plays the defeat track.
+     * The cold open leaves the music alone: the farewell scene
+     * sets its own track right after. */
+    if (!(b.cfg && b.cfg.coldOpen)) {
+      if (result === 'won') {
+        gridMusic('victory-fanfare');
+        if (b.cfg && b.cfg.trialBattle) { gridSfx('fanfare'); }
+      } else if (result === 'lost') {
+        gridMusic('defeat');
+      }
+    }
     if (result === 'won') {
       log(b, 'Victory. All foes are knocked out.');
     } else {
       log(b, 'Defeat. The party has fallen.');
     }
+    /* V50 TRIAL HEAL: a trial win fully heals the whole party,
+     * before the summary is built and before persistGridToParty
+     * writes end HP back, so the summary survivors, the roster,
+     * and the wild battle after the trial all see full HP.
+     * finishBattle is guarded by b.ended, so this fires exactly
+     * once per trial win. The Trial Ward is untouched: the trial
+     * still ends in round 4.
+     * V52 L2: the heal also stands a fainted unit back up, but
+     * b.order is the snapshot built at the last round start, when
+     * that unit was dead, so the turn list kept showing only the
+     * units alive at round start. Rebuild the order after the
+     * heal, so the revived unit is back in the visible turn list
+     * at its speed slot, in the same order the summary lists it. */
+    if (result === 'won' && b.cfg && b.cfg.trialBattle) { healPartyOnTrialWin(b); buildOrder(b); }
     var summary = {
       victory: result === 'won',
       result: result,
@@ -2635,7 +5322,26 @@
       }),
       log: b.log.slice()
     };
-    setTimeout(function () {
+    /* V13: the result is exposed on the battle the moment the phase
+     * flips to won/lost, not only when onEnd fires after the banner
+     * wait. The probe reads window.__g.battle.result, so a won
+     * battle reports its result (winner, rounds, survivors) at once;
+     * onEnd still delivers the same object later, with joined filled
+     * in after the first-grid asking scene. */
+    b.result = summary;
+    /* V48 M1: write grid damage back to the roster now, before the
+     * banner wait hands the screens back, so the chain and the party
+     * screen both see the real end HP. */
+    persistGridToParty(b, result === 'won');
+    /* V14 PRESS PROMPTS: the VICTORY / DEFEAT banner waits for a
+     * confirm press or tap (b.endPressed) as well as the minimum
+     * banner time, so the player reads the result before the battle
+     * hands the screens back. The loop keeps painting the banner
+     * until then. */
+    var bannerMs = Math.max(SPEED_BANNER_MIN_MS, Math.round(1600 / speedOf(b)));
+    var bannerDoneAt = Date.now() + bannerMs;
+    function endWhenPressed() {
+      if (!b.endPressed || Date.now() < bannerDoneAt) { setTimeout(endWhenPressed, 200); return; }
       /* The loop has painted the VICTORY / DEFEAT banner every
        * frame during this wait. Stop it here, before onEnd hands
        * the screens back: a stopped loop never repaints, so the
@@ -2654,7 +5360,8 @@
       }
       if (b.onEnd) { b.onEnd(summary); }
       if (b._resolve) { b._resolve(summary); }
-    }, Math.max(SPEED_BANNER_MIN_MS, Math.round(1600 / speedOf(b))));
+    }
+    setTimeout(endWhenPressed, bannerMs);
   }
 
   /* ------------------------------------------------------------------ */
@@ -2692,25 +5399,80 @@
       /* Clamp a jumped frame (first frame, tab switch) so one huge dt
        * never fast forwards every clock at once, including the pan. */
       if (dt > 50) { dt = 50; }
-      if (dt > 0) {
+      /* V43: hitstop. While the hitstop window is open the clocks
+       * freeze and the frame still draws, so the impact holds for
+       * a few frames before motion resumes. */
+      var hitStopped = !!(b.hitStopUntil && now < b.hitStopUntil);
+      if (dt > 0 && !hitStopped) {
         /* Fast Forward: every animated clock in the loop advances by
          * dt times the speed, so floats, effects, HP bar drains,
          * weather, idle bob and the camera pan all run faster. */
         var sdt = dt * speedOf(b);
         b.animClock += sdt;
-        b.floats.forEach(function (f) { f.t += sdt / 800; });
-        b.floats = b.floats.filter(function (f) { return f.t < 1; });
+        b.floats.forEach(function (f) { f.t += sdt / 1000; });
+        b.floats = b.floats.filter(function (f) { return f.t < FLOAT_LIFE; });
         b.effects.forEach(function (e) { e.t += sdt; });
         b.effects = b.effects.filter(function (e) { return e.t < e.dur; });
+        /* V11: shake, hit flash and combo burst clocks advance here.
+         * V43: ground rings and dust advance here too. */
+        if (b.shake && b.shake.dur) { b.shake.t += sdt; }
+        b.hitFlashes.forEach(function (f) { f.t += sdt; });
+        b.hitFlashes = b.hitFlashes.filter(function (f) { return f.t < f.dur; });
+        b.comboBursts.forEach(function (cb) { cb.t += sdt; });
+        b.comboBursts = b.comboBursts.filter(function (cb) { return cb.t < cb.dur; });
+        b.rings.forEach(function (rg) { rg.t += sdt; });
+        b.rings = b.rings.filter(function (rg) { return rg.t < rg.dur; });
+        b.dust.forEach(function (d) { d.t += sdt; });
+        b.dust = b.dust.filter(function (d) { return d.t < d.dur; });
         b.units.forEach(function (u) {
           /* V9 animation clocks: pose start, field entry, faint end. */
           if (u.enterT === undefined && u.alive && !u.offField) { u.enterT = b.animClock; }
           if (u.pose !== u._lastPose) { u._lastPose = u.pose; u.poseT = b.animClock; }
           if (u.fainting && b.animClock - u.faintT > 600) { u.fainting = false; }
+          /* V12: the KO fade clears on the same clock as the faint. */
+          if (u.fading && b.animClock - u.faintT > 600) { u.fading = false; }
+          /* V43: landing dust. The first frame the enter drop is
+           * done, the unit kicks up dust and a ring on its tile. */
+          if (u.enterT !== undefined && !u._landed && b.animClock - u.enterT >= 600) {
+            u._landed = true;
+            addDust(b, u.px, u.py + 2, 4, '#c8b89a');
+            addRing(b, u.px, u.py + 2, 'rgba(255,255,255,0.8)', 18, 400);
+          }
+          /* V43: footstep dust. Each walk-cycle frame change while
+           * the unit walks drops one puff at its feet. */
+          if (u.pose === POSE.WALK) {
+            var walkFrame = Math.floor(b.animClock / 140) % 4;
+            if (walkFrame !== u._lastWalkFrame) {
+              u._lastWalkFrame = walkFrame;
+              if (walkFrame === 1 || walkFrame === 3) { addDust(b, u.px, u.py + 2, 1, '#c8b89a'); }
+            }
+          }
+          /* V12: advance an active slide by scaled time, easing out,
+           * and finish it exactly on the target pixel. V43: the
+           * easing is the one the slide was started with. */
+          if (u.slide) {
+            var sl = u.slide;
+            sl.t += sdt;
+            var sp = clamp(sl.t / sl.dur, 0, 1);
+            var se = sl.ease === 'inOutCubic' ? easeInOutCubic(sp) :
+              sl.ease === 'inQuad' ? easeInQuad(sp) :
+              sl.ease === 'outCubic' ? easeOutCubic(sp) :
+              sl.ease === 'outBack' ? easeOutBack(sp) : easeOutQuad(sp);
+            u.px = sl.fx + (sl.tx - sl.fx) * se;
+            u.py = sl.fy + (sl.ty - sl.fy) * se;
+            if (sp >= 1 && sl.finish) { sl.finish(); }
+          }
           var diff = u.hp - dispHp(u);
           if (diff !== 0) {
             var step = Math.max(1, Math.abs(diff) * sdt / 220);
             u.dispHp = dispHp(u) + (diff > 0 ? 1 : -1) * Math.min(Math.abs(diff), step);
+          }
+          /* V43: the ghost bar chases the displayed HP at half the
+           * drain rate, so a hit leaves a fading white wake. */
+          var gdiff = dispHp(u) - dispHpGhost(u);
+          if (gdiff !== 0) {
+            var gstep = Math.max(0.5, Math.abs(gdiff) * sdt / 440);
+            u.dispHpGhost = dispHpGhost(u) + (gdiff > 0 ? 1 : -1) * Math.min(Math.abs(gdiff), gstep);
           }
         });
         updateCamPan(b, sdt);
@@ -2735,6 +5497,13 @@
     }
     var b = newBattle(config, onEnd);
     currentBattle = b;
+    /* V47: the shared grid-state probe reader expects
+     * window.__g.battle (see the finishBattle comment: "The probe
+     * reads window.__g.battle.result"), but nothing ever assigned
+     * it, so the probe was dead. One assignment here restores it:
+     * b is the same object finishBattle later stamps .result on,
+     * so the probe sees the result the moment the phase flips. */
+    if (typeof window !== 'undefined') { window.__g = { battle: b }; }
     /* Fast Forward: re-read the saved speed, then force 1x for the
      * first grid battle and for Trial / Elite Four / Champion /
      * Crown Trial battles (see isResetBattle). The remembered speed
@@ -2749,6 +5518,11 @@
     setupScreens(b);
     bindInput(b);
     startLoop(b);
+    /* V41 AUDIO: boss loop for Trial, Elite, Champion, Crown and
+     * cold open battles, wild loop for the rest, plus the intro
+     * sting. */
+    gridMusic(isResetBattle(config) || config.coldOpen ? 'battle-boss' : 'battle-wild');
+    gridSfx('battle-start');
 
     var promise = new Promise(function (resolve) { b._resolve = resolve; });
 
@@ -2757,8 +5531,14 @@
         var isColdOpen = !!config.coldOpen;
         var isFirst = isFirstBattle;
         b._deferEnd = isFirst;
+        /* V11: the first grid battle waits on the start overlay
+         * (PRESS ENTER OR SPACE TO START, then the first-time guide)
+         * before the intro script or deployment begins, so the player
+         * never wonders what to click. */
+        if (isFirst) { await waitStart(b); }
         if (isFirst) { await runFirstGridScript(b); }
         else if (isColdOpen) { await runColdOpenGridStaging(b); }
+        else if (config.trialBattle) { await runTrialEntrance(b); }
         await runDeployment(b);
         closeMenu(b);
         buildOrder(b);
@@ -2785,6 +5565,9 @@
           stopGridLoop(b);
           unbindInput(b);
           if (b.onEnd) { b.onEnd(summary); }
+          /* V48 M1: the Bondkin joins inside onEnd, so her grid HP
+           * is synced into the new party record here. */
+          syncJoinedBondkinHp(b, summary);
         }
         if (currentBattle === b) { currentBattle = null; }
       } catch (err) {
@@ -2839,6 +5622,7 @@
   FED13.grid.TRIAL_BATTLE_1_MAREN_HP = TRIAL_BATTLE_1_MAREN_HP;
   FED13.grid.makeUnit = makeUnit;
   FED13.grid.facingMult = facingMult;
+  FED13.grid.currentPrompt = currentPrompt;
   FED13.grid.drawFxProcedural = drawFxProcedural;
   FED13.grid.PROCEDURAL_FX = PROCEDURAL_FX;
 

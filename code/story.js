@@ -27,7 +27,7 @@
  * Guild scenes still always use his full name and title, never plain Bram.
  * If Git-FED renames the draft Bondkin, only NAMES_DRAFT.arcBondkin
  * changes; Guildmaster Bram Hollis stays as named.
- * PORTRAIT: PORTRAITS.guildmaster points at p_guildmaster_v10.png,
+ * PORTRAIT: PORTRAITS.guildmaster points at p_guildmaster.png,
  * the redesigned Guildmaster Bram Hollis portrait. The Elderkin arc
  * Bondkin Halden has his own portrait, p_bondkin_elderkin.png.
  * No scene changes.
@@ -61,7 +61,7 @@
   /* ------------------------------------------------------------------ */
 
   var ASSETS = 'assets/';
-  var WALLET_CAP = 999999;
+  var WALLET_CAP = 1000000;
   var MISSION_1_REWARD = 1000000;
   var COLD_OPEN_SCRIPTED_LOSS_TURN = 3;
   var PROLOGUE_ARRIVAL_LEVEL = 5;
@@ -84,10 +84,11 @@
       background: asset('map_gatehollow.png'),
       fx: 'shield',
       beats: [
-        { map: asset('map_gatehollow.png'), caption: 'You step through the Gatehollow Gate, the old land gate between the 14th world and the Realm Map.' },
-        { map: asset('map_gatehollow.png'), caption: 'Behind you, stone grinds on stone. The light narrows to a line, then to nothing.' },
-        { map: asset('map_road.png'), caption: 'The gate seals. It stays sealed until after the Hall of Fame. There is no way back now, only the road down.' },
-        { map: asset('map_road.png'), caption: 'One bag. One permit. One small Wildlife in a sling. The pilgrim road runs south to Cragfall, then to Saltquay.' }
+        { map: asset('map_gatehollow.png'), video: asset('video/cs-gate-seal.mp4'), fx: ['shield'], caption: 'You step through the Gatehollow Gate, the old land gate between the 14th world and the Realm Map.' },
+        { map: asset('map_gatehollow.png'), video: asset('video/cs-gate-seal.mp4'), fx: ['shield'], caption: 'Behind you, stone grinds on stone. The light narrows to a line, then to nothing.' },
+        { map: asset('map_road.png'), video: asset('video/cs-pilgrim-road-walk.mp4'), fx: ['shield'], caption: 'The gate seals. It stays sealed until after the Hall of Fame. There is no way back now, only the road down.' },
+        { map: asset('map_road.png'), video: asset('video/cs-pilgrim-road-walk.mp4'), fx: ['shield'], caption: 'One bag. One permit. One small Wildlife in a sling. The pilgrim road runs south to Cragfall, then to Saltquay.' },
+        { map: asset('map_road.png'), video: asset('video/cs-cragfall-ahead.mp4'), fx: ['shield'], caption: 'Cragfall lies ahead, then Saltquay harbor. The training on this road is what prepares you for Main Mission 1.' }
       ]
     },
     gateSealPolar: {
@@ -97,10 +98,11 @@
       background: asset('map_dreamrest.png'),
       fx: 'shield',
       beats: [
-        { map: asset('map_dreamrest.png'), caption: 'You step through the Dreamrest Gate, the old land gate between the 14th world and the Realm Map.' },
-        { map: asset('map_dreamrest.png'), caption: 'Behind you, stone grinds on stone. The light narrows to a line, then to nothing.' },
-        { map: asset('map_road.png'), caption: 'The gate seals. It stays sealed until after the Hall of Fame. There is no way back now, only the road down.' },
-        { map: asset('map_road.png'), caption: 'One bag. One permit. One small Wildlife in a sling. The pilgrim road runs south to Cragfall, then to Saltquay.' }
+        { map: asset('map_dreamrest.png'), video: asset('video/cs-gate-seal-dreamrest.mp4'), fx: ['shield'], caption: 'You step through the Dreamrest Gate, the old land gate between the 14th world and the Realm Map.' },
+        { map: asset('map_dreamrest.png'), video: asset('video/cs-gate-seal-dreamrest.mp4'), fx: ['shield'], caption: 'Behind you, stone grinds on stone. The light narrows to a line, then to nothing.' },
+        { map: asset('map_road.png'), video: asset('video/cs-pilgrim-road-walk.mp4'), fx: ['shield'], caption: 'The gate seals. It stays sealed until after the Hall of Fame. There is no way back now, only the road down.' },
+        { map: asset('map_road.png'), video: asset('video/cs-pilgrim-road-walk.mp4'), fx: ['shield'], caption: 'One bag. One permit. One small Wildlife in a sling. The pilgrim road runs south to Cragfall, then to Saltquay.' },
+        { map: asset('map_road.png'), video: asset('video/cs-cragfall-ahead.mp4'), fx: ['shield'], caption: 'Cragfall lies ahead, then Saltquay harbor. The training on this road is what prepares you for Main Mission 1.' }
       ]
     },
     roadWalk: {
@@ -112,10 +114,17 @@
       pathX: 9,
       fromY: 1,
       toY: 13,
+      /* V33: three idle wild Wildlife at the grass edges, scenery
+       * only, never blocking and never triggering encounters. */
+      wildlife: [
+        { sheet: 'whelp', x: 8, y: 4 },
+        { sheet: 'puk', x: 10, y: 7 },
+        { sheet: 'slime', x: 8, y: 10 }
+      ],
       waypoints: [
         { x: 9, y: 3, line: 'The pilgrim road runs straight and steep. You walk it on foot, step by step, south toward Cragfall.' },
         { x: 9, y: 6, line: 'Tall grass on both sides. Wild Wildlife walk in the open here. There are no surprise attacks.' },
-        { x: 9, y: 9, line: 'Cragfall lies ahead, then Saltquay harbor. The training on this road is what prepares you for Main Mission 1.' },
+        { x: 9, y: 9, line: 'Cragfall lies ahead, then Saltquay harbor. The training on this road is what prepares you for Main Mission 1.', glimpse: true },
         { x: 9, y: 12, line: 'Last slope. Salt wind on the air now. The harbor gate at dawn is close.' }
       ]
     },
@@ -126,9 +135,9 @@
       background: asset('bg_harbor.png'),
       period: 'morning',
       beats: [
-        { map: asset('map_saltquay.png'), caption: 'Saltquay harbor gate, at dawn. Mankind level 5.' },
-        { map: asset('bg_harbor.png'), caption: 'Gulls, salt air, and the harbor spread out below the gate. You made it.' },
-        { map: asset('bg_harbor.png'), caption: 'Your arc Bondkin waits in this town. First, the guild hall. The board is already posted.' }
+        { map: asset('map_saltquay.png'), video: asset('video/cs-saltquay-arrival.mp4'), caption: 'Saltquay harbor gate, at dawn. Mankind level 5.', card: { title: 'SALTQUAY', sub: 'The harbor gate at dawn', holdMs: 900 } },
+        { map: asset('bg_harbor.png'), video: asset('video/cs-guild-hall.mp4'), caption: 'Gulls, salt air, and the harbor spread out below the gate. You made it.' },
+        { map: asset('bg_harbor.png'), video: asset('video/cs-guild-hall.mp4'), caption: 'Your arc Bondkin waits in this town. First, the guild hall. The board is already posted.' }
       ]
     },
     guildBoardSighting: {
@@ -279,6 +288,7 @@
       crackedSprite: asset('egg9_cracked_whelp.png'),
       frontSprite: asset('b_whelp_front.png'),
       backSprite: asset('b_whelp_back.png'),
+      hatchColor: '#ff7a2a',
       blurb: 'A warm egg. It hums like a banked fire when you hold it.',
       hint: 'Hatches a Whelp, Fire. A small ember cub, quick to spark.'
     },
@@ -291,6 +301,7 @@
       crackedSprite: asset('egg9_cracked_puk.png'),
       frontSprite: asset('b_puk_front.png'),
       backSprite: asset('b_puk_back.png'),
+      hatchColor: '#bfe0ff',
       blurb: 'A light egg. It shivers, and for a moment you feel wind on your face.',
       hint: 'Hatches a Puk, Flying and Dragon. Fast in the air, proud on the ground.'
     },
@@ -303,6 +314,7 @@
       crackedSprite: asset('egg9_cracked_mandragora.png'),
       frontSprite: asset('b_mandragora_front.png'),
       backSprite: asset('b_mandragora_back.png'),
+      hatchColor: '#7ad06a',
       blurb: 'A green egg. It smells of rain, and something inside is singing.',
       hint: 'Hatches a Mandragora, Grass. A root singer, slow to move, steady to grow.'
     }
@@ -314,7 +326,11 @@
         return EGGS[i];
       }
     }
-    return EGGS[0];
+    /* V58 S1 STORY-L4: an unknown egg id is a bug, never a Whelp.
+     * The old fallback silently returned EGGS[0], so a bad id
+     * hatched the wrong starter. Fail loudly instead. The live
+     * path is safe: every id handed here comes from the EGGS list. */
+    throw new Error('unknown egg id: ' + String(id));
   }
 
   /* ------------------------------------------------------------------ */
@@ -324,7 +340,9 @@
   /* top screen: background art, overworld and battle sprites, the      */
   /* bag the Wisp drops, and the 3 eggs the bag opens to reveal.        */
   /* Sprite slots are top screen pixels, 256 wide by 192 tall.          */
-  /* A sprite is { img, x, y, w, h } or { draw: 'bag', x, y, w, h }.    */
+  /* A sprite is { img, x, y, w, h } or { draw: 'bag', x, y, w, h }.
+     * v13: the bag sprite is the bag_wisp.png image; a draw: 'bag'
+     * sprite still draws that same image through drawBagImage.    */
   /* The bag has no image file, so the engine draws it procedurally.    */
   /* fx names are story FX names, drawn at fxAt or at the frame center. */
   /* ------------------------------------------------------------------ */
@@ -336,6 +354,8 @@
         id: 'road_quiet',
         title: 'The Mountain Road',
         background: asset('bg_mountain.png'),
+        video: asset('video/cs-mountain-road-ghoul.mp4'),
+        motion: { pan: 'left', mood: 'outdoor' },
         sprites: [],
         fx: [],
         note: 'The road to school. The trees are too still, the birds quiet.'
@@ -344,8 +364,14 @@
         id: 'ghoul_appears',
         title: 'The Ghoul Appears',
         background: asset('bg_mountain.png'),
+        video: asset('video/cs-mountain-road-ghoul.mp4'),
+        motion: { pan: 'right', mood: 'outdoor' },
         sprites: [
-          { img: asset('ow_ghoul.png'), x: 104, y: 100, w: 48, h: 48, label: 'Ghoul' }
+          /* W9 v11: still, so the monster pop-up Git-FED called
+           * extremely impressive stays exactly as it was: the small
+           * Ghoul stepping in, then the big Ghoul looming. Only the
+           * pan, the crossfade, the smoke and the light move. */
+          { img: asset('ow_ghoul.png'), x: 104, y: 100, w: 48, h: 48, label: 'Ghoul', still: true }
         ],
         fx: ['smoke'],
         fxAt: { x: 128, y: 124 },
@@ -355,8 +381,9 @@
         id: 'ghoul_looms',
         title: 'The Ghoul Looms',
         background: asset('bg_mountain.png'),
+        video: asset('video/cs-mountain-road-ghoul.mp4'),
         sprites: [
-          { img: asset('b_ghoul_front.png'), x: 88, y: 36, w: 80, h: 80, label: 'Ghoul' }
+          { img: asset('b_ghoul_front.png'), x: 88, y: 36, w: 80, h: 80, label: 'Ghoul', still: true }
         ],
         fx: ['smoke'],
         fxAt: { x: 128, y: 76 },
@@ -366,9 +393,10 @@
         id: 'wisp_arrives',
         title: 'The Kind Wisp Arrives',
         background: asset('bg_mountain.png'),
+        video: asset('video/cs-mountain-road-ghoul.mp4'),
         sprites: [
-          { img: asset('ow_wisp.png'), x: 40, y: 60, w: 48, h: 48, label: 'Wisp' },
-          { img: asset('b_ghoul_front.png'), x: 168, y: 80, w: 48, h: 48, label: 'Ghoul' }
+          { img: asset('ow_wisp.png'), x: 40, y: 60, w: 48, h: 48, label: 'Wisp', drift: 5 },
+          { img: asset('b_ghoul_front.png'), x: 168, y: 80, w: 48, h: 48, label: 'Ghoul', still: true }
         ],
         fx: ['sparkle'],
         fxAt: { x: 64, y: 84 },
@@ -378,9 +406,10 @@
         id: 'wisp_drives_off',
         title: 'The Wisp Drives the Ghoul Off',
         background: asset('bg_mountain.png'),
+        video: asset('video/cs-mountain-road-ghoul.mp4'),
         sprites: [
-          { img: asset('b_wisp_front.png'), x: 88, y: 36, w: 80, h: 80, label: 'Wisp' },
-          { img: asset('ow_ghoul.png'), x: 216, y: 112, w: 32, h: 32, label: 'Ghoul' }
+          { img: asset('b_wisp_front.png'), x: 88, y: 36, w: 80, h: 80, label: 'Wisp', drift: 3 },
+          { img: asset('ow_ghoul.png'), x: 216, y: 112, w: 32, h: 32, label: 'Ghoul', still: true }
         ],
         fx: ['sparkle', 'smoke'],
         fxAt: { x: 128, y: 76 },
@@ -390,9 +419,10 @@
         id: 'bag_drops',
         title: 'The Bag Drops',
         background: asset('bg_grass.png'),
+        video: asset('video/cs-mountain-road-ghoul.mp4'),
         sprites: [
-          { img: asset('ow_wisp.png'), x: 196, y: 24, w: 40, h: 40, label: 'Wisp' },
-          { draw: 'bag', x: 108, y: 128, w: 40, h: 32, label: 'Bag' }
+          { img: asset('ow_wisp.png'), x: 196, y: 24, w: 40, h: 40, label: 'Wisp', drift: 5 },
+          { img: asset('bag_wisp.png'), x: 108, y: 128, w: 40, h: 32, label: 'Bag' }
         ],
         fx: ['sparkle'],
         fxAt: { x: 128, y: 144 },
@@ -402,10 +432,11 @@
         id: 'eggs_revealed',
         title: 'The Bag Opens: 3 Eggs',
         background: asset('bg_grass.png'),
+        video: asset('video/cs-mountain-road-ghoul.mp4'),
         sprites: [
-          { img: asset('egg9_whelp.png'), x: 36, y: 96, w: 56, h: 56, label: 'Whelp egg' },
-          { img: asset('egg9_puk.png'), x: 100, y: 96, w: 56, h: 56, label: 'Puk egg' },
-          { img: asset('egg9_mandragora.png'), x: 164, y: 96, w: 56, h: 56, label: 'Mandragora egg' }
+          { img: asset('egg9_whelp.png'), x: 36, y: 96, w: 56, h: 56, label: 'Whelp egg', bob: 3 },
+          { img: asset('egg9_puk.png'), x: 100, y: 96, w: 56, h: 56, label: 'Puk egg', bob: 3 },
+          { img: asset('egg9_mandragora.png'), x: 164, y: 96, w: 56, h: 56, label: 'Mandragora egg', bob: 3 }
         ],
         fx: ['sparkle'],
         fxAt: { x: 128, y: 124 },
@@ -434,8 +465,8 @@
   var PORTRAITS = {
     playerBoySolar: asset('p_trainer_boy.png'),
     playerGirlSolar: asset('p_trainer_girl.png'),
-    playerBoyPolar: asset('p_trainer_boy.png'),
-    playerGirlPolar: asset('p_trainer_girl.png'),
+    playerBoyPolar: asset('p_trainer_boy_polar.png'),
+    playerGirlPolar: asset('p_trainer_girl_polar.png'),
     maren: asset('p_maren.png'),
     father: asset('p_father.png'),
     rivalGirl: asset('p_rival_girl.png'),
@@ -445,11 +476,12 @@
     headteacher: asset('p_headteacher.png'),
     hunterClerk: asset('p_hunter_clerk.png'),
     guildClerk: asset('p_guild_clerk.png'),
-    /* Guildmaster portrait: p_guildmaster_v10.png, the redesigned
-     * Guildmaster Bram Hollis portrait (v10 art batch). The Elderkin
+    /* Guildmaster portrait: p_guildmaster.png, the redesigned
+     * Guildmaster Bram Hollis portrait (v56 art, wired in v58;
+     * the v10 file stays in assets as a spare). The Elderkin
      * arc Bondkin Halden has his own portrait,
      * p_bondkin_elderkin.png. */
-    guildmaster: asset('p_guildmaster_v10.png'),
+    guildmaster: asset('p_guildmaster.png'),
     brokerVoss: asset('p_voss.png'),
     wardenMirelle: asset('p_mirelle.png'),
     wardenWren: asset('p_wren.png'),
@@ -713,6 +745,7 @@
     title: 'The Cold Open: The Day Darkness Found Earth',
     location: 'The Realm Map, the defense line',
     background: asset('bg_hall.png'),
+    video: asset('video/cs-cold-open-defense.mp4'),
     music: 'defense',
     /* COLD OPEN POLISH: entrance staging. The Realm Map banner hangs
      * behind the defense line, Maren walks in on her overworld
@@ -757,6 +790,7 @@
     title: 'The Cold Open: I Will Return in One Year',
     location: 'The Realm Map, the defense line',
     background: asset('bg_hall.png'),
+    video: asset('video/cs-cold-open-farewell.mp4'),
     music: 'defense',
     /* COLD OPEN POLISH: the turn 3 loss cinematic, then the farewell
      * transition into creation. White flash, slow fade to black, her
@@ -765,11 +799,15 @@
      * scripted loss lands. */
     lossCinematic: {
       flash: 'white slow',
+      flashMs: 350,
+      shake: { mag: 4, dur: 260 },
+      holdMs: 900,
       fade: 'black slow 1600ms',
+      fadeMs: 1600,
       portrait: asset('p_maren.png'),
       battleSprite: asset('b_maren_front.png')
     },
-    transition: { title: 'ONE YEAR LATER', next: 'creation_intro' },
+    transition: { title: 'ONE YEAR LATER', next: 'creation_intro', cardFadeMs: 600, cardHoldMs: 1200, letterbox: true, wipe: 'dissolve' },
     lines: [
       narrate('Turn 3. Maren Saltwright does not even look tired. The defense line is broken. You are the last one standing, and you cannot stand much longer.'),
       line('maren', 'Maren Saltwright', 'Down. All of you, down. I did not even have to try.'),
@@ -793,6 +831,7 @@
     title: 'Creation: One Year Later',
     location: 'The 14th world',
     background: asset('bg_mountain.png'),
+    video: asset('video/cs-creation.mp4'),
     lines: [
       narrate('The 14th world. Before the darkness came to Earth, this world was an oasis. A paradise that looked way too nice and way too perfect, shiny and clean and amazing, not a single flaw anywhere ever.'),
       narrate('Before the cold open, before the school arc, you were only a defender. Now you choose who you are.'),
@@ -802,34 +841,123 @@
     next: 'family_rival'
   });
 
+  /* V39 FIX BATCH (L3): family and egg scenes get their own pictures.
+   * Same shape as GHOUL_ENCOUNTER_STAGING: background art plus sprites
+   * on the 256x192 top screen, one beat per dialogue line. No new flags,
+   * no new hooks, no plot change. */
+  var FAMILY_RIVAL_STAGING = {
+    sceneId: 'family_rival',
+    beats: [
+      {
+        id: 'house_wide',
+        title: 'Home at the Foot of the Mountain',
+        background: asset('bg_home_mountain.png'),
+        motion: { pan: 'left', mood: 'outdoor' },
+        sprites: [],
+        fx: [],
+        note: 'Home. A small house, too quiet, at the foot of the mountain.'
+      },
+      {
+        id: 'house_door',
+        title: 'The Front Door',
+        background: asset('bg_home_mountain.png'),
+        shot: 'close',
+        camera: { focus: { x: 128, y: 96 }, zoom: 1.12, zoomDur: 800 },
+        sprites: [],
+        fx: [],
+        note: 'The front door, the garden path, and the letter from father.'
+      },
+      {
+        id: 'rival_arrives',
+        title: 'The Rival Arrives',
+        background: asset('bg_home_mountain.png'),
+        motion: { pan: 'right', mood: 'outdoor' },
+        camera: { focus: { x: 128, y: 150 }, zoom: 1.15, zoomDur: 800, letterbox: true },
+        sprites: [],
+        fx: [],
+        note: 'The road up from the village, where the rival comes walking.'
+      }
+    ]
+  };
+
+  var EGG_CHOICE_STAGING = {
+    sceneId: 'egg_choice',
+    beats: [
+      {
+        id: 'bag_open',
+        title: 'The Bag With 3 Eggs',
+        background: asset('bg_egg_bag.png'),
+        motion: { pan: 'left', mood: 'outdoor' },
+        sprites: [
+          { img: asset('egg9_whelp.png'), x: 36, y: 96, w: 56, h: 56, label: 'Whelp egg', bob: 3 },
+          { img: asset('egg9_puk.png'), x: 100, y: 96, w: 56, h: 56, label: 'Puk egg', bob: 3 },
+          { img: asset('egg9_mandragora.png'), x: 164, y: 96, w: 56, h: 56, label: 'Mandragora egg', bob: 3 }
+        ],
+        fx: ['sparkle'],
+        fxAt: { x: 128, y: 124 },
+        note: 'The bag falls open. Inside are 3 eggs.'
+      },
+      {
+        id: 'eggs_close',
+        title: 'Three Eggs',
+        background: asset('bg_egg_bag.png'),
+        shot: 'close',
+        sprites: [
+          { img: asset('egg9_whelp.png'), x: 28, y: 72, w: 64, h: 64, label: 'Whelp egg', bob: 3 },
+          { img: asset('egg9_puk.png'), x: 96, y: 72, w: 64, h: 64, label: 'Puk egg', bob: 3 },
+          { img: asset('egg9_mandragora.png'), x: 164, y: 72, w: 64, h: 64, label: 'Mandragora egg', bob: 3 }
+        ],
+        fx: ['sparkle'],
+        fxAt: { x: 128, y: 104 },
+        note: 'Whelp, Puk, and Mandragora. Pick one, quick.'
+      },
+      {
+        id: 'pick_one',
+        title: 'Pick One Egg',
+        background: asset('bg_egg_bag.png'),
+        motion: { pan: 'in', mood: 'glow' },
+        camera: { zoom: 1.12, zoomDur: 700, letterbox: true },
+        sprites: [
+          { img: asset('egg9_whelp.png'), x: 36, y: 96, w: 56, h: 56, label: 'Whelp egg', bob: 3 },
+          { img: asset('egg9_puk.png'), x: 100, y: 96, w: 56, h: 56, label: 'Puk egg', bob: 3 },
+          { img: asset('egg9_mandragora.png'), x: 164, y: 96, w: 56, h: 56, label: 'Mandragora egg', bob: 3 }
+        ],
+        fx: ['sparkle'],
+        fxAt: { x: 128, y: 124 },
+        note: 'The hatched Wildlife is your starter Wildlife.'
+      }
+    ]
+  };
+
   defineScene({
     id: 'family_rival',
     chapter: 2,
     title: 'Family and Rival',
     location: 'Home, the 14th world',
-    background: asset('bg_mountain.png'),
+    background: asset('bg_home_mountain.png'),
+    staging: FAMILY_RIVAL_STAGING,
     lines: [
-      narrate('Home. A small house, too quiet, at the foot of the mountain. Your father is never home. He left this world, the 14th world, for work a long time ago.'),
-      line('player', 'You', 'Father sent a letter again. Three lines. Work is fine. The mountain is fine. He never says when he is coming back.'),
-      narrate('Your mother passed away, attacked by a wild Wildlife, before tame Wildlife were more common, in the era when wild Wildlife were more dangerous and few were tamed. You have no sibling.'),
-      line('player', 'You', 'Mother would have liked the mountain school. She always said I ask too many questions. She was right.'),
-      line('rival', 'Sera', 'There you are! I walked all the way up the road and you did not even wave!'),
-      narrate('Your rival. Sera. She is madly in love with you, and the whole mountain school knows it except, somehow, you. If you picked a girl at creation, this scene plays with Theo, the male neighbor, madly in love with her instead.'),
-      line('rival', 'Sera', 'I am going to be the best trainer on this mountain. Better than you. And one day you will notice. You will!'),
-      line('player', 'You', 'Sera, it is barely morning. Can the rivalry wait until after breakfast?'),
-      line('rival', 'Sera', 'No! Rivals do not wait! Walk with me to school, slowpoke, or I will tell everyone you are scared of the mountain road.'),
-      narrate('You walk with her anyway. That is what rivals are for.')
+      narrate('Home. A small house, too quiet, at the foot of the mountain. Your father is never home. He left this world, the 14th world, for work a long time ago.', { beat: 0 }),
+      line('player', 'You', 'Father sent a letter again. Three lines. Work is fine. The mountain is fine. He never says when he is coming back.', { beat: 1 }),
+      narrate('Your mother passed away, attacked by a wild Wildlife, before tame Wildlife were more common, in the era when wild Wildlife were more dangerous and few were tamed. You have no sibling.', { beat: 1 }),
+      line('player', 'You', 'Mother would have liked the mountain school. She always said I ask too many questions. She was right.', { beat: 0 }),
+      line('rival', 'Sera', 'There you are! I walked all the way up the road and you did not even wave!', { beat: 2 }),
+      narrate('Your rival. Sera. She is madly in love with you, and the whole mountain school knows it except, somehow, you. If you picked a girl at creation, this scene plays with Theo, the male neighbor, madly in love with her instead.', { beat: 2 }),
+      line('rival', 'Sera', 'I am going to be the best trainer on this mountain. Better than you. And one day you will notice. You will!', { beat: 2 }),
+      line('player', 'You', 'Sera, it is barely morning. Can the rivalry wait until after breakfast?', { beat: 0 }),
+      line('rival', 'Sera', 'No! Rivals do not wait! Walk with me to school, slowpoke, or I will tell everyone you are scared of the mountain road.', { beat: 2 }),
+      narrate('You walk with her anyway. That is what rivals are for.', { beat: 0 })
     ],
     rivalVariant: {
       girl: {
         speaker: 'neighbor',
         speakerName: 'Theo',
         lines: [
-          line('neighbor', 'Theo', 'There you are! I walked all the way up the road and you did not even wave!'),
-          narrate('Your rival. Theo, the male neighbor. He is madly in love with you, and the whole mountain school knows it except, somehow, you.'),
-          line('neighbor', 'Theo', 'I am going to be the best trainer on this mountain. Better than you. And one day you will notice. You will!'),
-          line('player', 'You', 'Theo, it is barely morning. Can the rivalry wait until after breakfast?'),
-          line('neighbor', 'Theo', 'No! Rivals do not wait! Walk with me to school, slowpoke, or I will tell everyone you are scared of the mountain road.')
+          line('neighbor', 'Theo', 'There you are! I walked all the way up the road and you did not even wave!', { beat: 2 }),
+          narrate('Your rival. Theo, the male neighbor. He is madly in love with you, and the whole mountain school knows it except, somehow, you.', { beat: 2 }),
+          line('neighbor', 'Theo', 'I am going to be the best trainer on this mountain. Better than you. And one day you will notice. You will!', { beat: 2 }),
+          line('player', 'You', 'Theo, it is barely morning. Can the rivalry wait until after breakfast?', { beat: 0 }),
+          line('neighbor', 'Theo', 'No! Rivals do not wait! Walk with me to school, slowpoke, or I will tell everyone you are scared of the mountain road.', { beat: 2 })
         ]
       }
     },
@@ -842,6 +970,7 @@
     title: 'The Mountain Road: The Ghoul and the Kind Wisp',
     location: 'The mountain road, the 14th world',
     background: asset('bg_mountain.png'),
+    video: asset('video/cs-mountain-road-ghoul.mp4'),
     staging: GHOUL_ENCOUNTER_STAGING,
     onEnter: 'markGhoulEncounter',
     lines: [
@@ -867,11 +996,12 @@
     chapter: 2,
     title: 'The Bag With 3 Eggs',
     location: 'The mountain road, the 14th world',
-    background: asset('bg_mountain.png'),
+    background: asset('bg_egg_bag.png'),
+    staging: EGG_CHOICE_STAGING,
     lines: [
-      narrate('In the bag are 3 eggs. Wildlife starters. A Whelp egg, Codex 002, Fire. A Puk egg, Codex 104, Flying and Dragon. A Mandragora egg, Codex 029, Grass.'),
-      line('rival', 'Sera', 'Three eggs! The Wisp left them for you! Pick one, quick, before they get cold!'),
-      narrate('Pick one egg. The hatched Wildlife is your starter Wildlife, raised and trained as your first partner.')
+      narrate('In the bag are 3 eggs. Wildlife starters. A Whelp egg, Codex 002, Fire. A Puk egg, Codex 104, Flying and Dragon. A Mandragora egg, Codex 029, Grass.', { beat: 0 }),
+      line('rival', 'Sera', 'Three eggs! The Wisp left them for you! Pick one, quick, before they get cold!', { beat: 1 }),
+      narrate('Pick one egg. The hatched Wildlife is your starter Wildlife, raised and trained as your first partner.', { beat: 2 })
     ],
     choice: choice('Pick one egg.', [
       { id: 'whelp', label: 'Whelp egg, Fire', sprite: asset('egg9_whelp.png') },
@@ -906,9 +1036,10 @@
         id: 'classroom',
         title: 'The Classroom',
         background: asset('bg_hall.png'),
+        shot: 'crowd',
         sprites: [
-          { img: asset('ow_townsfolk_a.png'), x: 36, y: 96, w: 48, h: 48, label: 'Classmate' },
-          { img: asset('ow_townsfolk_b.png'), x: 172, y: 96, w: 48, h: 48, label: 'Classmate' }
+          { img: asset('ow_townsfolk_a.png'), x: 36, y: 96, w: 48, h: 48, label: 'Classmate', hop: { h: 6, durMs: 300 } },
+          { img: asset('ow_townsfolk_b.png'), x: 172, y: 96, w: 48, h: 48, label: 'Classmate', hop: { h: 6, durMs: 300 } }
         ],
         fx: [],
         note: 'Graduation week. The classroom turns to look.'
@@ -917,7 +1048,13 @@
         id: 'egg_glow',
         title: 'The Egg Shakes',
         background: asset('bg_hall.png'),
-        sprites: [],
+        /* W9 v11: gold light pulses behind the shaking egg. */
+        motion: { pan: 'in', mood: 'glow' },
+        /* V33: the picked egg itself, resolved at draw time. */
+        sprites: [
+          { sprite: 'pickedEgg', x: 96, y: 64, w: 64, h: 64, label: 'Your egg' }
+        ],
+        camera: { zoom: 1.1, shake: { mag: 2, dur: 260 }, letterbox: true },
         fx: ['sparkle'],
         fxAt: { x: 128, y: 120 },
         note: 'The egg shakes, cracks, and light spills out.'
@@ -926,9 +1063,10 @@
         id: 'hatch_cheer',
         title: 'It Hatched!',
         background: asset('bg_hall.png'),
+        shot: 'crowd',
         sprites: [
-          { img: asset('ow_townsfolk_a.png'), x: 36, y: 96, w: 48, h: 48, label: 'Classmate' },
-          { img: asset('ow_townsfolk_b.png'), x: 172, y: 96, w: 48, h: 48, label: 'Classmate' }
+          { img: asset('ow_townsfolk_a.png'), x: 36, y: 96, w: 48, h: 48, label: 'Classmate', hop: { h: 6, durMs: 300 } },
+          { img: asset('ow_townsfolk_b.png'), x: 172, y: 96, w: 48, h: 48, label: 'Classmate', hop: { h: 6, durMs: 300 } }
         ],
         fx: ['sparkle'],
         fxAt: { x: 128, y: 60 },
@@ -938,7 +1076,10 @@
         id: 'sling',
         title: 'Your First Partner',
         background: asset('bg_hall.png'),
-        sprites: [],
+        /* V33: the hatched Wildlife, resolved at draw time. */
+        sprites: [
+          { sprite: 'hatchedWildlife', x: 88, y: 56, w: 80, h: 80, bob: 2, label: 'Your first partner' }
+        ],
         fx: ['sparkle'],
         fxAt: { x: 128, y: 150 },
         note: 'Your starter Wildlife, small enough for a carry sling.'
@@ -947,6 +1088,7 @@
         id: 'odo',
         title: 'Headteacher Odo',
         background: asset('bg_hall.png'),
+        shot: 'close',
         sprites: [
           { img: asset('p_headteacher.png'), x: 88, y: 44, w: 80, h: 80, label: 'Headteacher Odo' }
         ],
@@ -975,6 +1117,7 @@
         id: 'ivo',
         title: 'Clerk Ivo',
         background: asset('bg_hall.png'),
+        shot: 'close',
         sprites: [
           { img: asset('p_hunter_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Clerk Ivo' }
         ],
@@ -985,6 +1128,7 @@
         id: 'queue_groan',
         title: 'The Queue Groans',
         background: asset('bg_hall.png'),
+        shot: 'crowd',
         sprites: [
           { img: asset('ow_townsfolk_a.png'), x: 36, y: 96, w: 48, h: 48, label: 'Hunter' },
           { img: asset('ow_townsfolk_b.png'), x: 172, y: 96, w: 48, h: 48, label: 'Hunter' }
@@ -1014,6 +1158,7 @@
         id: 'ivo',
         title: 'Clerk Ivo',
         background: asset('bg_hall.png'),
+        shot: 'close',
         sprites: [
           { img: asset('p_hunter_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Clerk Ivo' }
         ],
@@ -1024,6 +1169,7 @@
         id: 'nerves',
         title: 'The Hall Waits',
         background: asset('bg_hall.png'),
+        shot: 'crowd',
         sprites: [
           { img: asset('ow_townsfolk_a.png'), x: 36, y: 96, w: 48, h: 48, label: 'Test taker' },
           { img: asset('ow_townsfolk_b.png'), x: 172, y: 96, w: 48, h: 48, label: 'Test taker' }
@@ -1122,6 +1268,7 @@
         id: 'ivo_blinks',
         title: 'Clerk Ivo',
         background: asset('bg_hall.png'),
+        shot: 'close',
         sprites: [
           { img: asset('p_hunter_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Clerk Ivo' }
         ],
@@ -1132,11 +1279,16 @@
         id: 'stamp',
         title: 'The Stamp Lands',
         background: asset('bg_hall.png'),
+        shot: 'close',
         sprites: [
           { img: asset('p_hunter_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Clerk Ivo' }
         ],
+        /* V33 stamp impact: one-shot burst ring plus shake and a
+         * short white flash when the line is first shown. */
+        camera: { zoom: 1.15, shake: { mag: 3, dur: 200 }, flash: { color: '#ffffff', dur: 120 } },
         fx: ['sparkle'],
         fxAt: { x: 128, y: 150 },
+        fxOnce: [{ name: 'burst', at: { x: 128, y: 150 }, size: 72, delayMs: 0 }],
         note: 'The brass stamp comes down with a thud.'
       },
       {
@@ -1183,6 +1335,7 @@
         id: 'petra',
         title: 'Guild Clerk Petra',
         background: asset('bg_hall.png'),
+        shot: 'close',
         sprites: [
           { img: asset('p_guild_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guild Clerk Petra' }
         ],
@@ -1193,8 +1346,10 @@
         id: 'guildmaster',
         title: 'Guildmaster Bram Hollis',
         background: asset('bg_hall.png'),
+        shot: 'close',
+        camera: { zoom: 1.15, zoomDur: 800 },
         sprites: [
-          { img: asset('p_guildmaster_v10.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guildmaster Bram Hollis' }
+          { img: asset('p_guildmaster.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guildmaster Bram Hollis' }
         ],
         fx: [],
         note: 'Every clerk in the hall stands a little straighter.'
@@ -1248,7 +1403,7 @@
         title: 'Guildmaster Bram Hollis',
         background: asset('bg_hall.png'),
         sprites: [
-          { img: asset('p_guildmaster_v10.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guildmaster Bram Hollis' }
+          { img: asset('p_guildmaster.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guildmaster Bram Hollis' }
         ],
         fx: [],
         note: 'A trainer is a trainer, guild or bazaar.'
@@ -1549,8 +1704,11 @@
       {
         id: 'hall_erupts',
         background: asset('bg_hall.png'),
+        shot: 'crowd',
         sprites: [
-          { img: asset('p_hunter_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Clerk Ivo' }
+          { img: asset('ow_townsfolk_a.png'), x: 28, y: 110, w: 40, h: 40, label: 'Test taker', hop: { h: 6, durMs: 300 } },
+          { img: asset('p_hunter_clerk.png'), x: 104, y: 44, w: 48, h: 48, label: 'Clerk Ivo' },
+          { img: asset('ow_townsfolk_b.png'), x: 188, y: 110, w: 40, h: 40, label: 'Test taker', hop: { h: 6, durMs: 300 } }
         ],
         fx: ['sparkle'],
         fxAt: { x: 128, y: 150 },
@@ -1692,6 +1850,7 @@
     title: 'The Road Down: The Gatehollow Gate Seals',
     location: 'The Gatehollow Gate, the 14th world',
     background: asset('map_gatehollow.png'),
+    video: asset('video/cs-gate-seal.mp4'),
     cinematic: 'gateSeal',
     cinematicData: ROAD_DOWN.gateSeal,
     onEnter: 'sealGate',
@@ -1714,6 +1873,7 @@
     title: 'The Road Down: The Pilgrim Road Walk',
     location: 'The pilgrim road, Gatehollow Gate to Cragfall',
     background: asset('map_road.png'),
+    video: asset('video/cs-pilgrim-road-walk.mp4'),
     walk: 'roadWalk',
     walkData: ROAD_DOWN.roadWalk,
     onEnter: 'markRoadWalkDone',
@@ -1721,7 +1881,7 @@
       narrate('The pilgrim road runs straight and steep. You walk it on foot, step by step, south toward Cragfall. Your trainer sprite walks the center path, tall grass on both sides.'),
       narrate('Tall grass on both sides. Wild Wildlife walk in the open here. There are no surprise attacks.'),
       line('player', 'You', 'Cragfall first, then Saltquay harbor. One road, one direction, no way back.'),
-      narrate('Cragfall lies ahead, then Saltquay harbor. The training on this road is what prepares you for Main Mission 1.'),
+      narrate('Cragfall lies ahead, then Saltquay harbor. The training on this road is what prepares you for Main Mission 1.', { video: asset('video/cs-cragfall-ahead.mp4') }),
       line('player', 'You', 'Last slope. Salt wind on the air now. The harbor gate at dawn is close.')
     ],
     next: 'prologue_solar'
@@ -1732,19 +1892,102 @@
   /* Mankind only combat.      */
   /* ------------------------- */
 
+  /* V39 FIX BATCH (M1): each prologue gets its own picture and staging.
+   * Emberdeep is a dark underground hideout, Frostvein Hold is blue ice
+   * houses under a cracked ice wall. The trainer sprite stands in as the
+   * hooded player; the starter stays in the sling and never appears. */
+  var PROLOGUE_SOLAR_STAGING = {
+    sceneId: 'prologue_solar',
+    beats: [
+      {
+        id: 'hideout_wide',
+        title: 'Emberdeep',
+        background: asset('bg_emberdeep.png'),
+        motion: { pan: 'left', mood: 'hall' },
+        sprites: [
+          { sprite: 'trainer', x: 104, y: 88, w: 48, h: 48, label: 'You' }
+        ],
+        fx: [],
+        note: 'Emberdeep, a dark robed hood underground, hiding from the polar faction.'
+      },
+      {
+        id: 'hood_up',
+        title: 'Hood Up, Head Down',
+        background: asset('bg_emberdeep.png'),
+        shot: 'close',
+        sprites: [
+          { sprite: 'trainer', x: 88, y: 56, w: 80, h: 80, label: 'You' }
+        ],
+        fx: [],
+        note: 'Hood up, head down. The polar faction hunts Solar down here.'
+      },
+      {
+        id: 'sling',
+        title: 'The Carry Sling',
+        background: asset('bg_emberdeep.png'),
+        motion: { pan: 'in', mood: 'hall' },
+        sprites: [
+          { sprite: 'trainer', x: 104, y: 88, w: 48, h: 48, label: 'You' }
+        ],
+        fx: [],
+        note: 'Your starter Wildlife sleeps in its carry sling, too young to fight.'
+      }
+    ]
+  };
+
+  var PROLOGUE_POLAR_STAGING = {
+    sceneId: 'prologue_polar',
+    beats: [
+      {
+        id: 'hold_wide',
+        title: 'Frostvein Hold',
+        background: asset('bg_frostvein.png'),
+        motion: { pan: 'left', mood: 'outdoor' },
+        sprites: [
+          { sprite: 'trainer', x: 104, y: 88, w: 48, h: 48, label: 'You' }
+        ],
+        fx: [],
+        note: 'Frostvein Hold, a glacial tribe that fears their homes will melt.'
+      },
+      {
+        id: 'thin_ice',
+        title: 'The Ice Is Thin',
+        background: asset('bg_frostvein.png'),
+        shot: 'close',
+        sprites: [
+          { sprite: 'trainer', x: 88, y: 56, w: 80, h: 80, label: 'You' }
+        ],
+        fx: [],
+        note: 'The ice is thin this year. The tribe says the sun god is angry.'
+      },
+      {
+        id: 'sling',
+        title: 'The Carry Sling',
+        background: asset('bg_frostvein.png'),
+        motion: { pan: 'in', mood: 'outdoor' },
+        sprites: [
+          { sprite: 'trainer', x: 104, y: 88, w: 48, h: 48, label: 'You' }
+        ],
+        fx: [],
+        note: 'Your starter Wildlife sleeps in its carry sling, too young to fight.'
+      }
+    ]
+  };
+
   defineScene({
     id: 'prologue_solar',
     chapter: 5,
     title: 'Prologue: Emberdeep',
     location: 'Emberdeep, the Realm Map',
-    background: asset('bg_hall.png'),
+    background: asset('bg_emberdeep.png'),
     race: 'solar',
+    staging: PROLOGUE_SOLAR_STAGING,
     lines: [
-      narrate('The prologue plays on the Realm Map, after the school arc. Solar players start in Emberdeep, a dark robed hood underground, hiding from the polar faction.'),
-      narrate('The prologue is Mankind only combat, using Crafts. No Bondkin fights in the prologue. No Wildlife catching in the prologue.'),
-      line('player', 'You', 'Emberdeep. Hood up, head down. The polar faction hunts Solar down here, and I am Solar.'),
-      narrate('Your starter Wildlife sleeps in its carry sling, too young to fight. It travels with you, and it does not fight. Its first battles come later, on the road to Saltquay.'),
-      line('player', 'You', 'Sleep, little one. I will fight this part alone. Mankind only. That is the rule down here.')
+      narrate('The prologue plays on the Realm Map, after the school arc. Solar players start in Emberdeep, a dark robed hood underground, hiding from the polar faction.', { beat: 0 }),
+      narrate('The prologue is Mankind only combat, using Crafts. No Bondkin fights in the prologue. No Wildlife catching in the prologue.', { beat: 0 }),
+      line('player', 'You', 'Emberdeep. Hood up, head down. The polar faction hunts Solar down here, and I am Solar.', { beat: 1 }),
+      narrate('Your starter Wildlife sleeps in its carry sling, too young to fight. It travels with you, and it does not fight. Its first battles come later, on the road to Saltquay.', { beat: 2 }),
+      line('player', 'You', 'Sleep, little one. I will fight this part alone. Mankind only. That is the rule down here.', { beat: 1 })
     ],
     prologue: { race: 'solar', start: 'Emberdeep', combat: 'mankind_only_crafts' },
     next: 'prologue_proofs_solar'
@@ -1755,14 +1998,15 @@
     chapter: 5,
     title: 'Prologue: Frostvein Hold',
     location: 'Frostvein Hold, the Realm Map',
-    background: asset('bg_mountain.png'),
+    background: asset('bg_frostvein.png'),
     race: 'polar',
+    staging: PROLOGUE_POLAR_STAGING,
     lines: [
-      narrate('The prologue plays on the Realm Map, after the school arc. Polar players start in Frostvein Hold, as part of a glacial tribe that fears their homes will melt, sending warriors to appease the sun god.'),
-      narrate('The prologue is Mankind only combat, using Crafts. No Bondkin fights in the prologue. No Wildlife catching in the prologue.'),
-      line('player', 'You', 'Frostvein Hold. The ice is thin this year. The tribe says the sun god is angry. I am not sure the sun god is the problem.'),
-      narrate('Your starter Wildlife sleeps in its carry sling, too young to fight. It travels with you, and it does not fight. Its first battles come later, on the road to Saltquay.'),
-      line('player', 'You', 'Sleep, little one. I will fight this part alone. Mankind only. That is the rule up here.')
+      narrate('The prologue plays on the Realm Map, after the school arc. Polar players start in Frostvein Hold, as part of a glacial tribe that fears their homes will melt, sending warriors to appease the sun god.', { beat: 0 }),
+      narrate('The prologue is Mankind only combat, using Crafts. No Bondkin fights in the prologue. No Wildlife catching in the prologue.', { beat: 0 }),
+      line('player', 'You', 'Frostvein Hold. The ice is thin this year. The tribe says the sun god is angry. I am not sure the sun god is the problem.', { beat: 1 }),
+      narrate('Your starter Wildlife sleeps in its carry sling, too young to fight. It travels with you, and it does not fight. Its first battles come later, on the road to Saltquay.', { beat: 2 }),
+      line('player', 'You', 'Sleep, little one. I will fight this part alone. Mankind only. That is the rule up here.', { beat: 1 })
     ],
     prologue: { race: 'polar', start: 'Frostvein Hold', combat: 'mankind_only_crafts' },
     next: 'prologue_proofs_polar'
@@ -1863,6 +2107,7 @@
     title: 'Saltquay Arrival: The Harbor Gate at Dawn',
     location: 'Saltquay, the harbor gate at dawn',
     background: asset('bg_harbor.png'),
+    video: asset('video/cs-saltquay-arrival.mp4'),
     cinematic: 'saltquayArrival',
     cinematicData: ROAD_DOWN.saltquayArrival,
     onEnter: 'markSaltquayArrival',
@@ -1881,6 +2126,7 @@
     title: 'First Guild Board Sighting',
     location: 'Saltquay guild hall steps',
     background: asset('bg_harbor.png'),
+    video: asset('video/cs-guild-hall.mp4'),
     guildBoardSighting: ROAD_DOWN.guildBoardSighting,
     onEnter: 'markGuildBoardSeen',
     lines: [
@@ -1905,7 +2151,7 @@
     location: 'The Monster Bank, Saltquay branch',
     background: asset('bg_hall.png'),
     lines: [
-      narrate('Saltquay is close now. First, the Monster Bank branch on the road. A broad Mankind in a broad apron waves you in.'),
+      narrate('Saltquay is close now. First, the Monster Bank branch on the road. A broad-shouldered Mankind in an apron waves you in.'),
       line('brokerVoss', 'Broker Voss', 'Trainer! First time at the Monster Bank? Come in, come in. I am Broker Voss, and this is my branch.'),
       line('player', 'You', 'What does the bank do, exactly?'),
       line('brokerVoss', 'Broker Voss', 'The Monster Bank keeps your Wildlife safe. You store Wildlife here, you train them here, you pick your team of six here.'),
@@ -1915,7 +2161,7 @@
       line('brokerVoss', 'Broker Voss', 'I buy Wildlife too. Three sales a day, no more. I pay in Crests at once, and a sold Wildlife is gone forever. No buyback, no reclaim.'),
       line('player', 'You', 'Gone forever? Even the rare ones?'),
       line('brokerVoss', 'Broker Voss', 'Even the rare ones. Starters and story Wildlife are never for sale, and I do not buy Common Wildlife at all. A Wildlife on your deploy team must come off the team before I can buy it.'),
-      line('brokerVoss', 'Broker Voss', 'Every sale needs two confirms, and the price is set by rarity, Stage, level, variant, and fusion. The wallet holds 999,999 Cr at most, so spend first if your purse is full.'),
+      line('brokerVoss', 'Broker Voss', 'Every sale needs two confirms, and the price is set by rarity, Stage, level, variant, and fusion. The wallet holds 1,000,000 Cr at most, so spend first if your purse is full.'),
       line('player', 'You', 'And the team? How many can I carry?'),
       line('brokerVoss', 'Broker Voss', 'Six on your team, trainer. The rest wait here, safe and warm. Now go on. Saltquay is waiting, and so is your future.'),
       narrate('The Monster Bank is explained. Your Wildlife has a home on the road now, in every town you reach.')
@@ -1944,10 +2190,60 @@
     return 'aeiou'.indexOf(first) !== -1 ? 'an' : 'a';
   }
 
+  /* V39 FIX BATCH (M2): one staged meeting per bloodline. Each arc
+   * meeting gets its own harbor picture (bg_arc_<id>.png) and three
+   * beats: the Bondkin waiting at the harbor wall, the close up, and
+   * the two partners together. The Elf meeting keeps its fullscreen
+   * video and gets no staging, so its clip is untouched. */
+  function buildArcMeetingStaging(bloodline) {
+    var name = NAMES_DRAFT.arcBondkin[bloodline.id];
+    var bg = asset('bg_arc_' + bloodline.id + '.png');
+    return {
+      sceneId: 'saltquay_arc_meeting_' + bloodline.id,
+      beats: [
+        {
+          id: 'harbor_waiting',
+          title: 'The Harbor Wall',
+          background: bg,
+          motion: { pan: 'left', mood: 'water' },
+          sprites: [
+            { img: asset('g_' + bloodline.id + '.png'), x: 88, y: 56, w: 80, h: 80, label: name, bob: 2 }
+          ],
+          fx: [],
+          note: 'A Bondkin waiting by the harbor wall like it has been waiting all year.'
+        },
+        {
+          id: 'bondkin_close',
+          title: name + ' of the ' + bloodline.name,
+          background: bg,
+          shot: 'close',
+          sprites: [
+            { img: asset('b_bondkin_' + bloodline.id + '_front.png'), x: 88, y: 44, w: 80, h: 80, label: name }
+          ],
+          fx: [],
+          note: 'The arc Bondkin of the starter bloodline picked at creation.'
+        },
+        {
+          id: 'two_partners',
+          title: 'Walk With Me',
+          background: bg,
+          motion: { pan: 'in', mood: 'water' },
+          sprites: [
+            { img: asset('g_' + bloodline.id + '.png'), x: 36, y: 72, w: 64, h: 64, label: name, bob: 2 },
+            { sprite: 'hatchedWildlife', x: 156, y: 80, w: 56, h: 56, label: 'Your Wildlife', bob: 2 }
+          ],
+          fx: ['sparkle'],
+          fxAt: { x: 128, y: 100 },
+          note: 'Your Wildlife is brave, but it is young. Walk with me.'
+        }
+      ]
+    };
+  }
+
   function buildArcMeetingScene(bloodline) {
     var name = NAMES_DRAFT.arcBondkin[bloodline.id];
     var portraitKey = 'bondkin' + bloodline.name;
-    return {
+    var scene = {
       id: 'saltquay_arc_meeting_' + bloodline.id,
       chapter: 8,
       title: 'Saltquay Arc Opening: ' + name + ' of the ' + bloodline.name,
@@ -1955,17 +2251,27 @@
       background: asset('bg_harbor.png'),
       bloodline: bloodline.id,
       lines: [
-        narrate('Saltquay. The harbor gate at dawn. Gulls, salt air, and a Bondkin waiting by the harbor wall like it has been waiting all year.'),
-        line('bondkin', name + ' of the ' + bloodline.name, bloodline.greeting),
-        line('player', 'You', 'You are ' + articleFor(bloodline.name) + ' ' + bloodline.name + ' Bondkin. My starter bloodline. I picked it at creation, a year ago, before I even knew your name.'),
-        line('bondkin', name + ' of the ' + bloodline.name, 'And I have been waiting for the trainer who picked us. The ' + bloodline.name + ' arc starts here, with you. I am ' + name + '.'),
-        narrate('In Saltquay you meet the arc Bondkin, the Bondkin of the starter bloodline picked at creation. The arc opening plays in Saltquay, and the arc Bondkin joins as the arc partner.'),
-        line('bondkin', name + ' of the ' + bloodline.name, 'Your Wildlife is brave, but it is young, and the road ahead is not. Walk with me. Fight beside me. Let me lend a hand.'),
-        line('player', 'You', 'Then walk with me, ' + name + '. The harbor, the road, all of it. Together.')
+        narrate('Saltquay. The harbor gate at dawn. Gulls, salt air, and a Bondkin waiting by the harbor wall like it has been waiting all year.', { beat: 0 }),
+        line('bondkin', name + ' of the ' + bloodline.name, bloodline.greeting, { beat: 1 }),
+        line('player', 'You', 'You are ' + articleFor(bloodline.name) + ' ' + bloodline.name + ' Bondkin. My starter bloodline. I picked it at creation, a year ago, before I even knew your name.', { beat: 0 }),
+        line('bondkin', name + ' of the ' + bloodline.name, 'And I have been waiting for the trainer who picked us. The ' + bloodline.name + ' arc starts here, with you. I am ' + name + '.', { beat: 1 }),
+        narrate('In Saltquay you meet the arc Bondkin, the Bondkin of the starter bloodline picked at creation. The arc opening plays in Saltquay, and the arc Bondkin joins as the arc partner.', { beat: 2 }),
+        line('bondkin', name + ' of the ' + bloodline.name, 'Your Wildlife is brave, but it is young, and the road ahead is not. Walk with me. Fight beside me. Let me lend a hand.', { beat: 1 }),
+        line('player', 'You', 'Then walk with me, ' + name + '. The harbor, the road, all of it. Together.', { beat: 2 })
       ],
       portraitOverride: { bondkin: PORTRAITS[portraitKey] || bloodline.portrait },
       next: 'saltquay_first_grid_' + bloodline.id
     };
+    /* V34: only the Elf meeting gets a video. The gate stands
+     * behind them per the prompt, and cs-elf-gate.mp4 is that
+     * gate. V39 (M2): the other four meetings get their own harbor
+     * picture and staging instead of the shared inset. */
+    if (bloodline.id === 'elf') { scene.video = asset('video/cs-elf-gate.mp4'); }
+    else {
+      scene.background = asset('bg_arc_' + bloodline.id + '.png');
+      scene.staging = buildArcMeetingStaging(bloodline);
+    }
+    return scene;
   }
 
   function buildFirstGridScene(bloodline) {
@@ -2021,10 +2327,40 @@
     };
   }
 
+  /* V58 S1: the join moment after a declined ask. When the player
+   * answered "Not yet" at the asking menu and then won Trial Battle 1
+   * alone, the arc Bondkin joins here, right after the trial win.
+   * She saw the trainer win alone and joins now, so every later
+   * line about two partners is true again. One scene per bloodline,
+   * like the asking scene. The Yes path never plays this scene. */
+  function buildTrialJoinScene(bloodline) {
+    var name = NAMES_DRAFT.arcBondkin[bloodline.id];
+    var portraitKey = 'bondkin' + bloodline.name;
+    return {
+      id: 'saltquay_trial_join_' + bloodline.id,
+      chapter: 9,
+      title: 'The Joining: ' + name + ' Joins After the Trial',
+      location: 'Saltquay, the harbor hall',
+      background: asset('bg_maren_trial.png'),
+      bloodline: bloodline.id,
+      lines: [
+        narrate('Trial Battle 1 is won. You faced Maren with only your Wildlife beside you, and Maren Saltwright is beaten.'),
+        line('bondkin', name + ' of the ' + bloodline.name, 'I watched from the harbor wall. You won with only your Wildlife beside you. That is the trainer I waited for.'),
+        line('player', 'You', 'Then stop waiting, ' + name + '. Join us. One Wildlife and one Bondkin. That is our party now.'),
+        line('bondkin', name + ' of the ' + bloodline.name, 'Then it is settled. I travel with you from here. The ' + bloodline.name + ' arc is ours now.'),
+        narrate('The arc Bondkin joins the party now, after the trial. One Wildlife and one Bondkin travel together from here.')
+      ],
+      portraitOverride: { bondkin: PORTRAITS[portraitKey] || bloodline.portrait },
+      onEnter: 'joinArcBondkinAfterTrial',
+      next: null
+    };
+  }
+
   BLOODLINES.forEach(function (bloodline) {
     defineScene(buildArcMeetingScene(bloodline));
     defineScene(buildFirstGridScene(bloodline));
     defineScene(buildAskingScene(bloodline));
+    defineScene(buildTrialJoinScene(bloodline));
   });
 
   /* Saltquay arc opening, router scene. The engine jumps from here to
@@ -2074,13 +2410,13 @@
     targetSprite: asset('b_maren_front.png'),
     rewardCr: MISSION_1_REWARD,
     walletCapCr: WALLET_CAP,
-    rewardNote: 'The 1,000,000 Cr bounty is the one reward allowed to land the wallet at 1,000,000 Cr, one Cr above the 999,999 Cr cap. After it lands, the wallet holds 1,000,000 Cr until the player spends, and no further Cr gain lands until the wallet is below 999,999 Cr.',
+    rewardNote: 'The 1,000,000 Cr bounty fills the wallet to its 1,000,000 Cr cap. After it lands, the wallet holds 1,000,000 Cr until the player spends, and no further Cr gain lands until the wallet is below 1,000,000 Cr.',
     trialBattle: 1,
     location: 'Saltquay harbor hall',
     card: {
       rank: 'Main Mission 1',
       heading: 'TAKEDOWN: MAREN SALTWRIGHT',
-      body: 'One of the 13. Pisces. The Realm Map member. He defeated our defense a year ago and promised to return. He is here. End him.',
+      body: 'One of the 13. Pisces. The Realm Map member. He defeated our defense a year ago and promised to return. He is here. Beat him.',
       reward: '1,000,000 Cr',
       postedBy: 'Saltquay Guild',
       /* DS card presentation. The engine draws this card on the guild
@@ -2094,12 +2430,12 @@
       lines: [
         'One of the 13. Pisces. The Realm Map member.',
         'He defeated our defense a year ago and promised to return. He is here.',
-        'End him. Take back the harbor.'
+        'Beat him. Take back the harbor.'
       ],
       stakes: 'Beat Maren to break the harbor Hollow pen under Saltquay, free its forced Hollow Wildlife from collar control, and open the first sky lane.',
       location: 'Saltquay harbor hall',
       trial: 'Trial Battle 1',
-      finePrint: 'The 1,000,000 Cr bounty is the one reward allowed to land the wallet at 1,000,000 Cr, one Cr above the 999,999 Cr cap. No Cr is lost. After it lands, no further Cr gain lands until the wallet is below 999,999 Cr.',
+      finePrint: 'The 1,000,000 Cr bounty fills the wallet to its 1,000,000 Cr cap. No Cr is lost. After it lands, no further Cr gain lands until the wallet is below 1,000,000 Cr.',
       acceptLabel: 'Accept the mission',
       finePrintLabel: 'Read the fine print',
       declineLabel: 'Walk away for now'
@@ -2132,19 +2468,76 @@
     next: 'mm1_accept'
   });
 
+  /* V39 FIX BATCH (L4): Trial Battle 1 gets a real intro staging.
+   * Maren walks into the Saltquay harbor hall, then the close up on
+   * the dais. The battle config trial_battle_1 stays inside mm1_accept;
+   * it is not a scene id and nothing here makes it one. */
+  var MM1_ACCEPT_STAGING = {
+    sceneId: 'mm1_accept',
+    beats: [
+      {
+        id: 'hall_wide',
+        title: 'The Saltquay Harbor Hall',
+        background: asset('bg_maren_trial.png'),
+        motion: { pan: 'left', mood: 'hall' },
+        sprites: [
+          { img: asset('ow_maren.png'), x: 104, y: 88, w: 48, h: 48, label: 'Maren Saltwright', enter: { from: 'right', durMs: 600 } }
+        ],
+        fx: [],
+        note: 'Main Mission 1 is yours. Maren walks into the harbor hall.'
+      },
+      {
+        id: 'maren_close',
+        title: 'Maren Saltwright',
+        background: asset('bg_maren_trial.png'),
+        shot: 'close',
+        sprites: [
+          { img: asset('b_maren_front.png'), x: 88, y: 44, w: 80, h: 80, label: 'Maren Saltwright' }
+        ],
+        fx: [],
+        note: 'He beat you once. He said he would return in one year.'
+      },
+      {
+        id: 'trial_stage',
+        title: 'Trial Battle 1',
+        background: asset('bg_maren_trial.png'),
+        motion: { pan: 'in', mood: 'hall' },
+        sprites: [
+          { img: asset('b_maren_front.png'), x: 96, y: 56, w: 64, h: 64, label: 'Maren Saltwright' }
+        ],
+        fx: ['sparkle'],
+        fxAt: { x: 128, y: 88 },
+        note: 'Trial Battle 1. You fight Maren Saltwright in the Saltquay harbor hall.'
+      },
+      {
+        id: 'second_chance',
+        title: 'A Second Chance',
+        background: asset('bg_maren_trial.png'),
+        shot: 'close',
+        camera: { zoom: 1.15 },
+        sprites: [
+          { img: asset('b_maren_front.png'), x: 88, y: 44, w: 80, h: 80, label: 'Maren Saltwright' }
+        ],
+        fx: [],
+        note: 'Beating Maren breaks the harbor Hollow pen and opens the first sky lane.'
+      }
+    ]
+  };
+
   defineScene({
     id: 'mm1_accept',
     chapter: 9,
     title: 'Main Mission 1: Accept the Mission',
     location: 'Saltquay guild hall',
-    background: asset('bg_hall.png'),
+    background: asset('bg_maren_trial.png'),
+    staging: MM1_ACCEPT_STAGING,
     lines: [
-      line('guildClerk', 'Guild Clerk Petra', 'Done. Your name is on the card now. Main Mission 1 is yours.'),
-      line('player', 'You', 'I am sure. He beat me once. He said he would return in one year and give us no second chance. This is my second chance anyway.'),
-      line('guildClerk', 'Guild Clerk Petra', 'Then take it. Main Mission 1. The Saltquay harbor hall. Take your Wildlife and your Bondkin, and finish it.'),
-      narrate('Main Mission 1 is Trial Battle 1. You fight Maren Saltwright in the Saltquay harbor hall, with the hatched Wildlife and the arc Bondkin beside you.'),
-      line('player', 'You', 'Maren Saltwright. One year later. This time I am not the last one standing alone.'),
-      narrate('Beating Maren breaks the harbor Hollow pen under Saltquay, frees its forced Hollow Wildlife from collar control, and opens the first sky lane. The story continues from Trial Battle 1.')
+      line('guildClerk', 'Guild Clerk Petra', 'Done. Your name is on the card now. Main Mission 1 is yours.', { beat: 0 }),
+      line('player', 'You', 'I am sure. He beat me once. He said he would return in one year and give us no second chance. This is my second chance anyway.', { beat: 1 }),
+      line('guildClerk', 'Guild Clerk Petra', 'Then take it. Main Mission 1. The Saltquay harbor hall. Take your Wildlife and your Bondkin, and finish it.', { beat: 0 }),
+      narrate('Main Mission 1 is Trial Battle 1. You fight Maren Saltwright in the Saltquay harbor hall, with the hatched Wildlife and the arc Bondkin beside you.', { beat: 2 }),
+      line('player', 'You', 'Maren Saltwright. One year later. This time I am not the last one standing alone.', { beat: 1 }),
+      narrate('Beating Maren breaks the harbor Hollow pen under Saltquay, frees its forced Hollow Wildlife from collar control, and opens the first sky lane. The story continues from Trial Battle 1.', { beat: 3 })
     ],
     battle: {
       id: 'trial_battle_1',
@@ -2268,10 +2661,19 @@
     },
     setPrologueLevel5: function (state) {
       state.flags.prologueLevel = PROLOGUE_ARRIVAL_LEVEL;
+      // V43 FIXES: the trainer card reads trainer.level, and nothing
+      // ever set it, so the card said Lv 1 against the story level 5.
+      if (state.trainer) state.trainer.level = PROLOGUE_ARRIVAL_LEVEL;
       return state;
     },
     unlockMonsterBank: function (state) {
       state.flags.monsterBankUnlocked = true;
+      /* V56 I1 FIX: the chapter 7 story flow plays monster_bank_stop,
+       * which IS the bank visit, so mark it visited here too. Before
+       * this, only the door path itself ever set monsterBankVisited,
+       * so the first door facing after the trial replayed the whole
+       * bank stop + arc meeting + first grid. */
+      state.flags.monsterBankVisited = true;
       return state;
     },
     addArcBondkinToParty: function (state) {
@@ -2319,6 +2721,54 @@
       state.flags.partyFormed = true;
       return state;
     },
+    joinArcBondkinAfterTrial: function (state) {
+      /* V58 S1: the re-recruit path. Runs onEnter of the trial join
+       * scene, after a declined ask and a solo trial win. Unlike
+       * addArcBondkinToParty, it does NOT respect the asked and not
+       * joined guard: the guard is what kept the decline in force,
+       * and the trial win is the moment the decline ends. Idempotent:
+       * a Bondkin already in the party adds nothing. The party entry
+       * is the engine rich entry, the same one the Yes path gets from
+       * the grid callback, so level, HP, moves, PP, portrait and
+       * sprite all match a Yes join. Falls back to the local minimal
+       * entry only when the engine adder is not reachable. */
+      state.flags = state.flags || {};
+      state.party = state.party || [];
+      for (var i = 0; i < state.party.length; i++) {
+        if (state.party[i] && String(state.party[i].kind || '').toLowerCase() === 'bondkin') {
+          state.flags.arcBondkinJoined = true;
+          state.flags.trialJoinPending = false;
+          return state;
+        }
+      }
+      var added = false;
+      try {
+        /* V58 S1 NOTE: the engine adder lives on FED13 itself, not
+         * on FED13.engine: the engine.js public object is
+         * window.FED13 = { addArcBondkinToParty, ... }, while
+         * FED13.engine is the small cutscene/staging object. */
+        var top = (typeof FED13 !== 'undefined') ? FED13 : null;
+        if (top && typeof top.addArcBondkinToParty === 'function') {
+          added = top.addArcBondkinToParty();
+        }
+      } catch (e) { added = false; }
+      if (!added) {
+        var bloodId = String(state.starterBloodline || 'elf').toLowerCase();
+        var bondkin = {
+          kind: 'bondkin',
+          id: bloodId,
+          name: NAMES_DRAFT.arcBondkin[bloodId],
+          bloodline: bloodlineById(bloodId).name,
+          totem: bloodlineById(bloodId).totem
+        };
+        state.party.push(bondkin);
+      }
+      state.flags.arcBondkinAsked = true;
+      state.flags.arcBondkinJoined = true;
+      state.flags.partyFormed = true;
+      state.flags.trialJoinPending = false;
+      return state;
+    },
     acceptMainMission1: function (state) {
       state.flags.mainMission1Accepted = true;
       state.flags.mainMission1Declined = false;
@@ -2350,12 +2800,16 @@
     markSaltquayArrival: function (state) {
       state.flags.saltquayArrived = true;
       state.flags.prologueLevel = PROLOGUE_ARRIVAL_LEVEL;
+      // V43 FIXES: keep trainer.level on the same number as the story.
+      if (state.trainer) state.trainer.level = PROLOGUE_ARRIVAL_LEVEL;
       /* V8 FIX: the story chain never walks the overworld maps, so
        * the overworld module is still sitting on the home town map
        * when this scene plays. Move it to Saltquay now, at the
        * moment the story says the player arrives, so a chain end
-       * (Trial Battle 1 win or loss) resumes in Saltquay instead
-       * of dropping the player back in the sealed home town. The
+       * (Trial Battle 1 win) resumes in Saltquay instead of
+       * dropping the player back in the sealed home town. A
+       * Trial Battle 1 loss now returns home to Gatehollow
+       * instead (V21 returnHomeAfterTrialLoss). The
        * flags are set first, so loadMap's own arrival trigger
        * cannot re-fire, and the load is skipped outright when the
        * player walked in on foot and is already on the Saltquay
@@ -2374,6 +2828,37 @@
     },
     markGuildBoardSeen: function (state) {
       state.flags.guildBoardSeen = true;
+      return state;
+    },
+    /* V21 MAREN LOSS RETURN: losing Trial Battle 1 (Main Mission 1)
+     * sends the player home to Gatehollow instead of replaying the
+     * guild hall at once. The party is already healed by the trial
+     * runner before the result screen, so the return is only a
+     * move: the overworld goes to Gatehollow at its start spawn,
+     * the location follows, the flag records the return, and the
+     * save is persisted so the Gatehollow return is the saved
+     * position. The load is unconditional: the overworld module's
+     * default mapId is already 'gatehollow' before its first
+     * start, so a guard on the current map would skip the save
+     * exactly when the overworld was never started. The retry path
+     * is unchanged: walk back to Saltquay and face the guild door,
+     * which re-fires the Main Mission 1 board scene. V44 FIXED
+     * EDGE: the flag used to be consumed on the first overworld
+     * start after a reload, so a second reload in Gatehollow
+     * bounced the player back to Saltquay under the V8 rule. The
+     * flag now survives reloads until the player leaves the home
+     * set, so a reload and Continue lands in Gatehollow. */
+    returnHomeAfterTrialLoss: function (state) {
+      state.flags = state.flags || {};
+      state.flags.trialLossReturnedHome = true;
+      state.location = 'Gatehollow';
+      try {
+        var ow = (typeof FED13 !== 'undefined' && FED13.overworld) || null;
+        if (ow && ow.state) {
+          if (typeof ow.loadMap === 'function') { ow.loadMap('gatehollow'); }
+          if (typeof ow.saveGame === 'function') { ow.saveGame(); }
+        }
+      } catch (e) { /* overworld not ready; the engine branch saves anyway */ }
       return state;
     }
   };
@@ -2504,6 +2989,18 @@
       }
       return null;
     }
+    if (scene.id === 'mm1_accept') {
+      /* V58 S1: a declined ask plus a won trial joins the Bondkin
+       * here, before the chain ends. The engine sets trialJoinPending
+       * on the trial win dismiss; the join scene plays next and its
+       * own next is null, so the chain ends in the overworld after
+       * it. A Yes path never sets the flag and ends here as before. */
+      if (state && state.flags && state.flags.trialJoinPending) {
+        var joinBlood = String((state.starterBloodline || 'elf')).toLowerCase();
+        return 'saltquay_trial_join_' + joinBlood;
+      }
+      return null;
+    }
     if (scene.router && typeof scene.routeTo === 'function') {
       return scene.routeTo(state);
     }
@@ -2512,10 +3009,20 @@
 
   function resolvePortrait(lineObj, scene, state) {
     if (lineObj.speaker === 'player' && state) {
-      if (state.appearance === 'girl') {
-        return PORTRAITS.playerGirlSolar;
+      /* V35-FIXA item 1: the player portrait follows sex AND race.
+       * Before, a Polar trainer always talked with the Solar
+       * portrait: playerBoyPolar and playerGirlPolar were defined
+       * but never used. state.appearance is girl or boy and
+       * state.race is solar or polar, both lowercase, set by
+       * storyStateForEngine; the state.player mirror is the
+       * fallback when the caller passes the profile shape. */
+      var appearance = state.appearance || (state.player && (state.player.appearance || state.player.gender)) || 'boy';
+      var race = String(state.race || (state.player && state.player.race) || 'Solar').toLowerCase();
+      var isPolar = race === 'polar';
+      if (appearance === 'girl') {
+        return isPolar ? PORTRAITS.playerGirlPolar : PORTRAITS.playerGirlSolar;
       }
-      return PORTRAITS.playerBoySolar;
+      return isPolar ? PORTRAITS.playerBoyPolar : PORTRAITS.playerBoySolar;
     }
     if (lineObj.speaker === 'bondkin' && scene && scene.portraitOverride) {
       return scene.portraitOverride.bondkin;
@@ -2540,6 +3047,48 @@
     var lines = scene.lines ? scene.lines.slice() : [];
     if (!state) {
       return lines;
+    }
+    /* V58 S1: the declined ask. The grid asking menu recorded
+     * asked true and joined false, so the asking scene, the party
+     * screen, and the MM1 accept scene must narrate the real party:
+     * one Wildlife, no Bondkin, until the trial win joins her. The
+     * Yes path (asked and joined) keeps the original lines exactly.
+     * A scene played with no ask at all also keeps them: the hook
+     * adds the Bondkin in that case, so the lines stay true. */
+    var declinedAsk = !!(state.flags && state.flags.arcBondkinAsked && !state.flags.arcBondkinJoined);
+    if (declinedAsk && scene.id && scene.id.indexOf('saltquay_asking_') === 0) {
+      var askName = 'Bondkin';
+      if (lines[0] && lines[0].speakerName) {
+        askName = String(lines[0].speakerName).split(' of the ')[0];
+      }
+      var askSpeaker = (lines[0] && lines[0].speakerName) || askName;
+      lines = lines.slice(0, 3).concat([
+        line('player', 'You', 'Not yet, ' + askName + '. Give me time. I want to earn your trust on my own feet first, and the trial is mine to win.'),
+        line('bondkin', askSpeaker, 'Then I will wait at Saltquay. Win your trial, trainer. When you are ready, call for me, and I will come.'),
+        narrate(askName + ' waits at Saltquay. The party stays one Wildlife, and the trial is yours alone.')
+      ]);
+    }
+    if (declinedAsk && scene.id === 'party_screen') {
+      lines = [
+        narrate('Party screen. One Wildlife. The hatched egg Wildlife you raised from the mountain road travels with you. The arc Bondkin who asked to join in Saltquay waits there still.'),
+        line('player', 'You', 'One partner. That is the whole party, and it is enough. For now.'),
+        narrate('From here the hatched egg Wildlife travels alone. The road, the guild, and the job board are next.')
+      ];
+    }
+    if (declinedAsk && scene.id === 'mm1_accept') {
+      lines = lines.map(function (ln) {
+        if (typeof ln.text === 'string' && ln.text.indexOf('Take your Wildlife and your Bondkin, and finish it.') !== -1) {
+          var c1 = copyLine(ln);
+          c1.text = ln.text.replace('Take your Wildlife and your Bondkin, and finish it.', 'Take your Wildlife, and finish it.');
+          return c1;
+        }
+        if (typeof ln.text === 'string' && ln.text.indexOf('with the hatched Wildlife and the arc Bondkin beside you.') !== -1) {
+          var c2 = copyLine(ln);
+          c2.text = ln.text.replace('with the hatched Wildlife and the arc Bondkin beside you.', 'with the hatched Wildlife beside you.');
+          return c2;
+        }
+        return ln;
+      });
     }
     /* Girl appearance: the rival is Theo, the male neighbor. */
     if (state.appearance === 'girl') {
@@ -2619,12 +3168,22 @@
     copy.title = 'The Road Down: The Dreamrest Gate Seals';
     copy.location = 'The Dreamrest Gate, the 14th world';
     copy.background = asset('map_dreamrest.png');
+    copy.video = asset('video/cs-gate-seal-dreamrest.mp4');
     copy.cinematicData = ROAD_DOWN.gateSealPolar;
     return copy;
   }
 
   function getScene(id, state) {
     if (id === 'road_down_gate') { return roadDownGateScene(state); }
+    /* V58 S1: the party screen title names the real party size.
+     * After a decline it reads One Wildlife, not One Wildlife and
+     * One Bondkin. The copy leaves the stored scene untouched. */
+    if (id === 'party_screen' && state && state.flags && state.flags.arcBondkinAsked && !state.flags.arcBondkinJoined) {
+      var partyCopy = {};
+      for (var k in SCENES[id]) { if (SCENES[id].hasOwnProperty(k)) { partyCopy[k] = SCENES[id][k]; } }
+      partyCopy.title = 'Party Screen: One Wildlife';
+      return partyCopy;
+    }
     return SCENES[id] || null;
   }
 
@@ -2718,6 +3277,11 @@
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.82, -Math.PI * 0.75, -Math.PI * 0.75 + sweep);
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = Math.max(2, size * 0.12);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.94, -Math.PI * 0.75, -Math.PI * 0.75 + sweep * 0.6);
+    ctx.stroke();
     var tipX = Math.cos(-Math.PI * 0.75 + sweep + 0.5) * r;
     var tipY = Math.sin(-Math.PI * 0.75 + sweep + 0.5) * r;
     ctx.fillStyle = '#ffffff';
@@ -2736,8 +3300,9 @@
     for (var i = 0; i < 9; i++) {
       var a = prand(i * 5 + 1) * Math.PI * 2;
       var dist = size * 0.28 * t + prand(i * 11 + 2) * size * 0.12;
-      var px = Math.cos(a) * dist;
-      var py = Math.sin(a) * dist - size * 0.18 * t;
+      var swirl = a + t * 0.9;
+      var px = Math.cos(swirl) * dist;
+      var py = Math.sin(swirl) * dist - size * 0.18 * t;
       var rad = size * (0.14 + prand(i * 13 + 3) * 0.16) * (1 + t * 0.9);
       ctx.globalAlpha = (1 - t) * (0.45 + prand(i * 17 + 4) * 0.25);
       ctx.fillStyle = i % 3 === 0 ? '#8f7fb8' : '#9a9a9a';
@@ -2755,20 +3320,29 @@
     ctx.fillStyle = '#ffd94d';
     for (var i = 0; i < 10; i++) {
       var px = (prand(i * 3 + 1) - 0.5) * size;
-      var py = (prand(i * 7 + 2) - 0.5) * size;
+      var py = (prand(i * 7 + 2) - 0.5) * size - t * size * 0.15;
       var tw = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 + i * 1.7);
       var r = size * (0.04 + 0.06 * tw);
       ctx.globalAlpha = 0.35 + 0.65 * tw;
       drawStar(ctx, px, py, r);
     }
     ctx.fillStyle = '#fff6c8';
+    ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * Math.PI * 2);
+    drawStar(ctx, size * 0.2, -size * 0.2, size * 0.05);
+    ctx.fillStyle = '#fff6c8';
     ctx.globalAlpha = 1 - t * 0.5;
     drawStar(ctx, 0, 0, size * 0.12);
     ctx.restore();
   }
 
-  /* fx_shield: angular DS barrier. A translucent blue hexagon with
-   * bright edge lines and diagonal shimmer, no circle, no bubble. */
+  /* fx_shield: angular DS barrier, v45 procedural upgrade. A soft
+   * radial glow sits behind the hex, an inner hex counter-pulses
+   * against the outer one, the fill breathes on an envelope instead
+   * of a flat sine, two sets of shimmer lines slide in opposite
+   * directions, the edge is a glow stroke plus a crisp inner line,
+   * every vertex carries a bright glint, and a ring ripples out as
+   * the shield forms. No circle, no bubble, no image file: the
+   * shield stays procedural, never from fx_shield.png. */
   function drawFxShield(ctx, x, y, size, t) {
     var r = size * 0.5 * (1 + 0.06 * Math.sin(t * Math.PI * 2));
     var pts = [];
@@ -2776,44 +3350,97 @@
       var a = -Math.PI / 2 + i * Math.PI / 3;
       pts.push([Math.cos(a) * r, Math.sin(a) * r]);
     }
+    function hexPath() {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (var h = 1; h < 6; h++) { ctx.lineTo(pts[h][0], pts[h][1]); }
+      ctx.closePath();
+    }
     ctx.save();
     ctx.translate(x, y);
-    /* Translucent blue fill inside the hexagon. */
-    ctx.globalAlpha = 0.22 + 0.10 * Math.sin(t * Math.PI);
-    ctx.fillStyle = '#3f8cff';
+    /* Soft glow behind the barrier. */
+    var glow = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.75);
+    glow.addColorStop(0, 'rgba(90,168,240,0.30)');
+    glow.addColorStop(1, 'rgba(90,168,240,0)');
+    ctx.globalAlpha = 1 - t * 0.5;
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, size * 0.75, 0, Math.PI * 2); ctx.fill();
+    /* Forming ring, gone by half life. */
+    if (t < 0.5) {
+      ctx.globalAlpha = (1 - t / 0.5) * 0.5;
+      ctx.strokeStyle = '#c8e8ff';
+      ctx.lineWidth = Math.max(1, size * 0.025);
+      ctx.beginPath(); ctx.arc(0, 0, size * (0.2 + t * 0.6), 0, Math.PI * 2); ctx.stroke();
+    }
+    /* Main hex fill, breathing on an envelope. */
+    ctx.globalAlpha = 0.14 + 0.16 * Math.sin(t * Math.PI);
+    ctx.fillStyle = '#5aa8f0';
+    hexPath();
+    ctx.fill();
+    /* Inner hex, counter-pulsing, fainter. */
+    var innerR = r * (0.72 - 0.04 * Math.sin(t * Math.PI * 2));
+    ctx.globalAlpha = 0.20 + 0.10 * Math.sin(t * Math.PI);
+    ctx.fillStyle = '#9ac8f8';
     ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (var j = 1; j < 6; j++) { ctx.lineTo(pts[j][0], pts[j][1]); }
+    for (var ih = 0; ih < 6; ih++) {
+      var ia = -Math.PI / 2 + ih * Math.PI / 3;
+      var ix = Math.cos(ia) * innerR, iy = Math.sin(ia) * innerR;
+      if (ih === 0) { ctx.moveTo(ix, iy); } else { ctx.lineTo(ix, iy); }
+    }
     ctx.closePath();
     ctx.fill();
-    /* Diagonal shimmer lines, clipped to the hexagon. */
+    /* Two shimmer sets sliding opposite ways, clipped to the hex. */
     ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (var k = 1; k < 6; k++) { ctx.lineTo(pts[k][0], pts[k][1]); }
-    ctx.closePath();
+    hexPath();
     ctx.clip();
+    var ease = t * t * (3 - 2 * t);
     ctx.globalAlpha = 0.8 * (1 - t * 0.5);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = Math.max(1, size * 0.03);
-    var off = (t * r * 0.8) - r * 0.4;
+    var off = (ease * r * 0.8) - r * 0.4;
     for (var m = -1; m <= 1; m++) {
       ctx.beginPath();
       ctx.moveTo(-r * 0.7 + off + m * r * 0.35, r * 0.9);
       ctx.lineTo(r * 0.2 + off + m * r * 0.35, -r * 0.9);
       ctx.stroke();
     }
+    ctx.globalAlpha = 0.35 * (1 - t * 0.5);
+    ctx.lineWidth = Math.max(1, size * 0.015);
+    var off2 = r * 0.4 - ease * r * 0.8;
+    for (var m2 = -1; m2 <= 1; m2++) {
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.2 + off2 + m2 * r * 0.35, r * 0.9);
+      ctx.lineTo(-r * 0.7 + off2 + m2 * r * 0.35, -r * 0.9);
+      ctx.stroke();
+    }
     ctx.restore();
-    /* Bright outer edge. */
-    ctx.globalAlpha = 0.95;
-    ctx.strokeStyle = '#bfe0ff';
+    /* Top highlight arc, bright early, gone late. */
+    ctx.globalAlpha = 0.6 * (1 - t);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1, size * 0.025);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.92, -Math.PI * 0.75, -Math.PI * 0.25);
+    ctx.stroke();
+    /* Edge: wide glow stroke, then a crisp inner line. */
+    ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * Math.PI);
+    ctx.strokeStyle = '#6ab8ff';
     ctx.lineWidth = Math.max(2, size * 0.05);
     ctx.lineJoin = 'miter';
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (var n = 1; n < 6; n++) { ctx.lineTo(pts[n][0], pts[n][1]); }
-    ctx.closePath();
+    hexPath();
     ctx.stroke();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = '#e8f6ff';
+    ctx.lineWidth = Math.max(1, size * 0.025);
+    hexPath();
+    ctx.stroke();
+    /* Bright glints on every vertex, pulsing. */
+    ctx.fillStyle = '#ffffff';
+    for (var gi = 0; gi < 6; gi++) {
+      ctx.globalAlpha = 0.4 + 0.5 * Math.max(0, Math.sin(t * Math.PI * 2 + gi));
+      ctx.beginPath();
+      ctx.arc(pts[gi][0], pts[gi][1], Math.max(1, size * 0.03), 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -2822,13 +3449,25 @@
   function drawFxBurst(ctx, x, y, size, t, color) {
     ctx.save();
     ctx.translate(x, y);
-    for (var i = 0; i < 8; i++) {
-      var a = (i / 8) * Math.PI * 2;
-      var d = size * 0.3 * t;
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = (1 - t) * 0.9;
+    ctx.lineWidth = Math.max(1, size * 0.04);
+    ctx.beginPath();
+    ctx.arc(0, 0, size * (0.1 + 0.45 * t), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, size * (0.05 + 0.3 * t), 0, Math.PI * 2);
+    ctx.globalAlpha = (1 - t) * 0.5;
+    ctx.stroke();
+    for (var i = 0; i < 12; i++) {
+      var a = (i / 12) * Math.PI * 2;
+      var d = size * 0.42 * t;
+      var r = size * (i % 3 === 0 ? 0.09 : 0.05) * (1 - t * 0.4);
       ctx.globalAlpha = 1 - t;
-      ctx.fillStyle = color;
+      ctx.fillStyle = i % 2 === 0 ? color : '#ffd94d';
+      var px = Math.cos(a) * d, py = Math.sin(a) * d;
       ctx.beginPath();
-      ctx.arc(Math.cos(a) * d, Math.sin(a) * d, size * 0.09 * (1 - t * 0.5), 0, Math.PI * 2);
+      ctx.moveTo(px, py - r); ctx.quadraticCurveTo(px, py, px + r, py); ctx.quadraticCurveTo(px, py, px, py + r); ctx.quadraticCurveTo(px, py, px - r, py); ctx.quadraticCurveTo(px, py, px, py - r);
       ctx.fill();
     }
     ctx.restore();
@@ -2866,7 +3505,18 @@
     loadFxImage(name);
     if (fxImageReady(name)) {
       var s = size || 64;
-      ctx.drawImage(fxImageCache[name], x - s / 2, y - s / 2, s, s);
+      /* V43: image FX grows, spins slightly and fades over t, like
+       * the 1v1 FX grow, instead of a still picture pasted on. */
+      var grow = 0.6 + 0.55 * t;
+      var ds = s * grow;
+      var fade = t < 0.2 ? t / 0.2 : 1 - 0.55 * Math.max(0, (t - 0.2) / 0.8);
+      var rot = (t - 0.5) * 0.12;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+      ctx.drawImage(fxImageCache[name], -ds / 2, -ds / 2, ds, ds);
+      ctx.restore();
       return true;
     }
     if (fxImageCache[name] === null) {
@@ -2882,6 +3532,7 @@
     loadImage: loadFxImage,
     imageReady: fxImageReady,
     draw: drawEffect,
+    drawBurst: function (ctx, x, y, size, t, color) { drawFxBurst(ctx, x, y, size, t, color || '#ffd75e'); },
     drawProcedural: drawFxProcedural,
     drawSlash: drawFxSlash,
     drawSmoke: drawFxSmoke,
@@ -3014,6 +3665,9 @@
       if (!SCENES['saltquay_asking_' + b.id]) {
         issues.push('missing asking scene for bloodline: ' + b.id);
       }
+      if (!SCENES['saltquay_trial_join_' + b.id]) {
+        issues.push('missing trial join scene for bloodline: ' + b.id);
+      }
     });
     /* Staging: every beat index on a line must exist, every staging
      * sprite must be a relative assets path or the procedural bag. */
@@ -3043,8 +3697,27 @@
           if (spr.draw === 'bag') {
             continue;
           }
+          if (spr.sprite) {
+            if (['pickedEgg', 'hatchedWildlife', 'trainer', 'arcBondkin'].indexOf(spr.sprite) < 0) {
+              issues.push(vscene.id + ': beat ' + bi + ' sprite ' + si + ' has unknown runtime sprite: ' + spr.sprite);
+            }
+            continue;
+          }
           if (!spr.img || spr.img.indexOf(ASSETS) !== 0) {
             issues.push(vscene.id + ': beat ' + bi + ' sprite ' + si + ' is not a relative assets path');
+          }
+        }
+        /* V33 beat schema: camera zoom range, shot values, fxOnce names. */
+        if (beatDef.camera && typeof beatDef.camera.zoom === 'number' && (beatDef.camera.zoom < 0.8 || beatDef.camera.zoom > 1.3)) {
+          issues.push(vscene.id + ': beat ' + bi + ' camera.zoom out of range: ' + beatDef.camera.zoom);
+        }
+        if (beatDef.shot && ['wide', 'close', 'crowd'].indexOf(beatDef.shot) < 0) {
+          issues.push(vscene.id + ': beat ' + bi + ' has unknown shot: ' + beatDef.shot);
+        }
+        for (var foi = 0; foi < (beatDef.fxOnce || []).length; foi++) {
+          var fon = beatDef.fxOnce[foi].name;
+          if (['slash', 'smoke', 'sparkle', 'shield', 'burst'].indexOf(fon) < 0) {
+            issues.push(vscene.id + ': beat ' + bi + ' fxOnce names unknown FX: ' + fon);
           }
         }
       }
