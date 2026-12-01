@@ -1,3 +1,14 @@
+<div align="center">
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:7c5cfc,100:f472b6&height=180&section=header&text=FED-13-survival-RPG&fontSize=42&fontColor=ffffff&animation=fadeIn" alt="FED-13-survival-RPG banner" />
+# FED-13-survival-RPG
+> Fed MMORPG - Git-FEDs new game, Pokemon base plus Kingdom Hearts, Trails of Cold Steel, Undawn, Final Fantasy Tactics Advance Online Creature-Collecting Survival Deckbuilder ARPG (or more concisely, an Online Survival Monster-Taming ARPG).
+![Muse AI](https://img.shields.io/badge/Muse%20AI-7c5cfc?style=for-the-badge)
+![museai](https://img.shields.io/badge/museai-7c5cfc?style=flat-square)
+![FedPromptly](https://img.shields.io/badge/FedPromptly-fedpromptly.com-ff7a59?style=flat-square)
+</div>
+
+---
+
 ![MuseAiBot header](docs/header.png)
 
 # FED-13 RPG Field Guide Open-World Survival Monster-Taming Action-Card RPG (or more concisely, a Creature-Collecting Survival Deckbuilder ARPG).
