@@ -1,5 +1,4 @@
 <div align="center">
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:7c5cfc,100:f472b6&height=180&section=header&text=FED-13-survival-RPG&fontSize=42&fontColor=ffffff&animation=fadeIn" alt="FED-13-survival-RPG banner" />
 # FED-13-survival-RPG
 > Fed MMORPG - Git-FEDs new game, Pokemon base plus Kingdom Hearts, Trails of Cold Steel, Undawn, Final Fantasy Tactics Advance Online Creature-Collecting Survival Deckbuilder ARPG (or more concisely, an Online Survival Monster-Taming ARPG).
 ![Muse AI](https://img.shields.io/badge/Muse%20AI-7c5cfc?style=for-the-badge)
@@ -16,6 +15,14 @@
 <img width="1280" height="693" alt="Screenshot 2026-11-24 084216" src="https://github.com/user-attachments/assets/4b5e082d-2153-4a2e-87b7-e3c29331467c" />
 
 A static, GitHub Pages / Cloudflare Pages-ready promotional site built from the FED-13 RPG design documents.
+
+## Diagrams
+
+![Five games in the DNA](images/genre-blend.png)
+
+![The site in 10 pages](images/ten-pages.png)
+
+![How the game plays](images/systems-classes-bondkin.png)
 
 <img width="1287" height="694" alt="Screenshot 2026-11-24 183223" src="https://github.com/user-attachments/assets/59ea696b-5699-4184-8ce3-2d971305271b" />
 
