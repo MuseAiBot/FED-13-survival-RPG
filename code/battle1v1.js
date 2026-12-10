@@ -33,7 +33,7 @@
  *
  * Names used here: Mankind, Bondkin, Wildlife. The catch item is the
  * Snare Orb. The prompt reads "What will [Wildlife] do?"
- * The king is King Malachar Duskspire. The 5 core Bondkin are Elf,
+ * The Gilded Voice sits above The Thirteen as the 14th. The king is King Malachar Duskspire. The 5 core Bondkin are Elf,
  * Puffkin, Elderkin, Harefolk and Drakescale. Elf is #001, Totem Spirit
  * Starwarden.
  *
@@ -44,6 +44,10 @@
  *                    bondkin: [...], bag: {...} }
  *   config.player.wildlife: { species: "Whelp", level, hp, maxHp,
  *                    xp, xpNext, moves: ["Tackle", "Ember"] }
+ *   config.player.leadBondkin: { name: "Aelindra", bloodline: "Elf",
+ *                    level, hp, maxHp, xp, xpNext, moves, pp } when
+ *                    party[0] is a Bondkin; she leads the battle as
+ *                    herself instead of falling back to Whelp.
  *   config.foe: { species: "Ghoul", level, hp, maxHp, moves: [...],
  *                  isWild: true, trainerName: "Maren Saltwright",
  *                  displayName: "Maren Saltwright" }
@@ -91,6 +95,16 @@
 
   var W = 256;
   var H = 192;
+
+  /* V77 STORAGE: one item type holds at most 1,098 (Pokemon bag 999
+   * plus FFTA 99, Git-FED Dec 2 ~23:05 EST). Same design number as
+   * engine.js ITEM_MAX. Battles only spend items, so the clamp here
+   * guards the win and flee write-backs; loadGame clamps the rest. */
+  var ITEM_MAX = 1098;
+  function clampItemCount(n) {
+    if (typeof n !== 'number' || isNaN(n)) { return 0; }
+    return Math.max(0, Math.min(ITEM_MAX, Math.floor(n)));
+  }
 
   /* Top screen. DS layout: sprites stand large on the field, no
    * token discs. Foe upper right, player lower left, Pokemon
@@ -146,7 +160,8 @@
    * message uses ("Whelp charges straight in! Tackle!"), so the
    * card reads as a full sentence while the spoken line is
    * unchanged. descs are kept under 42 chars so they wrap to two
-   * lines in the 92 px card sub slot. */
+   * lines in the 84 px card sub slot. V75C F5: the wrap was 92 px,
+   * flush to the card edge; 84 px leaves right padding. */
   var MOVES = {
     'Tackle':   { name: 'Tackle',   type: 'Normal', power: 40, pp: 35, maxPp: 35, fx: 'fx_slash.png', text: 'charges straight in', desc: 'The user charges in and slams the foe.' },
     'Ember':    { name: 'Ember',    type: 'Fire',   power: 40, pp: 25, maxPp: 25, fx: 'fx_ember.png',  text: 'spits small embers', desc: 'The user spits embers that burn the foe.' },
@@ -207,17 +222,25 @@
   /* ---------------- Wildlife species ---------------- */
 
   var SPECIES = {
-    Whelp:     { file: 'b_whelp_front.png',     types: ['Fire'],          baseHp: 22, speed: 12, moves: ['Tackle', 'Ember'] },
-    Puk:       { file: 'b_puk_front.png',       types: ['Flying', 'Dragon'], baseHp: 20, speed: 16, moves: ['Tackle', 'Gust'] },
-    Mandragora:{ file: 'b_mandragora_front.png',types: ['Grass'],         baseHp: 24, speed: 8,  moves: ['Tackle', 'Leaf Cut'] },
-    Ghoul:     { file: 'b_ghoul_front.png',     types: ['Ghost', 'Dark'], baseHp: 20, speed: 10, moves: ['Tackle', 'Gust'] },
-    Slime:     { file: 'b_slime_front.png',     types: ['Normal'],        baseHp: 26, speed: 6,  moves: ['Tackle'] },
-    Goblin:    { file: 'b_goblin_front.png',    types: ['Dark'],          baseHp: 22, speed: 11, moves: ['Tackle', 'Ember'] },
+    Whelp:     { file: 'b_whelp_front.png',     back: 'b_whelp_back.png',     types: ['Fire'],          baseHp: 22, speed: 12, moves: ['Tackle', 'Ember'] },
+    Puk:       { file: 'b_puk_front.png',       back: 'b_puk_back.png',       types: ['Flying', 'Dragon'], baseHp: 20, speed: 16, moves: ['Tackle', 'Gust'] },
+    Mandragora:{ file: 'b_mandragora_front.png',back: 'b_mandragora_back.png', types: ['Grass'],         baseHp: 24, speed: 8,  moves: ['Tackle', 'Leaf Cut'] },
+    Ghoul:     { file: 'b_ghoul_front.png',     back: 'b_ghoul_back.png',     types: ['Ghost', 'Dark'], baseHp: 20, speed: 10, moves: ['Tackle', 'Gust'] },
+    Slime:     { file: 'b_slime_front.png',     back: 'b_slime_back.png',     types: ['Normal'],        baseHp: 26, speed: 6,  moves: ['Tackle'] },
+    Goblin:    { file: 'b_goblin_front.png',    back: 'b_goblin_back.png',    types: ['Dark'],          baseHp: 22, speed: 11, moves: ['Tackle', 'Ember'] },
     /* COLD OPEN: Maren Saltwright, Pisces of the 12, Realm Map
      * member. Far stronger than any defender. Only ever fought in the
      * scripted loss cold open (and Trial Battle 1, later). File
      * b_maren_front.png exists in assets. */
-    Maren:     { file: 'b_maren_front.png',     types: ['Dark'],          baseHp: 90, speed: 30, moves: ['Tidal Crush'] },
+    Maren:     { file: 'b_maren_front.png',     back: 'b_maren_back.png',     types: ['Dark'],          baseHp: 90, speed: 30, moves: ['Tidal Crush'] },
+    /* V99 SPRITE-BACKS: Wisp had no SPECIES entry (never a battler in
+     * the story: friendly, never caught, never battled), so a staged
+     * Wisp fell through to the Whelp fallback. Wisp is added here
+     * with its real front and back files so it can be staged as a
+     * battler like every other species. Types Fire, a flame wisp.
+     * Not added to WILDLIFE_LV1_BASE, so its max HP uses the
+     * spec.baseHp + level * 2 fallback; the grid copy stays untouched. */
+    Wisp:      { file: 'b_wisp_front.png',      back: 'b_wisp_back.png',      types: ['Fire'],          baseHp: 20, speed: 14, moves: ['Tackle', 'Ember'] },
     /* COLD OPEN: the cold open defender. Mankind, one of the
      * defense line, fought before creation, so there is no egg, no
      * starter Wildlife and no Bondkin yet. The Defender is the one
@@ -245,20 +268,34 @@
    * tables and formula; the two copies must stay identical. */
   var WILDLIFE_LV1_BASE = { Whelp: 12, Puk: 10, Mandragora: 14, Ghoul: 10, Slime: 16, Goblin: 12, Defender: 14, Maren: 74 };
   var BONDKIN_LV1_BASE = { Elf: 18, Puffkin: 22, Elderkin: 26, Harefolk: 14, Drakescale: 24 };
+  /* V98: resolve a table key without caring about case. A species
+   * arrives in both cases: the party record carries 'Whelp' but
+   * starterWildlifeName() returns the egg id 'whelp', so the old
+   * case-sensitive lookup fell through to the Whelp fallback
+   * (22 + level * 2 = 34 at Lv 6) and a flee write-back corrupted
+   * the party max HP 32 -> 34. Same guard for bloodlines. */
+  function canonKey(table, name) {
+    var key = String(name || '');
+    if (Object.prototype.hasOwnProperty.call(table, key)) { return key; }
+    var lk = key.toLowerCase();
+    var keys = Object.keys(table);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === lk) { return keys[i]; }
+    }
+    return null;
+  }
   function canonicalWildlifeMaxHp(species, level) {
     var lv = Math.max(1, level || 1);
-    var base = WILDLIFE_LV1_BASE[species];
-    if (typeof base !== 'number') {
-      var spec = SPECIES[species] || SPECIES.Whelp;
-      return Math.round(spec.baseHp + lv * 2);
-    }
-    return base + 4 * (lv - 1);
+    var key = canonKey(WILDLIFE_LV1_BASE, species);
+    if (key) { return WILDLIFE_LV1_BASE[key] + 4 * (lv - 1); }
+    var spec = SPECIES[canonKey(SPECIES, species) || 'Whelp'] || SPECIES.Whelp;
+    return Math.round(spec.baseHp + lv * 2);
   }
   function canonicalBondkinMaxHp(bloodline, level) {
     var lv = Math.max(1, level || 1);
-    var base = BONDKIN_LV1_BASE[bloodline];
-    if (typeof base !== 'number') { return 14 + 4 * lv; }
-    return base + 4 * (lv - 1);
+    var key = canonKey(BONDKIN_LV1_BASE, bloodline);
+    if (key) { return BONDKIN_LV1_BASE[key] + 4 * (lv - 1); }
+    return 14 + 4 * lv;
   }
 
   /* ---------------- Bondkin bloodlines ---------------- */
@@ -270,11 +307,11 @@
    * set sprite null and drawToken drew a dark square with an initial.
    * Starwarden is the Elf file, Aelindra's battle sprite. */
   var BLOODLINES = {
-    Elf:       { totem: 'Starwarden',          num: '001', move: 'Leaf Cut', types: ['Grass'],  file: 'b_bondkin_elf_front.png' },
-    Puffkin:   { totem: 'Brightpom Sovereign', num: '002', move: 'Gust',     types: ['Flying'], file: 'b_bondkin_puffkin_front.png' },
-    Elderkin:  { totem: 'Quiet Flame Sage',    num: '003', move: 'Ember',    types: ['Fire'],   file: 'b_bondkin_elderkin_front.png' },
-    Harefolk:  { totem: 'Moonhare Matriarch',  num: '004', move: 'Gust',     types: ['Flying'], file: 'b_bondkin_harefolk_front.png' },
-    Drakescale:{ totem: 'Emberwyrm King',      num: '005', move: 'Ember',    types: ['Fire'],   file: 'b_bondkin_drakescale_front.png' }
+    Elf:       { totem: 'Starwarden',          num: '001', move: 'Leaf Cut', types: ['Grass'],  file: 'b_bondkin_elf_front.png', back: 'b_bondkin_elf_back.png' },
+    Puffkin:   { totem: 'Brightpom Sovereign', num: '002', move: 'Gust',     types: ['Flying'], file: 'b_bondkin_puffkin_front.png', back: 'b_bondkin_puffkin_back.png' },
+    Elderkin:  { totem: 'Quiet Flame Sage',    num: '003', move: 'Ember',    types: ['Fire'],   file: 'b_bondkin_elderkin_front.png', back: 'b_bondkin_elderkin_back.png' },
+    Harefolk:  { totem: 'Moonhare Matriarch',  num: '004', move: 'Gust',     types: ['Flying'], file: 'b_bondkin_harefolk_front.png', back: 'b_bondkin_harefolk_back.png' },
+    Drakescale:{ totem: 'Emberwyrm King',      num: '005', move: 'Ember',    types: ['Fire'],   file: 'b_bondkin_drakescale_front.png', back: 'b_bondkin_drakescale_back.png' }
   };
 
   var TRAINER_BACK = {
@@ -486,8 +523,13 @@
   /* ---------------- battler factory ---------------- */
 
   function makeWildlifeBattler(data, isPlayerSide) {
+    /* V98: the species arrives lowercase from the egg id
+     * (starterWildlifeName returns 'whelp'), so resolve it to the
+     * canonical SPECIES key first. Before, 'puk' missed the table
+     * and the battler silently got Whelp's moves and base HP. */
     var species = (data && data.species) || 'Whelp';
-    var spec = SPECIES[species] || SPECIES.Whelp;
+    species = canonKey(SPECIES, species) || 'Whelp';
+    var spec = SPECIES[species];
     var level = (data && data.level) || 5;
     /* V38 M3/L2: no explicit maxHp means the canonical level scale,
      * never the old baseHp + level * 2. An explicit maxHp (the live
@@ -501,6 +543,13 @@
       var def = MOVES[m] || MOVES.Tackle;
       pp[m] = (data && data.pp && typeof data.pp[m] === 'number') ? data.pp[m] : def.pp;
     });
+    /* V99 SPRITE-BACKS: the player-side battler draws its rear view.
+     * spec.back exists only for species with a back file; the foe
+     * (isPlayerSide false) always keeps spec.file, the front view.
+     * V100: Whelp, Puk and Mandragora backs wired (their back files
+     * existed since v99 but had no SPECIES entry, so the player side
+     * drew the front). The cold-open Defender has no back entry;
+     * its file already IS the trainer back sprite. */
     return {
       kind: 'wildlife',
       name: species,
@@ -515,7 +564,7 @@
       speed: spec.speed,
       moves: moves,
       pp: pp,
-      sprite: spec.file,
+      sprite: (isPlayerSide && spec.back) ? spec.back : spec.file,
       isPlayerSide: !!isPlayerSide
     };
   }
@@ -530,7 +579,7 @@
     var maxHp = (data && data.maxHp) || canonicalBondkinMaxHp(bloodline, level);
     var hp = (data && typeof data.hp === 'number') ? data.hp : maxHp;
     var move = info.move;
-    var moves = ['Tackle', move];
+    var moves = (data && data.moves && data.moves.length) ? data.moves.slice() : ['Tackle', move];
     var pp = {};
     moves.forEach(function (m) {
       var def = MOVES[m] || MOVES.Tackle;
@@ -552,7 +601,10 @@
       speed: 11,
       moves: moves,
       pp: pp,
-      sprite: info.file || null,
+      /* V99 SPRITE-BACKS: a Bondkin battler is always player side, so
+       * it draws its rear view. info.back exists for all five
+       * bloodlines; info.file stays the fallback. */
+      sprite: info.back || info.file || null,
       isPlayerSide: true
     };
   }
@@ -591,6 +643,13 @@
    * so the final outcome stays readable. Null when no battle ran yet. */
   var liveBattle = null;
 
+  /* V74 ITEM 7 (bank guard): every battle gets a unique sequence
+   * number, stamped on the battle object and carried in the result
+   * handed to onEnd, so the catch bankers can tell one catch event
+   * from another. A duplicate bank is blocked by token, not by
+   * species and level, so legitimate repeat catches still bank. */
+  var battleSeq = 0;
+
   function getState() {
     if (!liveBattle) { return null; }
     var s = liveBattle.state;
@@ -601,7 +660,12 @@
       active: !s.over,
       isActive: !s.over,
       over: s.over,
+      /* V80 E-06: expose the busy lock so live probes can sample it.
+       * The per-battle getState already returns busy; this module
+       * level one did not, so lock sampling could never see busy. */
+      busy: s.busy,
       outcome: liveBattle.outcome || null,
+      battleId: liveBattle.battleId || null,
       turns: s.turns,
       turn: s.turns,
       playerHp: a ? a.hp : null,
@@ -619,6 +683,12 @@
       bag: liveBattle.bag ? { snareOrb: liveBattle.bag.snareOrb, lurefruit: liveBattle.bag.lurefruit, tonic: liveBattle.bag.tonic } : null,
       panel: rt ? rt.panel : null,
       pressWait: rt ? !!rt.pressWait : false,
+      /* V80 E-06: expose the queued confirm the same way, so a
+       * live probe can see a busy-window tap being captured and
+       * then played back instead of vanishing. */
+      queuedConfirm: rt ? !!rt.queuedConfirm : false,
+      /* V81 Item 9: expose the queued tap the same way. */
+      queuedTap: rt ? !!rt.queuedTap : false,
       sel: rt ? rt.sel : null,
       speed: currentSpeed,
       rememberedSpeed: rememberedSpeed
@@ -663,6 +733,13 @@
   /* ---------------- startBattle ---------------- */
 
   function startBattle(config, onEnd) {
+    /* V112 F-01 RE-FIX: clear the stale field-hint pill at the single
+     * choke point for every 1v1 entry. Field wild battles call this
+     * directly from overworld startWildBattle and never pass through
+     * engine startBattle1v1, so the engine clears never ran for
+     * them. The overworld render loop re-sets the pill on return
+     * to the field, so clearing here is safe. */
+    try { var _fh = document.getElementById('fed13-field-hint'); if (_fh) { _fh.textContent = ''; } } catch (e) {}
     config = config || {};
     var done = false;
     var timers = [];
@@ -709,7 +786,13 @@
     var gender = (playerCfg.gender === 'girl') ? 'girl' : 'boy';
     var trainerName2 = playerCfg.name || 'Trainer';
 
-    var active = makeWildlifeBattler(playerCfg.wildlife || { species: 'Whelp', level: 5 }, true);
+    /* V115 F-115-02: a Bondkin lead fights as herself. The engine
+     * passes her in player.leadBondkin when party[0] is a Bondkin;
+     * makeBondkinBattler gives her own name, bloodline back sprite,
+     * level, HP, moves and PP. Wildlife leads take the old path. */
+    var active = playerCfg.leadBondkin
+      ? makeBondkinBattler(playerCfg.leadBondkin)
+      : makeWildlifeBattler(playerCfg.wildlife || { species: 'Whelp', level: 5 }, true);
     var foe = makeWildlifeBattler({
       species: foeCfg.species || 'Ghoul',
       level: foeCfg.level || 5,
@@ -748,23 +831,54 @@
      * grass as the default, so when the battle location is Saltquay
      * (or the overworld map is saltquay) a default grass battle
      * becomes a harbor battle. Scripted loss battles keep the
-     * environment they were given. */
+     * environment they were given. V116 F-...: the override keys off
+     * the actual overworld map, never the FED13.state.location story
+     * string. That string is set once by the story (Saltquay harbor
+     * hall) and never updated on overworld map changes, so it stayed
+     * Saltquay-flavoured forever after the first visit and forced
+     * the harbor sunset onto road battles while the location header
+     * said Pilgrim Road - Morning. The overworld map is the ground
+     * truth: only mapId 'saltquay' earns the harbor. When the
+     * overworld map is unavailable, the location string is the only
+     * signal and is used as a fallback. Road, Gatehollow, Cragfall
+     * and Dreamrest keep the morning meadow. */
     if (!scriptedCfg && environment === 'grass') {
       var battleLoc = '';
       try { battleLoc = String((FED13.state && FED13.state.location) || ''); } catch (e) { battleLoc = ''; }
       var owMapId = '';
       try { owMapId = String((FED13.overworld && FED13.overworld.state && FED13.overworld.state.mapId) || ''); } catch (e) { owMapId = ''; }
-      if (/saltquay/i.test(battleLoc) || /harbor/i.test(battleLoc) || owMapId.toLowerCase() === 'saltquay') { environment = 'harbor'; }
+      if (owMapId && owMapId.toLowerCase() === 'saltquay') { environment = 'harbor'; }
+      else if (!owMapId && (/saltquay/i.test(battleLoc) || /harbor/i.test(battleLoc))) { environment = 'harbor'; }
     }
 
+    /* V117 BATTLE PERIOD TINT: the period at battle start is the
+     * battle's time of day, frozen for the whole fight (a battle
+     * never changes time mid-fight). The header pill shows this
+     * same live period, so the tint is what makes the sky agree
+     * with it: an Evening battle on the road used to show a bright
+     * day-blue meadow under a "Pilgrim Road - Evening" header,
+     * because the backdrop is a static day asset. The overworld is
+     * the source: its state.period drives the device clock, and it
+     * is the same value setLocationHeader prints. Unavailable (a
+     * battle with no overworld behind it) stays day, the old look. */
+    var battlePeriod = 'day';
+    try {
+      var _bp = String((FED13.overworld && FED13.overworld.state && FED13.overworld.state.period) || '');
+      if (_bp) { battlePeriod = _bp; }
+    } catch (e) {}
+
     var bench = [];
-    var bondkinCfg = playerCfg.bondkin || [{ name: 'Starwarden', bloodline: 'Elf', level: 5 }];
+    /* V84 E-33: no phantom bench. When the caller passes no Bondkin
+     * config the bench stays empty, so a fainted lead with no party
+     * Bondkin routes to the standard defeat flow instead of offering
+     * an unrecruited Starwarden. */
+    var bondkinCfg = playerCfg.bondkin || [];
     bondkinCfg.forEach(function (b) { bench.push(makeBondkinBattler(b)); });
 
     /* V11 FIRST BATTLE LOOP FIX (part 2): adopt any banked XP the
      * live party holds for these battlers, so a win's leftover XP
      * survives into the next battle like the level does. */
-    adoptStoredXp(active, playerCfg.wildlife);
+    adoptStoredXp(active, playerCfg.leadBondkin || playerCfg.wildlife);
     bench.forEach(function (mate, mi) { adoptStoredXp(mate, (playerCfg.bondkin || [])[mi]); });
 
     /* V46 FIX 1: a battle must never open on a fainted lead. Wins
@@ -885,6 +999,35 @@
       raf: 0,
       startedAt: Date.now(),
       introAt: Date.now(),
+      /* V76 F4: queuedDir holds the latest direction pressed while
+       * a round is still resolving (narration wait or busy drain),
+       * played back the moment the command strip goes live again.
+       * -1 is up/left, 1 is down/right, 0 is none.
+       * V80 E-06: queuedConfirm holds one confirm or start press
+       * that arrived while busy, played back once by the next
+       * sayPress line or by showCommands. Boolean, never a count,
+       * so a mash advances one line or fires one command only. */
+      queuedDir: 0,
+      queuedConfirm: false,
+      /* V81 Item 9: queuedTap holds one canvas tap that arrived
+       * while busy, the tap mirror of queuedConfirm. One hit only,
+       * so a mash cannot fire twice. It carries the panel it was
+       * tapped on, so a commands-panel tap is only replayed on the
+       * commands strip, never as a submenu index. */
+      queuedTap: null,
+      /* V119 H3-01-BF: queuedCancel holds one cancel press that
+       * arrived while an unskippable line waited for its first
+       * paint. Same one-hit rule as queuedConfirm: a mash cannot
+       * dismiss more than one line. A cancel that lands before
+       * the line has painted is queued here and consumed by the
+       * sayPress rAF, never resolved on the spot. */
+      queuedCancel: false,
+      /* V119 H3-01-BF: pressUnskippable is true while the waiting
+       * line is unskippable AND its one-frame paint grace has not
+       * elapsed yet. The sayPress rAF clears it; resolvePress
+       * clears it too, so a stale flag can never strand a later
+       * cancel. */
+      pressUnskippable: false,
       foeShownHp: foe.hp,
       myShownHp: active.hp,
       /* V43 ANIM: ghost HP trails the shown HP for the white damage
@@ -935,12 +1078,14 @@
       winBannerAt: 0
     };
     activeBattle = b;
+    b._battleId = ++battleSeq;
     liveBattle = {
       state: state,
       foe: foe,
       bag: bag,
       runtime: b,
       outcome: null,
+      battleId: b._battleId,
       getActive: function () { return active; }
     };
 
@@ -956,22 +1101,71 @@
     }
     /* V14 PRESS PROMPTS: a narration or victory line that waits for
      * the player instead of auto-advancing on a timer. The message
-     * stays up with a PRESS ENTER OR TAP TO CONTINUE prompt until a
-     * confirm press or a tap resolves it. The intro keeps its own
-     * skip handling. V26: wording matches the grid result frames
-     * (grid.js "PRESS ENTER OR TAP TO CONTINUE"), not the old
-     * "PRESS Z / ENTER". */
+     * stays up with a PRESS B OR TAP TO CONTINUE prompt until a
+     * B press or a tap resolves it. The intro keeps its own
+     * skip handling. V107 B-ADVANCE: B advances the line now;
+     * A (confirm) does nothing while the line waits, and only
+     * picks battle commands once the strip goes live. */
     function resolvePress() {
       if (!b.pressWait) { return; }
       b.pressWait = false;
+      /* V119 H3-01-BF: the line is done, so its paint grace and any
+       * queued cancel die with it. A queued cancel must never leak
+       * into the next line. */
+      b.pressUnskippable = false;
+      b.queuedCancel = false;
       var r = b.pressResolve;
       b.pressResolve = null;
       if (typeof r === 'function') { r(); }
     }
-    function sayPress(text) {
+    function sayPress(text, unskippable) {
       say(text);
       b.pressWait = true;
-      return new Promise(function (resolve) { b.pressResolve = resolve; });
+      /* V119 H3-01-BF: remember whether this line is unskippable,
+       * so a cancel that lands before the first paint can be
+       * queued instead of resolving the line on the spot. */
+      b.pressUnskippable = !!unskippable;
+      var p = new Promise(function (resolve) { b.pressResolve = resolve; });
+      /* V80 E-06: a confirm queued during the busy drain tail lands
+       * on this line. The tap arrived before the line was up, so it
+       * advances the line the way a tap on the line itself would.
+       * One queued tap advances one line only.
+       * V81 Item 9: a queued tap advances this line the same way.
+       * V112 H3-01: an unskippable line defers the consume by one
+       * requestAnimationFrame, so the draw loop paints the line at
+       * least once before the queued press can resolve it. The
+       * queued press is still consumed once, by this line.
+       * V119 H3-01-BF: the same one-frame grace now covers a
+       * queued cancel. The draw loop's rAF was registered before
+       * this one, so it paints the line first, then this callback
+       * clears the grace flag and consumes the queued presses. */
+      if (unskippable) {
+        requestAnimationFrame(function () {
+          b.pressUnskippable = false;
+          if (b.queuedConfirm) {
+            b.queuedConfirm = false;
+            resolvePress();
+          }
+          if (b.queuedTap) {
+            b.queuedTap = null;
+            resolvePress();
+          }
+          if (b.queuedCancel) {
+            b.queuedCancel = false;
+            resolvePress();
+          }
+        });
+      } else {
+        if (b.queuedConfirm) {
+          b.queuedConfirm = false;
+          resolvePress();
+        }
+        if (b.queuedTap) {
+          b.queuedTap = null;
+          resolvePress();
+        }
+      }
+      return p;
     }
     function syncShown() {
       b.foeShownHp = foe.hp;
@@ -987,6 +1181,10 @@
       b.panel = mode;
       b.panelForced = !!forced;
       b.sel = 0;
+      /* V76 F4: a direction queued for the command strip dies when
+       * the strip is left for a sub-panel (or a forced swap), so it
+       * can never leak into the wrong panel. */
+      if (mode !== 'commands') { b.queuedDir = 0; }
     }
     function tokenRect(battler) {
       return battler.isPlayerSide ? MY_TOKEN : FOE_TOKEN;
@@ -1232,14 +1430,21 @@
       var d = rect.d;
       ctx.save();
       ctx.globalAlpha = anim.alpha;
-      /* DS ground shadow only: a flat dark ellipse under the sprite.
-       * No solid disc, no circle clip, no ring art. The sprite stands
-       * straight on the battle field, Pokemon Diamond and Pearl style.
-       * V43 ANIM: the shadow is drawn before the squash and tilt, so
-       * it stays planted on the ground while the sprite reacts. */
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      /* V93 D3: a planted ground shadow, never a floating one. It
+       * sits on the token's ground line (rect bottom), not on the
+       * bobbed sprite center, so it stays put while the idle bob
+       * moves the sprite. Two passes, a wide soft outer ellipse
+       * and a darker inner one, so it reads as a ground shadow on
+       * sky, grass or dock alike. */
+      var shX = rect.x + rect.d / 2;
+      var shY = rect.y + rect.d - 3;
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
       ctx.beginPath();
-      ctx.ellipse(cx, cy + d / 2 - 3, d * 0.42, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(shX, shY, d * 0.48, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.beginPath();
+      ctx.ellipse(shX, shY, d * 0.38, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
       /* V43 ANIM: a soft aura behind the token. Green while the
        * Lurefruit calm holds on the foe, green while the Tonic heal
@@ -1301,20 +1506,20 @@
      * instead of sitting flat. Pass ghostHp null to skip the trail. */
     function drawPlate(ctx, rect, name, level, hp, maxHp, showNumbers, xp, xpNext, ghostHp, barColorHex) {
       ctx.save();
-      /* DS plate, drawn procedurally: sharp corners, cream body, navy
-       * border, gold rule along the bottom, colored top stripe (red
-       * for the foe plate, blue for the player plate). No plate art,
-       * no rounded edge. */
-      var isFoePlate = rect.y < 100;
-      ctx.fillStyle = '#20242a';
-      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-      ctx.fillStyle = '#fffbe8';
-      ctx.fillRect(rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4);
-      ctx.fillStyle = isFoePlate ? '#c0392b' : '#2a5db0';
-      ctx.fillRect(rect.x + 2, rect.y + 2, rect.w - 4, 2);
+      /* V93 D3: pause-menu chrome. Navy body, gold border, gold
+       * rules top and bottom, cream text, so the plates match the
+       * deck instead of reading as plain white boxes. */
       ctx.fillStyle = '#d9a441';
-      ctx.fillRect(rect.x + 2, rect.y + rect.h - 4, rect.w - 4, 2);
+      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
       ctx.fillStyle = '#20242a';
+      ctx.fillRect(rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4);
+      ctx.fillStyle = '#10131a';
+      ctx.fillRect(rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8);
+      ctx.fillStyle = '#d9a441';
+      ctx.fillRect(rect.x + 4, rect.y + 4, rect.w - 8, 2);
+      ctx.fillStyle = '#d9a441';
+      ctx.fillRect(rect.x + 4, rect.y + rect.h - 6, rect.w - 8, 2);
+      ctx.fillStyle = '#ffe9a8';
       ctx.font = 'bold 8px monospace';
       ctx.textBaseline = 'top';
       /* V4 FIX: shrink a long plate name to fit instead of truncating
@@ -1340,8 +1545,13 @@
         }
         nameText = nameText + '...';
       }
-      ctx.fillText(nameText, rect.x + 6, rect.y + 4);
-      ctx.fillText(lvText, rect.x + rect.w - 6 - lvWidth, rect.y + 4);
+      /* V103 FIX: the top gold rule sits at rect.y + 4, 2 px tall,
+       * and the name and level used to draw at rect.y + 4 too, so
+       * the rule struck through GHOUL, WHELP, Lv 5 and Lv 6. The
+       * name row now starts at rect.y + 8, below the rule. The HP
+       * bar at rect.y + 16 is untouched. */
+      ctx.fillText(nameText, rect.x + 6, rect.y + 8);
+      ctx.fillText(lvText, rect.x + rect.w - 6 - lvWidth, rect.y + 8);
       /* HP bar. */
       var barX = rect.x + 6;
       var barY = rect.y + 16;
@@ -1370,7 +1580,7 @@
       }
       if (showNumbers) {
         ctx.font = 'bold 7px monospace';
-        ctx.fillStyle = '#20242a';
+        ctx.fillStyle = '#ffe9a8';
         var num = hp + ' / ' + maxHp;
         ctx.fillText(num, rect.x + rect.w - 6 - ctx.measureText(num).width, barY + 9);
         /* XP bar. */
@@ -1547,6 +1757,120 @@
       return rgbHex(mixed);
     }
 
+    /* V93 D3: procedural arena ground. The painted backdrop keeps
+     * its sky, but the field gets a real ground: a two-tone rolling
+     * hill ridge at the horizon (grass only), dirt patches and
+     * grass-blade clusters scattered over the ground band, all from
+     * a fixed hash so the texture never flickers between frames.
+     * Harbor and hall keep their own art and get no ground pass. */
+    function hash01(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+    function drawArenaGround(ctx) {
+      var key = String(environment || 'grass').toLowerCase();
+      if (BACKGROUNDS[key]) { /* key stays */ }
+      else if (BACKGROUND_ALIASES[key]) { key = BACKGROUND_ALIASES[key]; }
+      else { key = 'grass'; }
+      if (key !== 'grass' && key !== 'mountain') { return; }
+      var groundTop = 78;
+      if (key === 'grass') {
+        /* Far hill, lighter sage, then a nearer deeper hill, both
+         * as wide ellipse caps straddling the ground line so the
+         * horizon rolls instead of banding flat. The foe token's
+         * feet sit on this ground now, not on open sky. */
+        ctx.fillStyle = '#6da05c';
+        ctx.beginPath();
+        ctx.ellipse(66, groundTop + 12, 132, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#4f8340';
+        ctx.beginPath();
+        ctx.ellipse(196, groundTop + 16, 146, 20, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      /* Dirt patches: soft brown ellipses, low alpha. */
+      var i, px, py, pw, ph;
+      for (i = 0; i < 9; i++) {
+        px = 8 + hash01(i * 3 + 1) * (W - 16);
+        py = groundTop + 8 + hash01(i * 3 + 2) * (H - groundTop - 16);
+        pw = 8 + hash01(i * 3 + 3) * 14;
+        ph = 3 + hash01(i * 5 + 1) * 3;
+        ctx.fillStyle = 'rgba(138,107,63,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, pw, ph, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      /* Grass blade clusters: short dark and light strokes. */
+      for (i = 0; i < 46; i++) {
+        px = 4 + hash01(i * 7 + 11) * (W - 8);
+        py = groundTop + 4 + hash01(i * 7 + 12) * (H - groundTop - 8);
+        ctx.strokeStyle = (i % 2 === 0) ? 'rgba(38,90,40,0.55)' : 'rgba(140,190,90,0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px - 1, py - 3);
+        ctx.moveTo(px + 1, py);
+        ctx.lineTo(px + 2, py - 3);
+        ctx.stroke();
+      }
+      /* Speckle: tiny dark and light dots for grain. */
+      for (i = 0; i < 60; i++) {
+        px = 4 + hash01(i * 11 + 21) * (W - 8);
+        py = groundTop + 4 + hash01(i * 11 + 22) * (H - groundTop - 8);
+        ctx.fillStyle = (i % 3 === 0) ? 'rgba(20,50,20,0.35)' : 'rgba(190,230,140,0.30)';
+        ctx.fillRect(px, py, 1, 1);
+      }
+    }
+
+    /* V117 BATTLE PERIOD TINT: the same tints the overworld uses
+     * (overworld.js PERIODS), so a battle at dusk reads as dusk.
+     * Only the day-sky outdoor backdrops get it: grass and
+     * mountain. Harbor is already a sunset painting and the hall
+     * is an interior, exactly the two cases the overworld leaves
+     * untinted too. The tint goes over the backdrop and the
+     * procedural ground but under the plates and tokens, so the
+     * sky and ground go dusk while the HP plates stay crisp and
+     * the sprites keep their light, the same split the overworld
+     * evening pass makes (labels after the tint, sprites lit). */
+    function drawPeriodTint(ctx) {
+      var key = String(environment || 'grass').toLowerCase();
+      if (BACKGROUNDS[key]) { /* key stays */ }
+      else if (BACKGROUND_ALIASES[key]) { key = BACKGROUND_ALIASES[key]; }
+      else { key = 'grass'; }
+      if (key !== 'grass' && key !== 'mountain') { return; }
+      var p = battlePeriod;
+      if (p === 'day') { return; }
+      if (p === 'morning') {
+        ctx.fillStyle = 'rgba(70,90,140,0.18)';
+        ctx.fillRect(0, 0, W, H);
+        return;
+      }
+      if (p === 'afternoon') {
+        ctx.fillStyle = 'rgba(255,140,40,0.16)';
+        ctx.fillRect(0, 0, W, H);
+        return;
+      }
+      if (p === 'evening') {
+        ctx.fillStyle = 'rgba(30,30,80,0.48)';
+        ctx.fillRect(0, 0, W, H);
+        var dusk = ctx.createLinearGradient(0, 0, 0, H);
+        dusk.addColorStop(0, 'rgba(16,16,58,0.62)');
+        dusk.addColorStop(0.55, 'rgba(40,26,74,0.45)');
+        dusk.addColorStop(1, 'rgba(255,130,55,0.28)');
+        ctx.fillStyle = dusk;
+        ctx.fillRect(0, 0, W, H);
+        return;
+      }
+      if (p === 'night') {
+        ctx.fillStyle = 'rgba(16,18,48,0.52)';
+        ctx.fillRect(0, 0, W, H);
+        var nightGrad = ctx.createLinearGradient(0, 0, 0, H);
+        nightGrad.addColorStop(0, 'rgba(6,8,30,0.22)');
+        nightGrad.addColorStop(0.55, 'rgba(10,12,44,0.15)');
+        nightGrad.addColorStop(1, 'rgba(14,16,50,0.07)');
+        ctx.fillStyle = nightGrad;
+        ctx.fillRect(0, 0, W, H);
+        return;
+      }
+    }
+
     function drawTop(now) {
       var ctx = topCtx;
       ctx.fillStyle = '#7fae6a';
@@ -1560,6 +1884,13 @@
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(bgImg, 0, 0, W, H);
       }
+      /* V93 D3: the procedural ground pass, over the backdrop and
+       * under the plates and tokens, so the sprites stand on
+       * textured ground. */
+      drawArenaGround(ctx);
+      /* V117: the period tint, over the backdrop and ground, under
+       * the plates and tokens, so the sky agrees with the header. */
+      drawPeriodTint(ctx);
       /* V43 ANIM: bar colors ease toward their band each frame. */
       b.foeBarColor = stepBarColor(b.foeBarColor, b.foeShownHp, foe.maxHp);
       b.myBarColor = stepBarColor(b.myBarColor, b.myShownHp, active.maxHp);
@@ -1834,6 +2165,10 @@
           }
         }
       }
+      /* V93 M2: no press prompt on the top canvas. The V78 strip
+       * stamped the prompt over the battle scene and the player
+       * plate; the prompt lives in the dialogue box alone now,
+       * on one line, so the field stays fully visible. */
       /* V28: the intro prompt no longer draws here, it lives in the
        * message box hint band. V29: the win banner is gone too, it
        * lives in the message box as a title line, so the top canvas
@@ -1888,8 +2223,8 @@
      * em dashes in any visible text. */
     var PANEL_HINTS = {
       commands: ['ARROWS MOVE - ENTER PICKS', 'OR TAP A BUTTON'],
-      moves: ['UP/DOWN PICK - ENTER USES', 'B BACK - TAP A MOVE'],
-      bag: ['UP/DOWN PICK - ENTER USES', 'B BACK - TAP AN ITEM'],
+      moves: ['UP/DOWN PICK - ENTER TO USE', 'B BACK - TAP A MOVE'],
+      bag: ['UP/DOWN PICK - ENTER TO USE', 'B BACK - TAP AN ITEM'],
       bondkin: ['UP/DOWN PICK - ENTER SENDS', 'B BACK - TAP TO SEND OUT']
     };
     function drawPanelHint(ctx) {
@@ -1913,7 +2248,9 @@
 
     function drawBottom(now) {
       var ctx = bottomCtx;
-      ctx.fillStyle = '#2a2f3a';
+      /* V93 M5: deck navy, not the dead grey band. The whole bottom
+       * screen reads as one navy panel now. */
+      ctx.fillStyle = '#10131a';
       ctx.fillRect(0, 0, W, H);
       /* Message box, dark, left side. Sharp DS corners.
        * V28: the box sizes to its text instead of always standing
@@ -2016,11 +2353,20 @@
         ctx.font = 'bold 7px monospace';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        /* V26: grid-style wording across the two hint lines,
-         * "PRESS ENTER OR TAP" / "TO CONTINUE". The old
-         * "PRESS Z / ENTER" did not match the grid result frames. */
-        ctx.fillText('PRESS ENTER OR TAP', MSG_BOX.x + 16, MSG_BOX.y + MSG_BOX.h - 26);
-        ctx.fillText('TO CONTINUE', MSG_BOX.x + 16, MSG_BOX.y + MSG_BOX.h - 16);
+        /* V93 M2: one line, never two. The full wording fits the
+         * wide box at 7px; shrink to 6px, then to the short form,
+         * rather than ever wrapping or splitting across lines. */
+        var promptText93 = 'PRESS B OR TAP TO CONTINUE';
+        ctx.font = 'bold 7px monospace';
+        var promptAvail93 = MSG_BOX.x + MSG_BOX.w - 16 - (MSG_BOX.x + 16);
+        if (ctx.measureText(promptText93).width > promptAvail93) {
+          ctx.font = 'bold 6px monospace';
+        }
+        if (ctx.measureText(promptText93).width > promptAvail93) {
+          promptText93 = 'PRESS B TO CONTINUE';
+          ctx.font = 'bold 6px monospace';
+        }
+        ctx.fillText(promptText93, MSG_BOX.x + 16, MSG_BOX.y + MSG_BOX.h - 21);
       }
       /* V43 ANIM: the continue glyph fades in and out on a sine and
        * bobs a pixel, instead of blinking hard on and off. */
@@ -2031,7 +2377,50 @@
       ctx.restore();
       ctx.restore();
       b.hitRects = [];
-      if (b.panel === 'commands') { drawCommandGrid(now); }
+      if (b.panel === 'commands') {
+        drawCommandGrid(now);
+        /* V75C F4: while the battle is busy the strip is drawn but
+         * input is dead, so arrows pressed after a round look
+         * ignored. Cover the strip with a busy veil until input is
+         * live again, so it is never presented as ready. B still
+         * advances narration: that prompt lives in the message box,
+         * not the strip. */
+        /* V93 M2: PLEASE WAIT gets its own slim bar above the
+         * command strip, never centered over the buttons. The
+         * strip stays visible but dimmed under its veil; the bar
+         * sits in the empty band between the message box and the
+         * strip. If the message box is tall enough to leave no
+         * room there, the buttons hide for the busy moment (input
+         * is dead while busy) and the bar takes the strip's place
+         * instead, so it can never overlap a button label. */
+        if (state.busy && !state.over) {
+          var waitText93 = 'PLEASE WAIT';
+          ctx.save();
+          ctx.font = 'bold 8px monospace';
+          var waitW93 = Math.ceil(ctx.measureText(waitText93).width) + 16;
+          var waitH93 = 14;
+          var waitX93 = Math.round((W - waitW93) / 2);
+          var waitY93 = MSG_BOX.y + MSG_BOX.h + 6;
+          if (waitY93 + waitH93 > GRID_BOX.y - 2) {
+            waitY93 = GRID_BOX.y + Math.round((GRID_BOX.h - waitH93) / 2);
+            ctx.fillStyle = '#10131a';
+            ctx.fillRect(GRID_BOX.x, GRID_BOX.y, GRID_BOX.w, GRID_BOX.h);
+          } else {
+            ctx.fillStyle = 'rgba(16,19,26,0.72)';
+            ctx.fillRect(GRID_BOX.x, GRID_BOX.y, GRID_BOX.w, GRID_BOX.h);
+          }
+          ctx.fillStyle = '#20242a';
+          ctx.fillRect(waitX93, waitY93, waitW93, waitH93);
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = '#d9a441';
+          ctx.strokeRect(waitX93 + 0.5, waitY93 + 0.5, waitW93 - 1, waitH93 - 1);
+          ctx.fillStyle = '#ffe9a8';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(waitText93, waitX93 + waitW93 / 2, waitY93 + waitH93 / 2 + 1);
+          ctx.restore();
+        }
+      }
       /* V12 1v1 POLISH: the 'hidden' panel draws nothing on the
        * right side, so the command grid does not sit behind the
        * victory banner and the XP line. */
@@ -2072,18 +2461,14 @@
           ctx.fillStyle = 'rgba(217,164,65,' + (0.20 + 0.15 * glowPulse).toFixed(2) + ')';
           ctx.fill();
         }
-        /* DS command button, drawn procedurally: sharp corners, white
-         * body, navy border, colored side stripe per command (FIGHT
-         * red, BAG gold, BONDKIN green, RUN blue). Selected button
-         * fills gold with a dark arrow marker. No command art. */
-        var cmdColors = ['#c0392b', '#8a6414', '#2a7a3a', '#2a5db0'];
+        /* V93 M5: deck chrome. Navy fill, gold border, cream
+         * monospace text. No white body, no colored side stripe.
+         * Selected button fills gold with navy text. */
         roundRect(ctx, x, y, cw, ch, 2);
-        ctx.fillStyle = (i === b.sel) ? '#ffe9a8' : '#ffffff';
+        ctx.fillStyle = (i === b.sel) ? '#d9a441' : '#20242a';
         ctx.fill();
-        ctx.fillStyle = cmdColors[i];
-        ctx.fillRect(x + 2, y + 2, 4, ch - 4);
         ctx.lineWidth = 2;
-        ctx.strokeStyle = '#20242a';
+        ctx.strokeStyle = '#d9a441';
         ctx.stroke();
         if (i === b.sel) {
           /* Selection arrow sits left of the label: keep it clear of
@@ -2095,7 +2480,9 @@
           ctx.textBaseline = 'middle';
           ctx.fillText('>', x + 8 + Math.sin((now / 300) * Math.PI * 2) * 1.5, y + ch / 2 + 1);
         }
-        ctx.fillStyle = '#20242a';
+        /* V93 M5: cream text on navy, navy text on the gold
+         * selected button. */
+        ctx.fillStyle = (i === b.sel) ? '#20242a' : '#ffe9a8';
         /* V4 FIX: BONDKIN at 10px is wider than its button, so draw
          * that label at 8px. The other three labels stay at 10px. */
         ctx.font = labels[i] === 'BONDKIN' ? 'bold 8px monospace' : 'bold 10px monospace';
@@ -2128,7 +2515,7 @@
         var items = [
           { kind: 'item', label: 'Snare Orb x' + bag.snareOrb, sub: 'Catch wild foes', icon: '#d9a441', iconLetter: 'O', fn: 'snare', disabled: bag.snareOrb <= 0 },
           { kind: 'item', label: 'Lurefruit x' + bag.lurefruit, sub: 'Calm a wild foe', icon: '#3fae4a', iconLetter: 'L', fn: 'lure', disabled: bag.lurefruit <= 0 },
-          { kind: 'item', label: 'Tonic x' + bag.tonic, sub: 'Heal 20 HP', icon: '#c0392b', iconLetter: 'T', fn: 'tonic', disabled: bag.tonic <= 0 }
+          { kind: 'item', label: 'Potion x' + bag.tonic, sub: 'Heal 20 HP', icon: '#c0392b', iconLetter: 'P', fn: 'tonic', disabled: bag.tonic <= 0 }
         ];
         items.push({ kind: 'back', label: 'Back', disabled: false });
         return { title: 'Bag', items: items };
@@ -2141,8 +2528,13 @@
            * run under the type chip.
            * V12 FIXPASS: the card also carries the battle sprite and
            * the move list with PP, so the switch panel shows the
-           * Bondkin, not just its name. */
-          return { kind: 'mate', label: mate.displayName, sub: mate.bloodline + ' bloodline - Lv ' + mate.level, type: mate.types[0], hp: mate.hp, maxHp: mate.maxHp, sprite: mate.sprite, moves: mate.moves, pp: mate.pp, mate: mate, disabled: mate.hp <= 0 || mate === active };
+           * Bondkin, not just its name.
+           * V63 FIX 3: the word 'bloodline' is dropped from the sub.
+           * At 7px monospace the card allows 92px, and 'Drakescale
+           * bloodline - Lv 5' measures 113.8px, so it truncated to
+           * 'Drakescale bloodl...'. The bloodline name plus level
+           * reads whole without the redundant word. */
+          return { kind: 'mate', label: mate.displayName, sub: mate.bloodline + ' - Lv ' + mate.level, type: mate.types[0], hp: mate.hp, maxHp: mate.maxHp, sprite: mate.sprite, moves: mate.moves, pp: mate.pp, mate: mate, disabled: mate.hp <= 0 || mate === active };
         });
         mates.push({ kind: 'back', label: 'Back', disabled: b.panelForced });
         return { title: b.panelForced ? 'Send out a Bondkin' : 'Bondkin', items: mates };
@@ -2192,6 +2584,22 @@
       data.items.forEach(function (it) { if (it.kind === 'mate') { mateCount++; } });
       var compactMate = mateCount > 1;
       var iy = y + 20;
+      /* V75C F2: with no Bondkin the panel was a white void with
+       * only Back. The empty state now renders inside the panel,
+       * wrapped with the same padding as the cards, above Back. */
+      if (b.panel === 'bondkin' && mateCount === 0) {
+        ctx.save();
+        ctx.font = '7px monospace';
+        ctx.fillStyle = '#555555';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        var emptyLines = wrapLines(ctx, 'No Bondkin is ready to battle right now.', w - 16);
+        for (var eli = 0; eli < emptyLines.length; eli++) {
+          ctx.fillText(emptyLines[eli], x + 8, iy + eli * 11);
+        }
+        ctx.restore();
+        iy += emptyLines.length * 11 + 8;
+      }
       data.items.forEach(function (item, i) {
         /* V12 1v1 POLISH: move cards were 30 px tall so the PP bar,
          * power, type chip and HP bar all fit.
@@ -2210,8 +2618,14 @@
          * all inside the 116 px of panel space below the title bar. */
         var subLines = null;
         if (item.kind === 'move' && item.sub) {
-          ctx.font = '6px monospace';
-          subLines = wrapLines(ctx, item.sub, w - 16).slice(0, 3);
+          /* V94 M14: descriptions draw at 7px now (was 6px grey),
+           * wrapped at w - 20, and they start at iy + 15, below
+           * the type chip (chip spans iy + 3 to iy + 14), so no
+           * description line can run into the badge. Two-line
+           * descs stay two lines at the wider wrap, so card
+           * heights and the 116px panel budget are unchanged. */
+          ctx.font = '7px monospace';
+          subLines = wrapLines(ctx, item.sub, w - 20).slice(0, 3);
         }
         var ih = (item.kind === 'move') ? ((subLines && subLines.length >= 3) ? 49 : 40) : 22;
         if (item.kind === 'mate') { ih = compactMate ? 45 : 56; }
@@ -2236,7 +2650,12 @@
           ctx.fillText(item.label, x + w / 2, iy + ih / 2 + 1);
         } else {
           roundRect(ctx, x + 4, iy, w - 8, ih, 4);
-          ctx.fillStyle = '#ffffff';
+          /* V69 F-01 BLOCKER: the card body used to paint #ffffff here,
+           * overpainting the #ffe9a8 selection wash above, so the
+           * selected move/bag/mate card looked identical to the rest.
+           * Same (sel ? wash : white) pattern the working command
+           * strip already uses (drawCommandGrid). */
+          ctx.fillStyle = (i === b.sel) ? '#ffe9a8' : '#ffffff';
           ctx.fill();
           ctx.lineWidth = 1;
           ctx.strokeStyle = '#20242a';
@@ -2306,19 +2725,23 @@
             ctx.textBaseline = 'top';
           }
           if (item.sub) {
-            var subSize = (item.kind === 'move' || item.kind === 'item') ? 6 : 7;
+            /* V94 M14: move descriptions are 7px (was 6px); bag
+             * item subs stay 6px, Bondkin subs stay 7px. */
+            var subSize = (item.kind === 'move') ? 7 : (item.kind === 'item' ? 6 : 7);
             ctx.font = subSize + 'px monospace';
             ctx.fillStyle = '#555555';
-            var subMax = (x + w - 8) - labelX;
+            var subMax = (item.kind === 'move') ? (x + w - 12) - labelX : (x + w - 8) - labelX;
             if (item.kind === 'move') {
               /* V13: the move description is a complete sentence,
                * wrapped so it reads whole instead of being cut off
                * mid-word. V23: up to three lines (see ih above);
                * subLines was wrapped before the card height was set,
-               * so reuse it here instead of wrapping twice. */
+               * so reuse it here instead of wrapping twice.
+               * V94 M14: lines start at iy + 15, clear of the type
+               * chip above them. */
               var moveLines = subLines || wrapLines(ctx, item.sub, subMax).slice(0, 3);
               for (var sli = 0; sli < moveLines.length; sli++) {
-                ctx.fillText(moveLines[sli], labelX, iy + 13 + sli * 9);
+                ctx.fillText(moveLines[sli], labelX, iy + 15 + sli * 9);
               }
             } else {
               var subText = item.sub;
@@ -2340,12 +2763,14 @@
           }
           /* V12 1v1 POLISH: PP is a visible gold bar with the count
            * beside it, and the power value sits at the right.
-           * V13: the PP row sits at iy + 31 on the taller move
-           * cards, below the two-line description. V23: on a
-           * three-line card it drops to iy + 40, below the third
-           * description line. */
+           * V13: the PP row sits below the two-line description.
+           * V23: on a three-line card it drops below the third
+           * description line. V94 M14: iy + 32 / iy + 41, 1px lower
+           * than before because the 7px lines start 2px lower. */
           if (item.kind === 'move' && typeof item.pp === 'number') {
-            var ppY = (subLines && subLines.length >= 3) ? iy + 40 : iy + 31;
+            /* V94 M14: the PP row drops 1px (was iy + 31 / iy + 40)
+             * because the 7px description lines start 2px lower. */
+            var ppY = (subLines && subLines.length >= 3) ? iy + 41 : iy + 32;
             drawMiniBar(ctx, labelX, ppY, 34, 5, item.pp, item.maxPp, '#d9a441');
             ctx.font = '7px monospace';
             ctx.fillStyle = '#20242a';
@@ -2460,15 +2885,36 @@
       return null;
     }
     function activateHit(hit) {
-      if (!hit || state.busy || state.over) { return; }
+      if (!hit || state.over) { return; }
+      /* V81 Item 9: a tap during busy no longer vanishes. Store one
+       * queued tap and replay it when busy clears (showCommands, or
+       * the next sayPress line, same as queuedConfirm). Press-wait
+       * taps never reach here: onCanvasTap returns for those first.
+       * Intro taps queue in onCanvasTap itself, not here. */
+      if (state.busy) {
+        b.queuedTap = { index: hit.index, panel: b.panel };
+        return;
+      }
       b.sel = hit.index;
       b.selAt = Date.now();
       activateSel();
     }
     function onCanvasTap(ev) {
       if (ev && ev.preventDefault) { ev.preventDefault(); }
-      /* V12 1v1 POLISH: a tap during the intro ends it early. */
-      if (b.introActive) { b.introSkip = true; return; }
+      /* V12 1v1 POLISH: a tap during the intro ends it early.
+       * V81 E-06: a tap that lands on a command during the intro
+       * also queues that command, played once by showCommands when
+       * the strip goes live. A tap on dead space just skips, as
+       * before. Directions can never arrive by tap. */
+      if (b.introActive) {
+        b.introSkip = true;
+        var hp = toGameCoords(ev.touches ? ev.touches[0] : ev);
+        var hh = hitAt(hp.x, hp.y);
+        if (hh && hh.kind === 'command') {
+          b.queuedTap = { index: hh.index, panel: b.panel };
+        }
+        return;
+      }
       /* V14 PRESS PROMPTS: a tap while a narration or victory line
        * waits advances that line and nothing else. */
       if (b.pressWait) { resolvePress(); return; }
@@ -2537,19 +2983,60 @@
       }
       /* V12 1v1 POLISH: a confirm or start press during the intro
        * ends the intro early. Any other press during the intro is
-       * still dropped, so a stray arrow cannot pick a command. */
+       * still dropped, so a stray arrow cannot pick a command.
+       * V81 E-06: the confirm also queues, played once by
+       * showCommands when the strip goes live, so a lone opening
+       * press lands instead of vanishing. One flag only, so a
+       * mash cannot fire twice. */
       if (b.introActive && (action === 'confirm' || action === 'start')) {
         b.introSkip = true;
+        b.queuedConfirm = true;
         return;
       }
-      /* V14 PRESS PROMPTS: a confirm or start press while a narration
-       * or victory line waits advances that line and nothing else.
-       * It runs before the busy guard: the wait itself is busy. */
+      /* V14 PRESS PROMPTS: a B press while a narration or victory
+       * line waits advances that line and nothing else. A (confirm
+       * or start) does nothing while the line waits: V107 B-ADVANCE
+       * gives text advance to B only, and A only picks battle
+       * commands once the strip goes live. It runs before the busy
+       * guard: the wait itself is busy.
+       * V76 F4: a direction pressed during the wait is not dropped
+       * anymore: it is queued and played back when the command strip
+       * goes live, so a mashed arrow lands instead of vanishing.
+       * V119 H3-01-BF: B is queued, not resolved, while an
+       * unskippable line waits for its first paint. Resolving on
+       * the spot let a mashed cancel dismiss the break-free line
+       * before the draw loop ever painted it (0 fillText paints).
+       * The queued cancel is consumed once by the sayPress rAF,
+       * after the line has painted. B on a skippable line still
+       * resolves immediately, as before. */
       if (b.pressWait) {
-        if (action === 'confirm' || action === 'start') { resolvePress(); }
+        if (action === 'cancel') {
+          if (b.pressUnskippable) { b.queuedCancel = true; }
+          else { resolvePress(); }
+        }
+        else if (!b.introActive && (action === 'up' || action === 'left')) { b.queuedDir = -1; }
+        else if (!b.introActive && (action === 'down' || action === 'right')) { b.queuedDir = 1; }
         return;
       }
-      if (state.over || state.busy) { return; }
+      if (state.over || state.busy) {
+        /* V76 F4: same queue for the busy drain tail after the last
+         * narration press. Directions queue, everything else drops
+         * as before. Never queue during the intro or after the end.
+         * V80 E-06: a confirm or start press queues the same way.
+         * A tap sampled live that arrives after a lock engages
+         * (clearest case: the cold-open cinematic entry, where
+         * scriptedLossEnd pins the panel to commands and sets busy)
+         * used to vanish here. The queued confirm is played back
+         * once, either by the next sayPress line, which it advances
+         * the same as a tap on the line itself, or by showCommands
+         * when the strip goes live, which activates the selected
+         * command. One flag only, so a mash cannot advance more
+         * than one line or fire twice. */
+        if (!state.over && !b.introActive && (action === 'up' || action === 'left')) { b.queuedDir = -1; }
+        else if (!state.over && !b.introActive && (action === 'down' || action === 'right')) { b.queuedDir = 1; }
+        else if (!state.over && !b.introActive && (action === 'confirm' || action === 'start')) { b.queuedConfirm = true; }
+        return;
+      }
       if (action === 'up') {
         /* V23: the command strip is a single row, so up moves one
          * step like left; sub-panels already move one step. */
@@ -2602,7 +3089,44 @@
       if (state.over) { return; }
       state.busy = false;
       setPanel('commands', false);
+      /* V76 F4: play back the latest direction pressed while the
+       * round was resolving, so the strip answers the moment it is
+       * drawn live. Latest wins, one step only: a mash cannot run
+       * the cursor off the end of the strip. */
+      if (b.queuedDir) {
+        var qd = b.queuedDir;
+        b.queuedDir = 0;
+        moveSel(qd);
+        sfx('move');
+      }
       say('What will ' + active.displayName + ' do?');
+      /* V80 E-06: play back one confirm queued while busy, after
+       * the queued direction, so the tap lands on the selection
+       * the direction just moved to. activateSel runs on the live
+       * strip, busy already false above, and its own say call
+       * replaces the command prompt with the submenu prompt.
+       * V81 Item 9: a queued tap replays the same way, but with
+       * the tapped index, not the current selection. Only a tap
+       * recorded on the commands panel replays here: a submenu tap
+       * cannot map onto the commands strip, so it is dropped, the
+       * same as before. A replayed tap consumes the queued confirm
+       * too, so one busy window cannot fire twice. */
+      if (b.queuedTap) {
+        var qt = b.queuedTap;
+        b.queuedTap = null;
+        if (qt.panel === 'commands' && qt.index >= 0 && qt.index < 4) {
+          b.queuedConfirm = false;
+          b.sel = qt.index;
+          b.selAt = Date.now();
+          activateSel();
+        } else if (b.queuedConfirm) {
+          b.queuedConfirm = false;
+          activateSel();
+        }
+      } else if (b.queuedConfirm) {
+        b.queuedConfirm = false;
+        activateSel();
+      }
     }
 
     /* MERGE FIX (fixbatch assembly): show commands after a foe attack
@@ -2618,7 +3142,11 @@
     function showMoves() {
       state.busy = false;
       setPanel('moves', false);
-      say('Choose a move.');
+      /* V94 M14: one line in the 128px message box at 9px. The old
+       * "Pick a move for Whelp." wrapped to two lines and crowded
+       * the hint band; the panel title already says "Choose a
+       * move", so the prompt names the battler and stops there. */
+      say('Pick ' + active.displayName + "'s move.");
     }
 
     function showBag() {
@@ -2819,7 +3347,10 @@
        * between the use and the end of the drain used to see the
        * stale pre-heal HP. */
       active.hp = toHp;
-      sayPress('You used a Tonic on ' + active.displayName + '.')
+      /* V94 M15: the item is "Potion" in the overworld bag and now
+       * here too. The internal bag key stays `tonic` (save data),
+       * only the visible name changes. */
+      sayPress('You used a Potion on ' + active.displayName + '.')
         .then(function () {
           var myToken = tokenRect(active);
           showFx('fx_cure.png', active, false, '#3fae4a');
@@ -2841,7 +3372,7 @@
       if (state.busy || state.over) { return; }
       if (bag.lurefruit <= 0) { return; }
       if (!isWild) {
-        say('Lurefruit only works on wild Wildlife.');
+        say('Lurefruit only works on wild creatures.');
         later(function () { showCommands(); }, 1000);
         return;
       }
@@ -2911,15 +3442,18 @@
             /* V41 AUDIO: the catch jingle plays on the successful
              * catch, not on the throw. */
             sfx('catch');
-            return sayPress('Got it! ' + foe.displayName + ' was caught!')
+            return sayPress('Got it! ' + foe.displayName + ' was caught!', true)
               .then(function () { return endAsCaught(); });
           }
           b.foeFainted = false;
           b.foeFaintAt = 0;
           /* V43 ANIM: a break-free pops the foe back with an
-           * overshoot scale punch. */
+           * overshoot scale punch.
+           * V115 H3-01-BF: the break-free line is unskippable, like
+           * the Got it line: a queued confirm during the wobbles
+           * must not skip it before it is painted. */
           b.foePopAt = Date.now();
-          return sayPress('The Snare Orb broke open. The wild ' + foe.displayName + ' broke free!')
+          return sayPress('The Snare Orb broke open. The wild ' + foe.displayName + ' broke free!', true)
             .then(function () {
               if (state.over) { return; }
               return foeTurn(true).then(showCommandsAfterFoe);
@@ -3072,7 +3606,7 @@
       setPanel('commands', false);
       sfx('lose');
       /* V14 PRESS PROMPTS: the defeat line waits for a press too. */
-      sayPress('You have no Wildlife left able to battle. You lost the battle.')
+      return sayPress('You have no Wildlife left able to battle. You lost the battle.')
         .then(function () { endBattle('lose'); });
     }
 
@@ -3109,11 +3643,14 @@
       return {
         name: trainerName2,
         gender: gender,
-        wildlife: wildlifeOut || {
+        /* V115 F-115-02: no phantom Wildlife when the lead is a
+         * Bondkin. The old fallback reported the Bondkin as a
+         * Wildlife with species = bloodline ('Elf'). */
+        wildlife: wildlifeOut || (active.kind === 'wildlife' ? {
           species: active.species, level: active.level, hp: active.hp,
           maxHp: active.maxHp, xp: active.xp, xpNext: active.xpNext,
           moves: active.moves.slice(), pp: JSON.parse(JSON.stringify(active.pp))
-        },
+        } : null),
         bondkin: bondkinOut,
         bag: { snareOrb: bag.snareOrb, lurefruit: bag.lurefruit, tonic: bag.tonic }
       };
@@ -3169,8 +3706,11 @@
       if (liveBattle && liveBattle.state === state) { liveBattle.outcome = outcome; }
       var result = {
         outcome: outcome,
+        battleId: b._battleId,
         foeSpecies: foe.species,
         foeLevel: foe.level,
+        foeHp: foe.hp,
+        foeMaxHp: foe.maxHp,
         isWild: isWild,
         trainerName: trainerName,
         environment: environment,
@@ -3205,6 +3745,8 @@
          * party before handing the result back, so the levels gained
          * here are still there when the next battle starts. */
         persistWinToParty(outcome, result.player);
+        persistFleeToParty(outcome, result.player);
+        persistLossBagToParty(outcome, result.player);
         finish(result);
       }, outcome === 'lose' || outcome === 'win' || outcome === 'caught' ? 400 : 200);
     }
@@ -3320,14 +3862,113 @@
       var outBag = out.bag || null;
       if (outBag) {
         st.bag = st.bag || {};
-        if (typeof outBag.snareOrb === 'number') { st.bag.snareOrbs = outBag.snareOrb; }
-        if (typeof outBag.tonic === 'number') { st.bag.potions = outBag.tonic; }
-        if (typeof outBag.lurefruit === 'number') { st.bag.lurefruit = outBag.lurefruit; }
+        if (typeof outBag.snareOrb === 'number') { st.bag.snareOrbs = clampItemCount(outBag.snareOrb); }
+        if (typeof outBag.tonic === 'number') { st.bag.potions = clampItemCount(outBag.tonic); }
+        if (typeof outBag.lurefruit === 'number') { st.bag.lurefruit = clampItemCount(outBag.lurefruit); }
         changed = true;
       }
       if (changed) {
         try { if (typeof FED13.saveGame === 'function') { FED13.saveGame(); } } catch (e) {}
       }
+    }
+
+    /* V76 ITEM 1: a flee used to throw the whole battle away. The
+     * win write-back above runs on win/caught only, so a Tonic spent
+     * and the HP it healed came back after a Run: the engine state
+     * reverted to the pre-battle HP and potion count. A flee writes
+     * back HP and the battle bag, and nothing else: no XP, no levels,
+     * no moves, no PP. A flee earns no XP, and a fainted member
+     * stays fainted (HP clamps to 0, never healed; only a loss heals
+     * to full, by the V38 rule above). The scripted cold open loss
+     * is exempt, same as the win path.
+     * V77 PP FIX: the V76 rule above kept "no PP", so PP spent before
+     * a flee silently reverted: fleeing restored every move to full
+     * PP, a free refill. PP is the same class of spend as HP damage
+     * and bag items, both of which the V76 fix already persists, and
+     * the win path already writes PP back. A flee now writes PP back
+     * too (moves still do not change: no XP on a flee, so no level
+     * up and no new move can appear). Only a loss heals to full and
+     * only a loss refills PP, by the V38 rule. */
+    function persistFleeToParty(outcome, playerOut) {
+      if (outcome !== 'fled') { return; }
+      if (state.scriptedLoss) { return; }
+      var st = null;
+      try { st = FED13.state; } catch (e) { st = null; }
+      if (!st || !st.party || !st.party.length) { return; }
+      var out = playerOut || {};
+      var changed = false;
+      function sameName(a, b) {
+        return String(a || '').toLowerCase() === String(b || '').toLowerCase();
+      }
+      function writeBackHp(entry, battler) {
+        if (!entry || !battler) { return; }
+        var canon = (battler.bloodline)
+          ? canonicalBondkinMaxHp(battler.bloodline, battler.level)
+          : canonicalWildlifeMaxHp(battler.species, battler.level);
+        entry.maxHp = canon;
+        entry.hp = Math.max(0, Math.min(battler.hp, canon));
+        /* V77 PP FIX: PP spent before the flee persists, same shape
+         * as the win write-back above. Moves are untouched. */
+        if (battler.pp) { entry.pp = JSON.parse(JSON.stringify(battler.pp)); }
+        changed = true;
+      }
+      var w = out.wildlife;
+      if (w) {
+        for (var i = 0; i < st.party.length; i++) {
+          var p = st.party[i];
+          if (p && String(p.kind || '').toLowerCase() === 'wildlife' &&
+              (sameName(p.name, w.species) || sameName(p.name, w.name) || sameName(p.species, w.species))) {
+            writeBackHp(p, w);
+            break;
+          }
+        }
+      }
+      (out.bondkin || []).forEach(function (bk) {
+        for (var j = 0; j < st.party.length; j++) {
+          var q = st.party[j];
+          if (q && String(q.kind || '').toLowerCase() === 'bondkin' &&
+              (sameName(q.name, bk.name) || sameName(q.bloodline, bk.bloodline))) {
+            writeBackHp(q, bk);
+            break;
+          }
+        }
+      });
+      var outBag = out.bag || null;
+      if (outBag) {
+        st.bag = st.bag || {};
+        if (typeof outBag.snareOrb === 'number') { st.bag.snareOrbs = clampItemCount(outBag.snareOrb); }
+        if (typeof outBag.tonic === 'number') { st.bag.potions = clampItemCount(outBag.tonic); }
+        if (typeof outBag.lurefruit === 'number') { st.bag.lurefruit = clampItemCount(outBag.lurefruit); }
+        changed = true;
+      }
+      if (changed) {
+        try { if (typeof FED13.saveGame === 'function') { FED13.saveGame(); } } catch (e) {}
+      }
+    }
+
+    /* V78 B11: a loss used to throw the battle bag away. The win
+     * write-back above runs on win/caught only and the flee
+     * write-back on fled only, while healPartyOnLoss writes HP only
+     * and never writes the bag, so a Tonic, Snare Orb or Lurefruit
+     * spent in a lost battle silently returned. A loss now writes
+     * back the bag only, mirroring the flee shape: copy out.bag to
+     * st.bag and save. No XP, no levels, no moves, no PP; HP stays
+     * under the V38 loss-heal rule above. The scripted cold open
+     * loss is exempt, same as the win and flee paths. */
+    function persistLossBagToParty(outcome, playerOut) {
+      if (outcome !== 'lose') { return; }
+      if (state.scriptedLoss) { return; }
+      var st = null;
+      try { st = FED13.state; } catch (e) { st = null; }
+      if (!st) { return; }
+      var out = playerOut || {};
+      var outBag = out.bag || null;
+      if (!outBag) { return; }
+      st.bag = st.bag || {};
+      if (typeof outBag.snareOrb === 'number') { st.bag.snareOrbs = clampItemCount(outBag.snareOrb); }
+      if (typeof outBag.tonic === 'number') { st.bag.potions = clampItemCount(outBag.tonic); }
+      if (typeof outBag.lurefruit === 'number') { st.bag.lurefruit = clampItemCount(outBag.lurefruit); }
+      try { if (typeof FED13.saveGame === 'function') { FED13.saveGame(); } } catch (e) {}
     }
 
     /* V12 1v1 POLISH: the intro waits are interruptible. A confirm

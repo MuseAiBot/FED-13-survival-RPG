@@ -301,7 +301,7 @@
     var totalMin = Math.floor(ms / 60000);
     var hh = Math.floor(totalMin / 60);
     var mm = totalMin % 60;
-    return "Next tick " + (hh < 10 ? "0" + hh : hh) + ":" + (mm < 10 ? "0" + mm : mm);
+    return "Next tick in " + hh + "h " + (mm < 10 ? "0" + mm : mm) + "m";
   }
   FED13.tick = {
     url: TICK_URL,

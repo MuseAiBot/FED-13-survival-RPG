@@ -7,7 +7,7 @@
  * plus overworld and battle sprites on the top screen, one beat per line.
  * All art is generated from scratch. No ripped Nintendo sprites.
  * Names are Mankind, Bondkin, Wildlife. The bank is the Monster Bank.
- * The king is King Malachar Duskspire. Elf is Bondkin bloodline 001.
+ * The Gilded Voice sits above The Thirteen as the 14th. The king is King Malachar Duskspire. Elf is Bondkin bloodline 001.
  * Totem Spirit of Elf is Starwarden.
  * All asset paths are relative: assets/<filename>.
  * No em dashes in any visible text in this file.
@@ -123,7 +123,7 @@
       ],
       waypoints: [
         { x: 9, y: 3, line: 'The pilgrim road runs straight and steep. You walk it on foot, step by step, south toward Cragfall.' },
-        { x: 9, y: 6, line: 'Tall grass on both sides. Wild Wildlife walk in the open here. There are no surprise attacks.' },
+        { x: 9, y: 6, line: 'Tall grass on both sides. Wild creatures walk in the open here. There are no surprise attacks.' },
         { x: 9, y: 9, line: 'Cragfall lies ahead, then Saltquay harbor. The training on this road is what prepares you for Main Mission 1.', glimpse: true },
         { x: 9, y: 12, line: 'Last slope. Salt wind on the air now. The harbor gate at dawn is close.' }
       ]
@@ -375,7 +375,7 @@
         ],
         fx: ['smoke'],
         fxAt: { x: 128, y: 124 },
-        note: 'A Ghoul steps onto the road. Codex 013. A dangerous wild Wildlife.'
+        note: 'A Ghoul steps onto the road. Codex 013. A dangerous wild creature.'
       },
       {
         id: 'ghoul_looms',
@@ -510,6 +510,10 @@
     headteacher: 'headteacher',
     hunterClerk: 'hunterClerk',
     guildClerk: 'guildClerk',
+    /* V80 E-10: the 14th-world guild hall clerk is a different
+     * person from the Saltquay guild hall clerk. Same portrait art,
+     * distinct speaker key and name: Guild Clerk Sella. */
+    guildClerk14: 'guildClerk',
     guildmaster: 'guildmaster',
     brokerVoss: 'brokerVoss',
     mirelle: 'wardenMirelle',
@@ -764,12 +768,12 @@
       portrait: asset('p_maren.png')
     },
     lines: [
-      narrate('One of the 13 had appeared on the planet. Mankind, Bondkin, and Wildlife combined for the first time ever to defend their land.'),
+      narrate('One of the 13 had appeared on the planet. The defense line is scattered. One defender stands against one of the Thirteen.'),
       line('maren', 'Maren Saltwright', 'So this is Earth. Small skies. Loud little defenders. I had heard so much more.'),
       narrate('Maren Saltwright stands alone against the whole defense line. Pisces of the 12 zodiacs. The Realm Map member.'),
-      line('player', 'Defender', 'Hold the line! Mankind in front! Bondkin, guard the flanks! Wildlife, watch the sky!'),
-      line('maren', 'Maren Saltwright', 'Oh, good. You give orders. That makes this fun. Come at me, all of you.'),
-      narrate('This mission is unbeatable. It is a mission you cannot beat, a mission you are supposed to lose. It must be clear how powerful he is.')
+      line('player', 'Defender', 'Hold the line! I stand alone if I must.'),
+      line('maren', 'Maren Saltwright', 'Oh, good. You give orders. That makes this fun. Come at me, then.'),
+      narrate('No defense line has ever held against one of The Thirteen, and Maren Saltwright does not look like he is trying. You fight anyway. That is what defenders do.')
     ],
     battle: {
       id: 'cold_open_maren',
@@ -834,7 +838,7 @@
     video: asset('video/cs-creation.mp4'),
     lines: [
       narrate('The 14th world. Before the darkness came to Earth, this world was an oasis. A paradise that looked way too nice and way too perfect, shiny and clean and amazing, not a single flaw anywhere ever.'),
-      narrate('Before the cold open, before the school arc, you were only a defender. Now you choose who you are.'),
+      narrate('A year has passed since the cold open. Back then you were only a defender. Now you choose who you are.'),
       line('narrator', '', 'Choose well. Girl or boy, Solar or Polar, path, pronouns, Mankind class, starter bloodline, Grimoire. The year of waiting is the reason the first guild mission matters.')
     ],
     creation: true,
@@ -939,10 +943,10 @@
     lines: [
       narrate('Home. A small house, too quiet, at the foot of the mountain. Your father is never home. He left this world, the 14th world, for work a long time ago.', { beat: 0 }),
       line('player', 'You', 'Father sent a letter again. Three lines. Work is fine. The mountain is fine. He never says when he is coming back.', { beat: 1 }),
-      narrate('Your mother passed away, attacked by a wild Wildlife, before tame Wildlife were more common, in the era when wild Wildlife were more dangerous and few were tamed. You have no sibling.', { beat: 1 }),
+      narrate('Your mother passed away, attacked by a wild creature, before tame Wildlife were more common, in the era when wild creatures were more dangerous and few were tamed. You have no sibling.', { beat: 1 }),
       line('player', 'You', 'Mother would have liked the mountain school. She always said I ask too many questions. She was right.', { beat: 0 }),
       line('rival', 'Sera', 'There you are! I walked all the way up the road and you did not even wave!', { beat: 2 }),
-      narrate('Your rival. Sera. She is madly in love with you, and the whole mountain school knows it except, somehow, you. If you picked a girl at creation, this scene plays with Theo, the male neighbor, madly in love with her instead.', { beat: 2 }),
+      narrate('Your rival. Sera. She is madly in love with you, and the whole mountain school knows it except, somehow, you.', { beat: 2 }),
       line('rival', 'Sera', 'I am going to be the best trainer on this mountain. Better than you. And one day you will notice. You will!', { beat: 2 }),
       line('player', 'You', 'Sera, it is barely morning. Can the rivalry wait until after breakfast?', { beat: 0 }),
       line('rival', 'Sera', 'No! Rivals do not wait! Walk with me to school, slowpoke, or I will tell everyone you are scared of the mountain road.', { beat: 2 }),
@@ -976,7 +980,7 @@
     lines: [
       narrate('The mountain road to school. The trees are too still. The birds have gone quiet.', { beat: 0 }),
       line('rival', 'Sera', 'Did you hear that? Something is moving in the trees. Something big.', { beat: 0 }),
-      narrate('A Ghoul steps onto the road. Codex 013. A dangerous wild Wildlife.', { beat: 1 }),
+      narrate('A Ghoul steps onto the road. Codex 013. A dangerous wild creature.', { beat: 1 }),
       line('ghoul', 'Ghoul', 'Grrrraaah!', { beat: 2 }),
       line('player', 'You', 'Back! Sera, back! It is a Ghoul! Run!', { beat: 2 }),
       line('rival', 'Sera', 'I am not leaving you! Do something!', { beat: 2 }),
@@ -1018,7 +1022,7 @@
   /* every other grad scene drew the same flat background image while   */
   /* the lines played. These beats give each grad scene a staged top   */
   /* screen in the existing story scene system: Clerk Ivo, Headteacher */
-  /* Odo, Guild Clerk Petra, Guildmaster Bram Hollis, and the hall     */
+  /* Odo, Guild Clerk Sella, Guildmaster Bram Hollis, and the hall     */
   /* crowd, one beat per line, same shape as GHOUL_ENCOUNTER_STAGING   */
   /* and PERMIT_CELEBRATION_STAGING. Sprites are sex and race neutral  */
   /* on purpose: the player and the rival change with creation, so no  */
@@ -1107,7 +1111,7 @@
         background: asset('bg_hall.png'),
         sprites: [
           { img: asset('ow_townsfolk_a.png'), x: 28, y: 110, w: 40, h: 40, label: 'Hunter' },
-          { img: asset('p_hunter_clerk.png'), x: 104, y: 44, w: 48, h: 48, label: 'Clerk Ivo' },
+          { img: asset('p_hunter_clerk.png'), x: 104, y: 60, w: 48, h: 48, label: 'Clerk Ivo' },
           { img: asset('ow_townsfolk_b.png'), x: 188, y: 110, w: 40, h: 40, label: 'Hunter' }
         ],
         fx: [],
@@ -1148,7 +1152,7 @@
         background: asset('bg_hall.png'),
         sprites: [
           { img: asset('ow_townsfolk_a.png'), x: 28, y: 110, w: 40, h: 40, label: 'Test taker' },
-          { img: asset('p_hunter_clerk.png'), x: 104, y: 44, w: 48, h: 48, label: 'Clerk Ivo' },
+          { img: asset('p_hunter_clerk.png'), x: 104, y: 60, w: 48, h: 48, label: 'Clerk Ivo' },
           { img: asset('ow_townsfolk_b.png'), x: 188, y: 110, w: 40, h: 40, label: 'Test taker' }
         ],
         fx: [],
@@ -1325,22 +1329,22 @@
         background: asset('bg_hall.png'),
         sprites: [
           { img: asset('ow_townsfolk_a.png'), x: 28, y: 110, w: 40, h: 40, label: 'Trainer' },
-          { img: asset('p_guild_clerk.png'), x: 104, y: 44, w: 48, h: 48, label: 'Guild Clerk Petra' },
+          { img: asset('p_guild_clerk.png'), x: 104, y: 60, w: 48, h: 48, label: 'Guild Clerk Sella' },
           { img: asset('ow_townsfolk_b.png'), x: 188, y: 110, w: 40, h: 40, label: 'Trainer' }
         ],
         fx: [],
         note: 'Banners, job boards, and the smell of fresh ink.'
       },
       {
-        id: 'petra',
-        title: 'Guild Clerk Petra',
+        id: 'sella',
+        title: 'Guild Clerk Sella',
         background: asset('bg_hall.png'),
         shot: 'close',
         sprites: [
-          { img: asset('p_guild_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guild Clerk Petra' }
+          { img: asset('p_guild_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guild Clerk Sella' }
         ],
         fx: [],
-        note: 'Guild Clerk Petra waits at the long desk.'
+        note: 'Guild Clerk Sella waits at the long desk.'
       },
       {
         id: 'guildmaster',
@@ -1372,14 +1376,14 @@
     sceneId: 'guild_register_done',
     beats: [
       {
-        id: 'petra',
-        title: 'Guild Clerk Petra',
+        id: 'sella',
+        title: 'Guild Clerk Sella',
         background: asset('bg_hall.png'),
         sprites: [
-          { img: asset('p_guild_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guild Clerk Petra' }
+          { img: asset('p_guild_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guild Clerk Sella' }
         ],
         fx: [],
-        note: 'Guild Clerk Petra opens the right ledger.'
+        note: 'Guild Clerk Sella opens the right ledger.'
       }
     ]
   };
@@ -1389,11 +1393,11 @@
     sceneId: 'guild_register_closer',
     beats: [
       {
-        id: 'petra',
-        title: 'Guild Clerk Petra',
+        id: 'sella',
+        title: 'Guild Clerk Sella',
         background: asset('bg_hall.png'),
         sprites: [
-          { img: asset('p_guild_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guild Clerk Petra' }
+          { img: asset('p_guild_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guild Clerk Sella' }
         ],
         fx: [],
         note: 'Sign here, and here.'
@@ -1481,7 +1485,7 @@
       narrate('No school, no plan, one small Wildlife in a sling. The registry office smells of old paper and older coffee.', { beat: 0 }),
       line('hunterClerk', 'Clerk Ivo', 'Name? Age? Business? We register monster hunters here, not lost students.', { beat: 1 }),
       line('player', 'You', 'I want to register as a monster hunter. I have a Wildlife. I can do the work.', { beat: 1 }),
-      line('hunterClerk', 'Clerk Ivo', 'Then take the test. Question one: what do you do when a wild Wildlife charges?', { beat: 1 }),
+      line('hunterClerk', 'Clerk Ivo', 'Then take the test. Question one: what do you do when a wild creature charges?', { beat: 1 }),
       line('player', 'You', 'Uh. Pet it?', { beat: 1 }),
       narrate('The hunters in line behind you groan. One of them mutters, another first timer, and the clerk does not even look up.', { beat: 2 }),
       line('hunterClerk', 'Clerk Ivo', 'Fail. Next!', { beat: 1 }),
@@ -1538,12 +1542,12 @@
           id: 'q2_king',
           prompt: 'Who sits above The Thirteen as the 14th?',
           options: [
-            { id: 'malachar', label: 'King Malachar Duskspire' },
+            { id: 'gilded_voice', label: 'The Gilded Voice' },
             { id: 'maren', label: 'Maren Saltwright' },
             { id: 'warden', label: 'A Lumen Warden' }
           ],
-          answer: 'malachar',
-          explain: 'King Malachar Duskspire sits above The Thirteen as the 14th.'
+          answer: 'gilded_voice',
+          explain: 'The Gilded Voice sits above The Thirteen as the 14th.'
         },
         {
           id: 'q3_bondkin',
@@ -1595,11 +1599,11 @@
       line('hunterClerk', 'Clerk Ivo', 'Question two. Who sits above The Thirteen as the 14th?', { beat: 0 }),
       line('player', 'You', 'Above The Thirteen... the 14th. Think. The whole mountain knows this name.', { beat: 1 }),
       narrate('The hall holds its breath. Even the clock on the wall seems to stop ticking.', { beat: 1 }),
-      line('hunterClerk', 'Clerk Ivo', 'Careful. This name has ended more dreams than the other two questions together.', { beat: 2 })
+      line('hunterClerk', 'Clerk Ivo', 'Careful. That title has ended more dreams than the other two questions together.', { beat: 2 })
     ],
     examQuestion: 'q2_king',
     choice: choice('Who sits above The Thirteen as the 14th?', [
-      { id: 'malachar', label: 'King Malachar Duskspire' },
+      { id: 'gilded_voice', label: 'The Gilded Voice' },
       { id: 'maren', label: 'Maren Saltwright' },
       { id: 'warden', label: 'A Lumen Warden' }
     ]),
@@ -1658,7 +1662,7 @@
     lines: [
       line('hunterClerk', 'Clerk Ivo', 'Wrong. One wrong answer is one too many. The permit is not for guessers.', { beat: 0 }),
       line('player', 'You', 'I... I will study. I will be back.', { beat: 0 }),
-      line('hunterClerk', 'Clerk Ivo', 'Study first. The exam does not forgive guessing. The bank is the Monster Bank, the king above The Thirteen is King Malachar Duskspire, and Bondkin ask to join. Learn it cold, then come back.', { beat: 0 }),
+      line('hunterClerk', 'Clerk Ivo', 'Study first. The exam does not forgive guessing. The bank is the Monster Bank, the one above The Thirteen is the Gilded Voice, and Bondkin ask to join. Learn it cold, then come back.', { beat: 0 }),
       narrate('You failed the hunter exam. Study, then take it again.', { beat: 1 })
     ],
     next: 'hunter_exam'
@@ -1684,7 +1688,7 @@
       narrate('The permit is yours. Your name, your Wildlife, and the stamp of the hunter registry, all on one paper.', { beat: 2 }),
       narrate('Somewhere behind you, a chair scrapes. Another test taker whispers, three out of three, did you see that?', { beat: 3 }),
       line('player', 'You', 'A permit. My permit. I am a licensed hunter now.', { beat: 2 }),
-      line('hunterClerk', 'Clerk Ivo', 'Licensed to hunt wild Wildlife, not to pet them. Now go. The guild hall is down the road, and Guild Clerk Petra is waiting on your signature.', { beat: 0 })
+      line('hunterClerk', 'Clerk Ivo', 'Licensed to hunt wild creatures, not to pet them. Now go. The guild hall is down the road, and Guild Clerk Sella is waiting on your signature.', { beat: 0 })
     ],
     fx: ['sparkle'],
     onEnter: 'grantHunterPermit',
@@ -1707,7 +1711,7 @@
         shot: 'crowd',
         sprites: [
           { img: asset('ow_townsfolk_a.png'), x: 28, y: 110, w: 40, h: 40, label: 'Test taker', hop: { h: 6, durMs: 300 } },
-          { img: asset('p_hunter_clerk.png'), x: 104, y: 44, w: 48, h: 48, label: 'Clerk Ivo' },
+          { img: asset('p_hunter_clerk.png'), x: 104, y: 60, w: 48, h: 48, label: 'Clerk Ivo' },
           { img: asset('ow_townsfolk_b.png'), x: 188, y: 110, w: 40, h: 40, label: 'Test taker', hop: { h: 6, durMs: 300 } }
         ],
         fx: ['sparkle'],
@@ -1745,7 +1749,7 @@
     next: 'guild_register'
   });
 
-  /* Guild registration, its own scene. Guild Clerk Petra checks the
+  /* Guild registration, its own scene. Guild Clerk Sella checks the
    * permit, Guildmaster Bram Hollis welcomes the trainer, and the
    * player picks the road: register with the guild, or register with
    * the hiring bazaar across the square. Both roads make the player
@@ -1760,16 +1764,16 @@
     background: asset('bg_hall.png'),
     staging: GUILD_REGISTER_STAGING,
     lines: [
-      narrate('The guild hall. Banners, job boards, and the smell of fresh ink. Guild Clerk Petra waits at the long desk with two ledgers open.', { beat: 0 }),
+      narrate('The guild hall. Banners, job boards, and the smell of fresh ink. Guild Clerk Sella waits at the long desk with two ledgers open.', { beat: 0 }),
       narrate('Banners hang from the rafters, one for every guild rank, and the boards are crowded with trainers reading missions. A clerk at the next desk stamps a paper so hard the whole desk jumps.', { beat: 3 }),
-      line('guildClerk', 'Guild Clerk Petra', 'Permit, please. Good. Stamped by Ivo himself. That almost never happens on the first pass.', { beat: 1 }),
+      line('guildClerk14', 'Guild Clerk Sella', 'Permit, please. Good. Stamped by Ivo himself. That almost never happens on the first pass.', { beat: 1 }),
       line('player', 'You', 'I want to register to become a monster trainer.', { beat: 1 }),
-      line('guildClerk', 'Guild Clerk Petra', 'Then you register here, with the guild, or with the hiring bazaar across the square. Same permit, different road. The guild posts missions. The bazaar posts hire work. Pick one.', { beat: 1 }),
+      line('guildClerk14', 'Guild Clerk Sella', 'Then you register here, with the guild, or with the hiring bazaar across the square. Same permit, different road. The guild posts missions. The bazaar posts hire work. Pick one.', { beat: 1 }),
       narrate('A tall man in a blue coat with gold trim steps out of the back office. Every clerk in the hall stands a little straighter.', { beat: 2 }),
-      line('guildmaster', 'Guildmaster Bram Hollis', 'Trainer. Petra tells me you passed Ivo on the first pass. Ivo fails everyone on the first pass. So either you studied, or you are lucky. Which is it?', { beat: 2 }),
+      line('guildmaster', 'Guildmaster Bram Hollis', 'Trainer. Sella tells me you passed Ivo on the first pass. Ivo fails everyone on the first pass. So either you studied, or you are lucky. Which is it?', { beat: 2 }),
       line('player', 'You', 'I studied, Guildmaster.', { beat: 2 }),
-      line('guildmaster', 'Guildmaster Bram Hollis', 'Good answer. Luck runs out. Study does not. Petra, sign the trainer up.', { beat: 2 }),
-      line('guildClerk', 'Guild Clerk Petra', 'Heard that, hall? First pass on Ivo, and the Guildmaster noticed. Sign here, trainer, before he changes his mind.', { beat: 1 })
+      line('guildmaster', 'Guildmaster Bram Hollis', 'Good answer. Luck runs out. Study does not. Sella, sign the trainer up.', { beat: 2 }),
+      line('guildClerk14', 'Guild Clerk Sella', 'Heard that, hall? First pass on Ivo, and the Guildmaster noticed. Sign here, trainer, before he changes his mind.', { beat: 1 })
     ],
     choice: choice('Register with the guild, or with the hiring bazaar?', [
       { id: 'guild', label: 'Register with the guild' },
@@ -1794,7 +1798,7 @@
     },
     staging: GUILD_REGISTER_DONE_STAGING,
     lines: [
-      narrate('Guild Clerk Petra opens the right ledger and turns it toward you.', { beat: 0 })
+      narrate('Guild Clerk Sella opens the right ledger and turns it toward you.', { beat: 0 })
     ],
     next: 'guild_register_guild'
   });
@@ -1807,11 +1811,11 @@
     background: asset('bg_hall.png'),
     staging: GUILD_CLOSER_STAGING,
     lines: [
-      line('guildClerk', 'Guild Clerk Petra', 'Sign here, and here. Welcome to the guild, monster trainer.', { beat: 0 }),
+      line('guildClerk14', 'Guild Clerk Sella', 'Sign here, and here. Welcome to the guild, monster trainer.', { beat: 0 }),
       line('player', 'You', 'Monster trainer. That sounds right. Better than monster breeder, better than monster bank clerk. That is not a lucrative position at all.', { beat: 0 }),
       line('guildmaster', 'Guildmaster Bram Hollis', 'Trainer it is. Your Wildlife rides in a sling until it can fight. Keep it fed, keep it close, and keep your eyes on the road down.', { beat: 1 }),
-      line('guildClerk', 'Guild Clerk Petra', 'Your name is on the guild board now. Missions, pay, and the road to Saltquay. That is the guild road.', { beat: 0 }),
-      line('guildClerk', 'Guild Clerk Petra', 'The board is yours now, trainer. The whole hall saw you sign.', { beat: 0 }),
+      line('guildClerk14', 'Guild Clerk Sella', 'Your name is on the guild board now. Missions, pay, and the road to Saltquay. That is the guild road.', { beat: 0 }),
+      line('guildClerk14', 'Guild Clerk Sella', 'The board is yours now, trainer. The whole hall saw you sign.', { beat: 0 }),
       narrate('The career ladder is climbed: egg, hatch, drop out, register, fail, exam, permit, guild, monster trainer. You are a monster trainer now.', { beat: 2 })
     ],
     gradArcEnd: true,
@@ -1826,11 +1830,11 @@
     background: asset('bg_hall.png'),
     staging: GUILD_CLOSER_STAGING,
     lines: [
-      line('guildClerk', 'Guild Clerk Petra', 'The bazaar road it is. Same permit, different ledger. Sign here, and here.', { beat: 0 }),
-      line('guildClerk', 'Guild Clerk Petra', 'The broker across the square will stamp your hire papers. Hire work, day pay, and no guild board. You are a monster trainer either way.', { beat: 0 }),
+      line('guildClerk14', 'Guild Clerk Sella', 'The bazaar road it is. Same permit, different ledger. Sign here, and here.', { beat: 0 }),
+      line('guildClerk14', 'Guild Clerk Sella', 'The broker across the square will stamp your hire papers. Hire work, day pay, and no guild board. You are a monster trainer either way.', { beat: 0 }),
       line('player', 'You', 'Monster trainer. That sounds right. Better than monster breeder, better than monster bank clerk. That is not a lucrative position at all.', { beat: 0 }),
       line('guildmaster', 'Guildmaster Bram Hollis', 'A trainer is a trainer, guild or bazaar. Your Wildlife rides in a sling until it can fight. Keep it fed, keep it close, and keep your eyes on the road down.', { beat: 1 }),
-      line('guildClerk', 'Guild Clerk Petra', 'The bazaar broker is waiting across the square. Tell him Petra sent you, and hold your head up.', { beat: 0 }),
+      line('guildClerk14', 'Guild Clerk Sella', 'The bazaar broker is waiting across the square. Tell him Sella sent you, and hold your head up.', { beat: 0 }),
       narrate('The career ladder is climbed: egg, hatch, drop out, register, fail, exam, permit, bazaar, monster trainer. You are a monster trainer now.', { beat: 2 })
     ],
     gradArcEnd: true,
@@ -1879,7 +1883,7 @@
     onEnter: 'markRoadWalkDone',
     lines: [
       narrate('The pilgrim road runs straight and steep. You walk it on foot, step by step, south toward Cragfall. Your trainer sprite walks the center path, tall grass on both sides.'),
-      narrate('Tall grass on both sides. Wild Wildlife walk in the open here. There are no surprise attacks.'),
+      narrate('Tall grass on both sides. Wild creatures walk in the open here. There are no surprise attacks.'),
       line('player', 'You', 'Cragfall first, then Saltquay harbor. One road, one direction, no way back.'),
       narrate('Cragfall lies ahead, then Saltquay harbor. The training on this road is what prepares you for Main Mission 1.', { video: asset('video/cs-cragfall-ahead.mp4') }),
       line('player', 'You', 'Last slope. Salt wind on the air now. The harbor gate at dawn is close.')
@@ -1889,7 +1893,7 @@
 
   /* ------------------------- */
   /* (5) Prologue, Realm Map.  */
-  /* Mankind only combat.      */
+  /* Mankind only work.        */
   /* ------------------------- */
 
   /* V39 FIX BATCH (M1): each prologue gets its own picture and staging.
@@ -1903,6 +1907,9 @@
         id: 'hideout_wide',
         title: 'Emberdeep',
         background: asset('bg_emberdeep.png'),
+        /* V81 E-20: world-015, the opening beat before the Well
+         * Mouth: Emberdeep above, dusk turning to night. */
+        video: asset('video/cs-cragfall-above-emberdeep.mp4'),
         motion: { pan: 'left', mood: 'hall' },
         sprites: [
           { sprite: 'trainer', x: 104, y: 88, w: 48, h: 48, label: 'You' }
@@ -1931,6 +1938,22 @@
         ],
         fx: [],
         note: 'Your starter Wildlife sleeps in its carry sling, too young to fight.'
+      },
+      {
+        id: 'well_mouth',
+        title: 'The Well Mouth',
+        background: asset('bg_emberdeep.png'),
+        /* V81 E-20: world-016, the Well Mouth itself, misty daylight.
+         * Picked as the single Well Mouth; world-021 is the frost-rim
+         * alternate and is NOT wired as a second Well Mouth. This beat
+         * plays on the second prologue line, after the opening beat. */
+        video: asset('video/cs-solar-opening-well-mouth.mp4'),
+        motion: { pan: 'in', mood: 'outdoor' },
+        sprites: [
+          { sprite: 'trainer', x: 104, y: 88, w: 48, h: 48, label: 'You' }
+        ],
+        fx: [],
+        note: 'The Well Mouth, the dry stone well behind the fallen shrine.'
       }
     ]
   };
@@ -1984,10 +2007,14 @@
     staging: PROLOGUE_SOLAR_STAGING,
     lines: [
       narrate('The prologue plays on the Realm Map, after the school arc. Solar players start in Emberdeep, a dark robed hood underground, hiding from the polar faction.', { beat: 0 }),
-      narrate('The prologue is Mankind only combat, using Crafts. No Bondkin fights in the prologue. No Wildlife catching in the prologue.', { beat: 0 }),
+      /* V81 E-20: beat 3 is the Well Mouth clip, played here, on the
+       * second line, so the opening beat (015) plays before it. No
+       * prologue line names the Well Mouth in text; this is the first
+       * line after the opening establishing shot. */
+      narrate('The prologue is Mankind only work, using Crafts. No Bondkin fights in the prologue. No Wildlife catching in the prologue.', { beat: 3 }),
       line('player', 'You', 'Emberdeep. Hood up, head down. The polar faction hunts Solar down here, and I am Solar.', { beat: 1 }),
       narrate('Your starter Wildlife sleeps in its carry sling, too young to fight. It travels with you, and it does not fight. Its first battles come later, on the road to Saltquay.', { beat: 2 }),
-      line('player', 'You', 'Sleep, little one. I will fight this part alone. Mankind only. That is the rule down here.', { beat: 1 })
+      line('player', 'You', 'Sleep, little one. I will carry this part alone. Mankind only. That is the rule down here.', { beat: 1 })
     ],
     prologue: { race: 'solar', start: 'Emberdeep', combat: 'mankind_only_crafts' },
     next: 'prologue_proofs_solar'
@@ -2003,10 +2030,10 @@
     staging: PROLOGUE_POLAR_STAGING,
     lines: [
       narrate('The prologue plays on the Realm Map, after the school arc. Polar players start in Frostvein Hold, as part of a glacial tribe that fears their homes will melt, sending warriors to appease the sun god.', { beat: 0 }),
-      narrate('The prologue is Mankind only combat, using Crafts. No Bondkin fights in the prologue. No Wildlife catching in the prologue.', { beat: 0 }),
+      narrate('The prologue is Mankind only work, using Crafts. No Bondkin fights in the prologue. No Wildlife catching in the prologue.', { beat: 0 }),
       line('player', 'You', 'Frostvein Hold. The ice is thin this year. The tribe says the sun god is angry. I am not sure the sun god is the problem.', { beat: 1 }),
       narrate('Your starter Wildlife sleeps in its carry sling, too young to fight. It travels with you, and it does not fight. Its first battles come later, on the road to Saltquay.', { beat: 2 }),
-      line('player', 'You', 'Sleep, little one. I will fight this part alone. Mankind only. That is the rule up here.', { beat: 1 })
+      line('player', 'You', 'Sleep, little one. I will carry this part alone. Mankind only. That is the rule up here.', { beat: 1 })
     ],
     prologue: { race: 'polar', start: 'Frostvein Hold', combat: 'mankind_only_crafts' },
     next: 'prologue_proofs_polar'
@@ -2024,6 +2051,7 @@
       line('mirelle', 'Warden Mirelle Voss', 'Trainer. Stop. You walk into a war that was built, not born. Look, and I will show you the proof.'),
       line('mirelle', 'Warden Mirelle Voss', 'First proof: a sealed Hollow pen under Emberdeep. Forced Hollow Wildlife, locked away where no one looks.'),
       line('mirelle', 'Warden Mirelle Voss', 'Second proof: the Saltquay Proof. Third: the taint in the meltwater. Fourth: the Thirteen brand under the soot at the burned storehouse.'),
+      narrate('Warden Mirelle Voss presses a sealed proof into your hand. The Saltquay Proof, stamped and tied with cord. You keep it safe.'),
       line('player', 'You', 'The Solar and Polar war is stoked, not natural. Someone wants us fighting each other.'),
       line('mirelle', 'Warden Mirelle Voss', 'Yes. Remember that when someone tells you the other side started it.'),
       narrate('You meet the other side for the first time on the Solar road: Kessa Frostmark. She survives the prologue, and she returns later.'),
@@ -2046,6 +2074,7 @@
       line('wren', 'Warden Wren Hallowlight', 'Trainer. Stop. You walk into a war that was built, not born. Look, and I will show you the proof.'),
       line('wren', 'Warden Wren Hallowlight', 'First proof: a sealed Hollow pen under Emberdeep. Forced Hollow Wildlife, locked away where no one looks.'),
       line('wren', 'Warden Wren Hallowlight', 'Second proof: the Saltquay Proof. Third: the taint in the meltwater. Fourth: the Thirteen brand under the soot at the burned storehouse.'),
+      narrate('Warden Wren Hallowlight presses a sealed proof into your hand. The Saltquay Proof, stamped and tied with cord. You keep it safe.'),
       line('player', 'You', 'The Solar and Polar war is stoked, not natural. Someone wants us fighting each other.'),
       line('wren', 'Warden Wren Hallowlight', 'Yes. Remember that when someone tells you the other side started it.'),
       narrate('You meet the other side for the first time on the Polar pass: Dara Sunbrand. She survives the prologue, and she returns later.'),
@@ -2061,30 +2090,74 @@
   /* first 1v1 battles.        */
   /* ------------------------- */
 
+  /* V80 E-07: the road gauntlet is three scenes now, one battle
+   * each, instead of one scene with three battles. A loss used to
+   * end the whole chain at the overworld and the walk back to
+   * Saltquay skipped the road entirely, so the lost battle was
+   * never re-presented. One battle per scene lets each scene's
+   * onEnter record the previous battle won, so the Saltquay
+   * arrival trigger (roadResumeSceneId below) can send the player
+   * back to the exact battle they lost, healed, with no soft lock:
+   * every loss heals the party the same way as before and the
+   * trigger re-presents the same scene again. The first scene
+   * keeps the id road_to_saltquay, so the chain, the drivers, and
+   * the loss staging all still open on the same scene. */
   defineScene({
     id: 'road_to_saltquay',
     chapter: 6,
     title: 'The Road to Saltquay: First Battles',
     location: 'The road to Saltquay, the Realm Map',
     background: asset('bg_grass.png'),
+    onEnter: 'markRoadGauntletStarted',
     lines: [
-      narrate('The road to Saltquay. Tall grass, open sky, and wild Wildlife on the field, visible, no random encounters.'),
+      narrate('The road to Saltquay. Tall grass, open sky, and wild creatures on the field, visible, no random encounters.'),
       narrate('Your starter Wildlife is out of the sling now. Old enough to fight. This is its first battle.'),
       line('player', 'You', 'Ready, little one? First battle. Just us. One on one.'),
-      narrate('On the road to Saltquay, after the prologue, you battle with the hatched egg Wildlife in 1v1 battles. Trial Battle 1 is still ahead. These battles are how you get there.'),
-      line('player', 'You', 'Good. You are learning fast. One more patch of grass, then the harbor gate at dawn.')
+      narrate('On the road to Saltquay, after the prologue, you battle with the hatched egg Wildlife in 1v1 battles. Trial Battle 1 is still ahead. These battles are how you get there.')
     ],
     battles: [
       {
         id: 'road_1v1_first',
         kind: 'wildlife_1v1',
         note: 'First 1v1 battle with the hatched Wildlife. The starter fights alone here.'
-      },
+      }
+    ],
+    next: 'road_to_saltquay_second'
+  });
+
+  defineScene({
+    id: 'road_to_saltquay_second',
+    chapter: 6,
+    title: 'The Road to Saltquay: Second Battle',
+    location: 'The road to Saltquay, the Realm Map',
+    background: asset('bg_grass.png'),
+    onEnter: 'markRoadBattle1Won',
+    lines: [
+      narrate('The road runs on. Another wild creature steps out of the tall grass, ready to fight.'),
+      line('player', 'You', 'Again, little one. Same as before. One on one.')
+    ],
+    battles: [
       {
         id: 'road_1v1_second',
         kind: 'wildlife_1v1',
         note: 'Second 1v1 battle on the road to Saltquay.'
-      },
+      }
+    ],
+    next: 'road_to_saltquay_third'
+  });
+
+  defineScene({
+    id: 'road_to_saltquay_third',
+    chapter: 6,
+    title: 'The Road to Saltquay: Third Battle',
+    location: 'The road to Saltquay, the Realm Map',
+    background: asset('bg_grass.png'),
+    onEnter: 'markRoadBattle2Won',
+    lines: [
+      line('player', 'You', 'Good. You are learning fast. One more patch of grass, then the harbor gate at dawn.'),
+      narrate('One last wild creature on the road, between you and the harbor gate at dawn.')
+    ],
+    battles: [
       {
         id: 'road_1v1_third',
         kind: 'wildlife_1v1',
@@ -2113,6 +2186,13 @@
     onEnter: 'markSaltquayArrival',
     lines: [
       narrate('Saltquay harbor gate, at dawn. Mankind level 5. Gulls, salt air, and the harbor spread out below the gate. You made it.'),
+      /* V59 BALANCE: the road battle gauntlet leaves the starter
+       * Wildlife hurt, and the first grid is tight enough that a
+       * hurt entry loses. Rest at the gate: the hook below heals
+       * the party to full on arrival, once, so the first grid
+       * starts at full HP. */
+      narrate('You catch your breath at the gate. Your Wildlife rests a moment in the shade of the harbor wall, and the road wear falls away.'),
+      narrate('Your party was fully healed.'),
       line('player', 'You', 'Saltquay. After the mountain, after the road, after the prologue. I am here.'),
       narrate('Your starter Wildlife rides out of its sling now, old enough to fight, and your arc Bondkin waits somewhere in this town.'),
       line('player', 'You', 'First, the guild hall. The board is already posted. Let me see what Saltquay is hiring for.')
@@ -2151,21 +2231,66 @@
     location: 'The Monster Bank, Saltquay branch',
     background: asset('bg_hall.png'),
     lines: [
-      narrate('Saltquay is close now. First, the Monster Bank branch on the road. A broad-shouldered Mankind in an apron waves you in.'),
-      line('brokerVoss', 'Broker Voss', 'Trainer! First time at the Monster Bank? Come in, come in. I am Broker Voss, and this is my branch.'),
-      line('player', 'You', 'What does the bank do, exactly?'),
-      line('brokerVoss', 'Broker Voss', 'The Monster Bank keeps your Wildlife safe. You store Wildlife here, you train them here, you pick your team of six here.'),
-      line('brokerVoss', 'Broker Voss', 'Think of it like a daycare and a bank in one building. Your Wildlife rest, grow, and wait for you, and you take them out when you need them.'),
-      line('brokerVoss', 'Broker Voss', 'There is a branch in every town and a post in every village. Same rules everywhere. The bank is the Monster Bank, never Wild Bank. Remember that and we will get along.'),
-      line('brokerVoss', 'Broker Voss', 'The roster holds 24 Wildlife, and the deploy team holds 6. Pick your six here, and the rest wait in the pens, safe and warm.'),
-      line('brokerVoss', 'Broker Voss', 'I buy Wildlife too. Three sales a day, no more. I pay in Crests at once, and a sold Wildlife is gone forever. No buyback, no reclaim.'),
-      line('player', 'You', 'Gone forever? Even the rare ones?'),
-      line('brokerVoss', 'Broker Voss', 'Even the rare ones. Starters and story Wildlife are never for sale, and I do not buy Common Wildlife at all. A Wildlife on your deploy team must come off the team before I can buy it.'),
-      line('brokerVoss', 'Broker Voss', 'Every sale needs two confirms, and the price is set by rarity, Stage, level, variant, and fusion. The wallet holds 1,000,000 Cr at most, so spend first if your purse is full.'),
-      line('player', 'You', 'And the team? How many can I carry?'),
-      line('brokerVoss', 'Broker Voss', 'Six on your team, trainer. The rest wait here, safe and warm. Now go on. Saltquay is waiting, and so is your future.'),
-      narrate('The Monster Bank is explained. Your Wildlife has a home on the road now, in every town you reach.')
+      narrate('The Monster Bank branch stands by the harbor, the one you passed on the way in from the gate, and a broad-shouldered Mankind in an apron waves you in.', { beat: 0 }),
+      line('brokerVoss', 'Broker Voss', 'Trainer! First time at the Monster Bank? Come in, come in. I am Broker Voss, and this is my branch.', { beat: 0 }),
+      line('player', 'You', 'What does the bank do, exactly?', { beat: 0 }),
+      line('brokerVoss', 'Broker Voss', 'The Monster Bank keeps your Wildlife safe. You store Wildlife here, you train them here, you pick your team of six here.', { beat: 1 }),
+      line('brokerVoss', 'Broker Voss', 'Think of it like a daycare and a bank in one building. Your Wildlife rest, grow, and wait for you, and you take them out when you need them.', { beat: 1 }),
+      line('brokerVoss', 'Broker Voss', 'There is a branch in every town and a post in every village. Same rules everywhere. The bank is the Monster Bank, never Wild Bank. Remember that and we will get along.', { beat: 1 }),
+      line('brokerVoss', 'Broker Voss', 'The roster holds 500 Wildlife, and the deploy team holds 6. Pick your six here, and the rest wait in the pens, safe and warm.', { beat: 1 }),
+      line('brokerVoss', 'Broker Voss', 'I buy Wildlife too. Three sales a day, no more. I pay in Crests at once, and a sold Wildlife is gone forever. No buyback, no reclaim.', { beat: 1 }),
+      line('player', 'You', 'Gone forever? Even the rare ones?', { beat: 1 }),
+      line('brokerVoss', 'Broker Voss', 'Even the rare ones. Starters and story Wildlife are never for sale, and I do not buy Common Wildlife at all. A Wildlife on your deploy team must come off the team before I can buy it.', { beat: 1 }),
+      line('brokerVoss', 'Broker Voss', 'Every sale needs two confirms, and the price is set by rarity, Stage, level, variant, and fusion. The wallet holds 1,000,000 Cr at most, so spend first if your purse is full.', { beat: 1 }),
+      line('player', 'You', 'And the team? How many can I carry?', { beat: 2 }),
+      line('brokerVoss', 'Broker Voss', 'Six on your team, trainer. The rest wait here, safe and warm. Now go on. The harbor is waiting, and so is your future.', { beat: 2 }),
+      narrate('The Monster Bank is explained. Your Wildlife has a home on the road now, in every town you reach.', { beat: 2 })
     ],
+    /* V114: Broker Voss staged in his own branch, existing art only:
+     * his overworld sheet on the wide beats, his portrait on the
+     * close up. This is story-scene staging, not the bank interior
+     * rebuild. */
+    staging: {
+      sceneId: 'monster_bank_stop',
+      beats: [
+        {
+          id: 'the_counter',
+          title: 'The Monster Bank',
+          background: asset('bg_hall.png'),
+          sprites: [
+            { img: asset('ow_townsfolk_a.png'), x: 28, y: 110, w: 40, h: 40, label: 'Trainer' },
+            { img: asset('ow_voss.png'), x: 104, y: 60, w: 48, h: 48, label: 'Broker Voss' },
+            { img: asset('ow_townsfolk_b.png'), x: 188, y: 110, w: 40, h: 40, label: 'Trainer' }
+          ],
+          fx: [],
+          note: 'Broker Voss waves you into the Monster Bank branch.'
+        },
+        {
+          id: 'broker_voss',
+          title: 'Broker Voss',
+          background: asset('bg_hall.png'),
+          shot: 'close',
+          sprites: [
+            { img: asset('p_voss.png'), x: 88, y: 44, w: 80, h: 80, label: 'Broker Voss' }
+          ],
+          fx: [],
+          note: 'Broker Voss explains the bank, the roster, and the sales.'
+        },
+        {
+          id: 'the_pens',
+          title: 'Safe and Warm',
+          background: asset('bg_hall.png'),
+          motion: { pan: 'in', mood: 'water' },
+          sprites: [
+            { img: asset('ow_voss.png'), x: 36, y: 72, w: 64, h: 64, label: 'Broker Voss', bob: 2 },
+            { sprite: 'hatchedWildlife', x: 156, y: 80, w: 56, h: 56, label: 'Your Wildlife', bob: 2 }
+          ],
+          fx: ['sparkle'],
+          fxAt: { x: 128, y: 100 },
+          note: 'Six on the team, the rest wait in the pens, safe and warm.'
+        }
+      ]
+    },
     onEnter: 'unlockMonsterBank',
     next: 'saltquay_arc_meeting'
   });
@@ -2193,12 +2318,15 @@
   /* V39 FIX BATCH (M2): one staged meeting per bloodline. Each arc
    * meeting gets its own harbor picture (bg_arc_<id>.png) and three
    * beats: the Bondkin waiting at the harbor wall, the close up, and
-   * the two partners together. The Elf meeting keeps its fullscreen
-   * video and gets no staging, so its clip is untouched. */
+   * the two partners together. V114: the Elf meeting gets the same
+   * three-beat treatment. It has no bg_arc_elf.png, so its beats use
+   * the shared harbor picture, and its two clips ride on the beats
+   * the way Harefolk's road clips do, so the gate and market-square
+   * clips still play. */
   function buildArcMeetingStaging(bloodline) {
     var name = NAMES_DRAFT.arcBondkin[bloodline.id];
-    var bg = asset('bg_arc_' + bloodline.id + '.png');
-    return {
+    var bg = (bloodline.id === 'elf') ? asset('bg_harbor.png') : asset('bg_arc_' + bloodline.id + '.png');
+    var staging = {
       sceneId: 'saltquay_arc_meeting_' + bloodline.id,
       beats: [
         {
@@ -2210,7 +2338,7 @@
             { img: asset('g_' + bloodline.id + '.png'), x: 88, y: 56, w: 80, h: 80, label: name, bob: 2 }
           ],
           fx: [],
-          note: 'A Bondkin waiting by the harbor wall like it has been waiting all year.'
+          note: 'A Bondkin waiting by the harbor wall, patient as the tide.'
         },
         {
           id: 'bondkin_close',
@@ -2238,6 +2366,25 @@
         }
       ]
     };
+    /* V81 E-20: Harefolk Palebranch Runner road beats, from the
+     * finished watch catalog only. First beat is the canal road at
+     * dawn (world-042), second beat is the towpath itself
+     * (world-044), arrival beat is Reedbridge town at the road end
+     * (world-050). Other bloodlines keep their plain beats. */
+    if (bloodline.id === 'harefolk') {
+      staging.beats[0].video = asset('video/cs-harefolk-canal-road.mp4');
+      staging.beats[1].video = asset('video/cs-reedbridge-towpath.mp4');
+      staging.beats[2].video = asset('video/cs-reedbridge-town.mp4');
+    }
+    /* V114: the Elf clips ride on the beats, same pattern as
+     * Harefolk. Beat 0 keeps the market-square clip (the old line-0
+     * video), beat 1 keeps the gate clip (the old scene video), beat
+     * 2 has no video and falls back to the harbor picture pan. */
+    if (bloodline.id === 'elf') {
+      staging.beats[0].video = asset('video/cs-saltquay-market-square.mp4');
+      staging.beats[1].video = asset('video/cs-elf-gate.mp4');
+    }
+    return staging;
   }
 
   function buildArcMeetingScene(bloodline) {
@@ -2251,9 +2398,9 @@
       background: asset('bg_harbor.png'),
       bloodline: bloodline.id,
       lines: [
-        narrate('Saltquay. The harbor gate at dawn. Gulls, salt air, and a Bondkin waiting by the harbor wall like it has been waiting all year.', { beat: 0 }),
+        narrate('Saltquay. The harbor gate at dawn. Gulls, salt air, and a Bondkin waiting by the harbor wall like it has been waiting for you.', { beat: 0 }),
         line('bondkin', name + ' of the ' + bloodline.name, bloodline.greeting, { beat: 1 }),
-        line('player', 'You', 'You are ' + articleFor(bloodline.name) + ' ' + bloodline.name + ' Bondkin. My starter bloodline. I picked it at creation, a year ago, before I even knew your name.', { beat: 0 }),
+        line('player', 'You', 'You are ' + articleFor(bloodline.name) + ' ' + bloodline.name + ' Bondkin. My starter bloodline. I picked it at creation, before I even knew your name.', { beat: 0 }),
         line('bondkin', name + ' of the ' + bloodline.name, 'And I have been waiting for the trainer who picked us. The ' + bloodline.name + ' arc starts here, with you. I am ' + name + '.', { beat: 1 }),
         narrate('In Saltquay you meet the arc Bondkin, the Bondkin of the starter bloodline picked at creation. The arc opening plays in Saltquay, and the arc Bondkin joins as the arc partner.', { beat: 2 }),
         line('bondkin', name + ' of the ' + bloodline.name, 'Your Wildlife is brave, but it is young, and the road ahead is not. Walk with me. Fight beside me. Let me lend a hand.', { beat: 1 }),
@@ -2262,15 +2409,28 @@
       portraitOverride: { bondkin: PORTRAITS[portraitKey] || bloodline.portrait },
       next: 'saltquay_first_grid_' + bloodline.id
     };
-    /* V34: only the Elf meeting gets a video. The gate stands
+    /* V34: the Elf meeting gets a scene video. The gate stands
      * behind them per the prompt, and cs-elf-gate.mp4 is that
-     * gate. V39 (M2): the other four meetings get their own harbor
-     * picture and staging instead of the shared inset. */
-    if (bloodline.id === 'elf') { scene.video = asset('video/cs-elf-gate.mp4'); }
+     * gate. V39 (M2): the meetings get their own harbor picture
+     * and staging instead of the shared inset. V81 E-20: the
+     * Harefolk meeting carries its road clips on its staging
+     * beats (see buildArcMeetingStaging). V114: the Elf meeting
+     * gets staging too, with its clips riding on the beats. The
+     * scene video and line-0 video stay set as the fallback: the
+     * staged branch ignores them while every line carries a beat,
+     * and a line without a beat would fall back to the gate clip. */
+    if (bloodline.id === 'elf') {
+      scene.video = asset('video/cs-elf-gate.mp4');
+      /* V81 E-20: world-003, the market-square half of the Elf
+       * Wanderer's Choice, as a line video on the first line only.
+       * A line video beats the scene video for that line only, so
+       * cs-elf-gate still plays on the other lines. */
+      scene.lines[0].video = asset('video/cs-saltquay-market-square.mp4');
+    }
     else {
       scene.background = asset('bg_arc_' + bloodline.id + '.png');
-      scene.staging = buildArcMeetingStaging(bloodline);
     }
+    scene.staging = buildArcMeetingStaging(bloodline);
     return scene;
   }
 
@@ -2376,8 +2536,28 @@
       return 'saltquay_arc_meeting_' + String(state.starterBloodline || 'elf').toLowerCase();
     },
     lines: [
-      narrate('Saltquay, at the harbor gate at dawn. You are Mankind level 5 on arrival. Your arc Bondkin is waiting.')
+      narrate('Saltquay, at the harbor gate at dawn. You are Mankind level 5 on arrival. Your arc Bondkin is waiting.', { beat: 0 })
     ],
+    /* V114: the router beat stages the arc Bondkin waiting at the
+     * gate, so the meeting opens on a sprite instead of an empty
+     * dock. The runtime arcBondkin sprite resolves to the starter
+     * bloodline's grid art (g_<bloodline>.png). */
+    staging: {
+      sceneId: 'saltquay_arc_meeting',
+      beats: [
+        {
+          id: 'arc_bondkin_waits',
+          title: 'The Harbor Gate',
+          background: asset('bg_harbor.png'),
+          motion: { pan: 'left', mood: 'water' },
+          sprites: [
+            { sprite: 'arcBondkin', x: 88, y: 56, w: 80, h: 80, label: 'Your Arc Bondkin', bob: 2 }
+          ],
+          fx: [],
+          note: 'Your arc Bondkin is waiting at the harbor gate.'
+        }
+      ]
+    },
     next: 'party_screen'
   });
 
@@ -2449,15 +2629,60 @@
     location: 'Saltquay guild job board',
     background: asset('bg_hall.png'),
     lines: [
-      narrate('You set off from the 14th world to train and work at taking the 1 million quest, and the training and work on the road down is what prepares you to take it here. This is when you train and do missions and travel.'),
-      narrate('Then you hear it. People are going on a mission to take down a 13 member. And it is the same man that defeated you.'),
-      line('player', 'You', 'The job board. First card. Let me see it.'),
-      narrate('The game starts out insane because the first mission quest on the guild job board is to take down a 13 member, and the gold is 1,000,000 Cr.'),
-      line('guildClerk', 'Guild Clerk Petra', 'Read it out loud, trainer. So the whole hall hears it.'),
-      line('player', 'You', 'Main Mission 1. Takedown of Maren Saltwright. Reward: 1,000,000 Cr.'),
-      narrate('Silence in the hall. Then every head turns toward you. They all remember the defense line. They all remember the year of waiting.'),
-      line('player', 'You', 'It is him. The same man that defeated me in the cold open. I am taking this mission.')
+      narrate('You set off from the 14th world to train and work at taking the 1 million quest, and the training and work on the road down is what prepares you to take it here. This is when you train and do missions and travel.', { beat: 0 }),
+      narrate('Then you hear it. People are going on a mission to take down a 13 member. And it is the same man that defeated you.', { beat: 0 }),
+      line('player', 'You', 'The job board. First card. Let me see it.', { beat: 0 }),
+      narrate('The game starts out insane because the first mission quest on the guild job board is to take down a 13 member, and the gold is 1,000,000 Cr.', { beat: 1 }),
+      line('guildClerk', 'Guild Clerk Petra', 'Read it out loud, trainer. So the whole hall hears it.', { beat: 1 }),
+      line('player', 'You', 'Main Mission 1. Takedown of Maren Saltwright. Reward: 1,000,000 Cr.', { beat: 1 }),
+      narrate('Silence in the hall. Then every head turns toward you. They all remember the defense line. They all remember the year of waiting.', { beat: 2 }),
+      line('player', 'You', 'It is him. The same man that defeated me in the cold open. I am taking this mission.', { beat: 2 })
     ],
+    /* V114: the board, the card, and Petra staged with existing art
+     * only. Beat 0 is the hall and Petra at the board, beat 1 is the
+     * card itself, Maren in close up, beat 2 is Petra reading the
+     * hall. The DS mission card still opens through showDialogue
+     * wherever that path runs; this staging covers the story lines
+     * themselves, which play as text over the hall. */
+    staging: {
+      sceneId: 'job_board_mm1',
+      beats: [
+        {
+          id: 'the_board',
+          title: 'The Guild Job Board',
+          background: asset('bg_hall.png'),
+          sprites: [
+            { img: asset('ow_townsfolk_a.png'), x: 28, y: 110, w: 40, h: 40, label: 'Trainer' },
+            { img: asset('p_guild_clerk.png'), x: 104, y: 60, w: 48, h: 48, label: 'Guild Clerk Petra' },
+            { img: asset('ow_townsfolk_b.png'), x: 188, y: 110, w: 40, h: 40, label: 'Trainer' }
+          ],
+          fx: [],
+          note: 'Petra at the guild job board, the first card waiting.'
+        },
+        {
+          id: 'the_card',
+          title: 'Main Mission 1',
+          background: asset('bg_hall.png'),
+          shot: 'close',
+          sprites: [
+            { img: asset('b_maren_front.png'), x: 88, y: 44, w: 80, h: 80, label: 'Maren Saltwright' }
+          ],
+          fx: [],
+          note: 'The gold-ink card: Takedown of Maren Saltwright, 1,000,000 Cr.'
+        },
+        {
+          id: 'petra_reads',
+          title: 'Read It Out Loud',
+          background: asset('bg_hall.png'),
+          shot: 'close',
+          sprites: [
+            { img: asset('p_guild_clerk.png'), x: 88, y: 44, w: 80, h: 80, label: 'Guild Clerk Petra' }
+          ],
+          fx: [],
+          note: 'Petra has the whole hall hear it. Silence, then every head turns.'
+        }
+      ]
+    },
     jobBoardCard: MAIN_MISSION_1,
     onEnter: 'viewMainMission1Card',
     choice: choice('Take Main Mission 1?', [
@@ -2466,6 +2691,126 @@
     ]),
     onChoose: 'chooseMainMission1',
     next: 'mm1_accept'
+  });
+
+  /* V65 H2: the decline path. Walking away from Main Mission 1 used
+   * to end in silence: the card closed, the chain stopped, and no
+   * line ever said the mission stays posted. Petra answers here, the
+   * mission stays on the board, and the scene ends with next null so
+   * the story runner returns to the Saltquay overworld field. The
+   * guild door re-fires job_board_mm1 while the mission is unaccepted,
+   * so the player can come back and take it. */
+  defineScene({
+    id: 'job_board_mm1_decline',
+    chapter: 9,
+    title: 'Main Mission 1: Not Yet',
+    location: 'Saltquay guild hall',
+    background: asset('bg_hall.png'),
+    lines: [
+      line('guildClerk', 'Guild Clerk Petra', 'Then it stays on the board, trainer. The card is not going anywhere.', { beat: 0 }),
+      line('player', 'You', 'I need more time. He beat me once, and I will not walk into that hall unready.', { beat: 1 }),
+      line('guildClerk', 'Guild Clerk Petra', 'Good. Main Mission 1 is yours whenever you are ready. Take your time. Train first, sharpen your team, and come back when the hall feels smaller.', { beat: 0 }),
+      line('player', 'You', 'I will be back for it. I promise you that.', { beat: 1 }),
+      line('guildClerk', 'Guild Clerk Petra', 'A hunter who knows when to wait is a hunter who comes home. The board will be here.', { beat: 0 }),
+      narrate('Main Mission 1 stays posted on the board. You step back out into Saltquay.', { beat: 2 })
+    ],
+    next: null
+  });
+
+  /* V112 RIDING: First Ride. The Guildmaster offers the riding
+   * lesson at the guild hall door after Trial Battle 1 is won.
+   * Accept sets firstRideAccepted; the X menu Ride entry then
+   * mounts the lead monster, and 10 ridden tiles complete the
+   * mission from the overworld counter. Decline ends the scene
+   * with nothing set, so the offer repeats on the next facing.
+   * Next is null, so the runner returns to the Saltquay field. */
+  defineScene({
+    id: 'first_ride_offer',
+    chapter: 9,
+    title: 'First Ride: The Guildmaster Offers a Lesson',
+    location: 'Saltquay guild hall',
+    background: asset('bg_hall.png'),
+    lines: [
+      line('guildmaster', 'Guildmaster Bram Hollis', 'Trial winner. You walk everywhere on your own two feet, and your partner walks behind you. There is a better way to travel.'),
+      line('guildmaster', 'Guildmaster Bram Hollis', 'Let me teach you to ride. Your lead monster will carry you, and you will cross the roads at a run. One lesson, then the road is yours.'),
+      line('player', 'You', 'Ride my partner? Show me how it is done.')
+    ],
+    choice: choice('Take the riding lesson?', [
+      { id: 'accept', label: 'Accept the lesson' },
+      { id: 'decline', label: 'Not yet' }
+    ]),
+    onChoose: 'chooseFirstRide',
+    next: null
+  });
+
+  /* V83 SKY GALLEON, FIRST DEPARTURE. Player-triggered from the
+   * Saltquay sky dock (harbor front row 12) after Trial Battle 1
+   * is won, once, via the skyGalleonDeparture trigger. The clip
+   * cs-sky-galleon-departure.mp4 is a DOCK ESTABLISHING SHOT only
+   * (world-011, clear dawn: wooden dock, pulley rigs, lanterns,
+   * crates, town and harbor below in mist). It shows no Galleon,
+   * no white and gold sails, and no departure. So the clip plays
+   * fullscreen on beat 0 under the two dock lines, which describe
+   * only what the footage shows, and the DEPARTURE itself is
+   * staged by the engine on beats 1 and 2: letterbox, slow pull
+   * back, title card, and narration. No line ever says the video
+   * shows the Galleon departing. Next is null, so the story runner
+   * returns to the Saltquay overworld field, like the MM1 decline. */
+  var SKY_GALLEON_DEPARTURE_STAGING = {
+    sceneId: 'sky_galleon_departure',
+    beats: [
+      {
+        id: 'sky_dock_dawn',
+        title: 'The Sky Dock at Dawn',
+        background: asset('bg_harbor.png'),
+        video: asset('video/cs-sky-galleon-departure.mp4'),
+        motion: { pan: 'right', mood: 'water' },
+        sprites: [],
+        fx: [],
+        note: 'The sky dock at clear dawn. The clip is the dock itself, empty and waiting.'
+      },
+      {
+        id: 'the_word_given',
+        title: 'The Word Is Given',
+        background: asset('bg_harbor.png'),
+        motion: { pan: 'up', mood: 'water' },
+        camera: { zoom: 1.12, zoomDur: 1200, letterbox: true },
+        card: { title: 'THE SKY GALLEON', sub: 'First departure', holdMs: 1500 },
+        sprites: [],
+        fx: [],
+        note: 'The horns sound from the guild hall. The departure is staged here, not in the clip.'
+      },
+      {
+        id: 'into_the_sky',
+        title: 'Into the Open Sky',
+        background: asset('bg_harbor.png'),
+        motion: { pan: 'up', mood: 'water' },
+        camera: { zoom: 0.8, zoomDur: 2500, letterbox: true },
+        sprites: [],
+        fx: [],
+        note: 'Slow pull back as the Galleon climbs past the lanterns into the open sky.'
+      }
+    ]
+  };
+
+  defineScene({
+    id: 'sky_galleon_departure',
+    chapter: 9,
+    title: 'The Sky Galleon: First Departure',
+    location: 'Saltquay, the sky dock at dawn',
+    background: asset('bg_harbor.png'),
+    video: asset('video/cs-sky-galleon-departure.mp4'),
+    staging: SKY_GALLEON_DEPARTURE_STAGING,
+    onEnter: 'markSkyGalleonDeparted',
+    lines: [
+      narrate('Dawn over Saltquay harbor. The sky dock stands ready at first light: pulley rigs, lanterns still lit, crates lashed down, and the town asleep below in the mist.', { beat: 0 }),
+      narrate('This is the dock the Sky Galleon leaves from. It stands empty now, the rigs waiting, the lanterns burning low, the harbor holding its breath.', { beat: 0 }),
+      narrate('Then the horns sound from the guild hall. King Malachar Duskspire has given the word, and the Sky Galleon rises from the dock.', { beat: 1 }),
+      narrate('White and gold sails catch the dawn. The Galleon climbs past the lanterns, past the rooftops, into the open sky.', { beat: 2 }),
+      line('player', 'You', 'There it goes. The first Galleon out of Saltquay in years, and I am standing here watching it leave.', { beat: 2 }),
+      narrate('The dock stands empty again, and the sky feels bigger for it. Whatever waits past the harbor, the road to it starts here.', { beat: 2 })
+    ],
+    next: null
   });
 
   /* V39 FIX BATCH (L4): Trial Battle 1 gets a real intro staging.
@@ -2552,6 +2897,81 @@
     next: null
   });
 
+  /* V84 E-31 CUTSCENE REPLAYS. One scene per wired clip, built
+   * from the CUTSCENE_LOG catalog above: the clip plays fullscreen
+   * under one factual caption line, then next null returns to the
+   * overworld field, like the MM1 decline scene. No staging, so
+   * the engine draws the scene video fullscreen (story screen
+   * branch for a scene with a video and no staging). No new
+   * cutscene is added anywhere: these replay clips the player
+   * already saw. The Grimoire opens them through the engine story
+   * screen, and playScene records the clip as seen again, which
+   * is idempotent. None of these scenes are in STORY_ORDER: they
+   * are never part of the story chain, only the logbook. */
+  function defineCutsceneReplay(clip, chapter, title, location, background, caption) {
+    return defineScene({
+      id: 'cutscene_replay_' + clip.replace(/\.mp4$/, ''),
+      chapter: chapter,
+      title: 'Cutscene Replay: ' + title,
+      location: location,
+      background: asset(background),
+      video: asset('video/' + clip),
+      lines: [narrate(caption)],
+      next: null
+    });
+  }
+  defineCutsceneReplay('cs-cold-open-defense.mp4', 1, 'The Defense Line Falls', 'The Realm Map, the defense line', 'bg_hall.png', 'Maren Saltwright stands alone against the whole defense line. You fight anyway.');
+  defineCutsceneReplay('cs-cold-open-farewell.mp4', 1, 'I Will Return in One Year', 'The Realm Map, the defense line', 'bg_hall.png', 'Maren Saltwright is gone. The sky closes behind him like a door. One year later.');
+  defineCutsceneReplay('cs-creation.mp4', 2, 'One Year Later: Creation', 'The 14th world', 'bg_mountain.png', 'A year has passed since the cold open. Now you choose who you are.');
+  defineCutsceneReplay('cs-mountain-road-ghoul.mp4', 2, 'The Ghoul and the Kind Wisp', 'The mountain road, the 14th world', 'bg_mountain.png', 'A Ghoul steps onto the road. A kind Wisp drives it off and drops a bag with 3 eggs.');
+  defineCutsceneReplay('cs-gate-seal.mp4', 4, 'The Gatehollow Gate Seals', 'The Gatehollow Gate, the 14th world', 'map_gatehollow.png', 'You step through the Gatehollow Gate. Behind you, stone grinds on stone, and the gate seals.');
+  defineCutsceneReplay('cs-gate-seal-dreamrest.mp4', 4, 'The Dreamrest Gate Seals', 'The Dreamrest Gate, the 14th world', 'map_dreamrest.png', 'You step through the Dreamrest Gate. Behind you, stone grinds on stone, and the gate seals.');
+  defineCutsceneReplay('cs-pilgrim-road-walk.mp4', 4, 'The Pilgrim Road Walk', 'The pilgrim road, Gatehollow Gate to Cragfall', 'map_road.png', 'The pilgrim road runs straight and steep, south toward Cragfall. One road, one direction, no way back.');
+  defineCutsceneReplay('cs-cragfall-ahead.mp4', 4, 'Cragfall Lies Ahead', 'The pilgrim road, Gatehollow Gate to Cragfall', 'map_road.png', 'Cragfall lies ahead, then Saltquay harbor. The training on this road prepares you for Main Mission 1.');
+  defineCutsceneReplay('cs-cragfall-above-emberdeep.mp4', 5, 'Emberdeep Above', 'Emberdeep, the Realm Map', 'bg_emberdeep.png', 'Emberdeep, a dark underground hideout. Hood up, head down. The polar faction hunts Solar down here.');
+  defineCutsceneReplay('cs-solar-opening-well-mouth.mp4', 5, 'The Well Mouth', 'Emberdeep, the Realm Map', 'bg_emberdeep.png', 'The Well Mouth, the dry stone well behind the fallen shrine.');
+  defineCutsceneReplay('cs-saltquay-arrival.mp4', 6, 'Saltquay at Dawn', 'Saltquay, the harbor gate at dawn', 'bg_harbor.png', 'Saltquay harbor gate, at dawn. Mankind level 5. Gulls, salt air, and the harbor spread out below the gate.');
+  defineCutsceneReplay('cs-guild-hall.mp4', 6, 'The Guild Hall', 'Saltquay guild hall steps', 'bg_harbor.png', 'The guild hall steps. A posted copy of the job board hangs by the door. Main Mission 1 sits there in gold ink.');
+  defineCutsceneReplay('cs-harefolk-canal-road.mp4', 8, 'The Canal Road at Dawn', 'Saltquay, the harbor', 'bg_arc_harefolk.png', 'The canal road at dawn, on the way to the Harefolk arc meeting in Saltquay.');
+  defineCutsceneReplay('cs-reedbridge-towpath.mp4', 8, 'The Reedbridge Towpath', 'Saltquay, the harbor', 'bg_arc_harefolk.png', 'The towpath itself, on the way to the Harefolk arc meeting in Saltquay.');
+  defineCutsceneReplay('cs-reedbridge-town.mp4', 8, 'Reedbridge Town', 'Saltquay, the harbor', 'bg_arc_harefolk.png', 'Reedbridge town at the road end, where the Harefolk arc meeting arrives.');
+  defineCutsceneReplay('cs-elf-gate.mp4', 8, 'The Elf Gate', 'Saltquay, the harbor', 'bg_harbor.png', 'The Elf arc meeting in Saltquay. The gate stands behind them.');
+  defineCutsceneReplay('cs-saltquay-market-square.mp4', 8, 'The Market Square', 'Saltquay, the harbor', 'bg_harbor.png', 'Saltquay. The harbor gate at dawn. Gulls, salt air, and a Bondkin waiting by the harbor wall.');
+  defineCutsceneReplay('cs-sky-galleon-departure.mp4', 9, 'The Sky Galleon Departs', 'Saltquay, the sky dock at dawn', 'bg_harbor.png', 'Dawn over Saltquay harbor. The sky dock stands ready at first light, and the Sky Galleon rises from it.');
+
+  /* V84 E-31 PROGRESSION: the morning after Trial Battle 1. The
+   * designed rescue of the Realm Map (new-game.md: beating Maren
+   * opens the sky lane and ends the harbor tax, the harbor opens,
+   * the tax collectors leave the quay gates, and the market prices
+   * fall the next morning), carried in dialogue at the guild door.
+   * The price fall is real: the Saltquay Market sells at the
+   * tax-lift prices once mainMission1Complete is set. The pen
+   * break is the trial stakes from mm1_accept: the harbor Hollow
+   * pen breaks and the forced Hollow Wildlife are free of collar
+   * control. The sky lane to Vexhall is open and charted; the
+   * crossing itself needs a World 2 map, which is a bigger build
+   * and is flagged, not built here. Plays once, from the guild
+   * door after the trial win; after that the guildDone dialogue
+   * answers, as before. Next is null, so the runner returns to
+   * the Saltquay field. */
+  defineScene({
+    id: 'guild_tax_lift',
+    chapter: 9,
+    title: 'The Morning After: The Harbor Tax Is Gone',
+    location: 'Saltquay guild hall',
+    background: asset('bg_hall.png'),
+    onEnter: 'markTaxLiftSeen',
+    lines: [
+      line('guildClerk', 'Guild Clerk Petra', 'Morning, trial winner. The harbor woke up different today. Come and hear it.'),
+      line('guildmaster', 'Guildmaster Bram Hollis', 'Maren taxed every crate that crossed this quay, and his collectors stood at the gates. They are gone. The gates stand open.'),
+      line('guildmaster', 'Guildmaster Bram Hollis', 'The harbor is open, and the market prices fell this morning. The Saltquay Market sells cheaper now, because the tax is gone.'),
+      line('guildClerk', 'Guild Clerk Petra', 'The pen under the harbor is broken too. The forced Hollow Wildlife are free of the collars now.'),
+      line('guildmaster', 'Guildmaster Bram Hollis', 'And the first sky lane is open. The road to Vexhall is charted, and the Galleon road runs from the sky dock. Saltquay is your home base now, and the far worlds are next.'),
+      line('player', 'You', 'Then the work starts here. Cheaper goods, an open harbor, and a sky lane. I will take the road when it is time.')
+    ],
+    next: null
+  });
+
   /* ------------------------------------------------------------------ */
   /* Story order. Cold open first, then creation, school, grad, road,   */
   /* prologue, Saltquay road, Monster Bank, Saltquay arc, Main Mission 1. */
@@ -2587,12 +3007,15 @@
     'prologue_proofs_solar',
     'prologue_proofs_polar',
     'road_to_saltquay',
+    'road_to_saltquay_second',
+    'road_to_saltquay_third',
     'saltquay_arrival',
     'saltquay_guild_board_sighting',
     'monster_bank_stop',
     'saltquay_arc_meeting',
     'party_screen',
     'job_board_mm1',
+    'job_board_mm1_decline',
     'mm1_accept'
   ];
 
@@ -2661,6 +3084,13 @@
     },
     setPrologueLevel5: function (state) {
       state.flags.prologueLevel = PROLOGUE_ARRIVAL_LEVEL;
+      /* V80 E-13: the Saltquay Proof is granted here, in the prologue
+       * proof scenes. The warden hands the sealed proof to the player
+       * in the lines above, so the road Mirelle line telling the
+       * player to keep it safe is true from here on. Both proof
+       * scenes share this onEnter hook, so one assignment covers
+       * Solar and Polar. */
+      state.flags.saltquayProof = true;
       // V43 FIXES: the trainer card reads trainer.level, and nothing
       // ever set it, so the card said Lv 1 against the story level 5.
       if (state.trainer) state.trainer.level = PROLOGUE_ARRIVAL_LEVEL;
@@ -2711,6 +3141,18 @@
         bloodline: bloodlineById(bloodId).name,
         totem: bloodlineById(bloodId).totem
       };
+      /* V77 STORAGE: five Bondkin at most in the party, ten partners
+       * in all. The build holds one arc Bondkin, so this guard is
+       * forward-looking only; when it trips, the ask stays open and
+       * the trial re-recruit path can try again later. */
+      var bondkinCount = 0;
+      for (var bi = 0; bi < state.party.length; bi++) {
+        if (state.party[bi] && String(state.party[bi].kind || '').toLowerCase() === 'bondkin') { bondkinCount++; }
+      }
+      if (bondkinCount >= 5 || state.party.length >= 10) {
+        state.flags.arcBondkinAsked = true;
+        return state;
+      }
       if (state.party.length === 0) {
         state.party = [wildlife, bondkin];
       } else {
@@ -2761,6 +3203,18 @@
           bloodline: bloodlineById(bloodId).name,
           totem: bloodlineById(bloodId).totem
         };
+        /* V77 STORAGE: the engine adder above already enforces the
+         * five-Bondkin cap and returns false when full, so the
+         * fallback must not push past it either. */
+        var bkCount = 0;
+        for (var bki = 0; bki < state.party.length; bki++) {
+          if (state.party[bki] && String(state.party[bki].kind || '').toLowerCase() === 'bondkin') { bkCount++; }
+        }
+        if (bkCount >= 5 || state.party.length >= 10) {
+          state.flags.arcBondkinAsked = true;
+          state.flags.trialJoinPending = false;
+          return state;
+        }
         state.party.push(bondkin);
       }
       state.flags.arcBondkinAsked = true;
@@ -2788,6 +3242,16 @@
       state.flags.mainMission1Declined = true;
       return state;
     },
+    /* V112 RIDING: First Ride acceptance. Accept opens the Ride
+     * menu entry; decline sets nothing, so the guild door offers
+     * the lesson again on the next facing. */
+    chooseFirstRide: function (state, choiceId) {
+      state.flags = state.flags || {};
+      if (choiceId === 'accept') {
+        state.flags.firstRideAccepted = true;
+      }
+      return state;
+    },
     sealGate: function (state) {
       state.flags.gateSealed = true;
       state.flags.gateSealSeen = true;
@@ -2797,19 +3261,85 @@
       state.flags.roadWalkDone = true;
       return state;
     },
+    /* V80 E-07: road gauntlet progress. Each road scene's onEnter
+     * records the previous battle won, because the engine runs a
+     * scene's battles with no per-battle win hook: reaching the
+     * second scene proves the first battle was won, and reaching
+     * the third proves the second was won. markSaltquayArrival
+     * proves the third was won. roadResumeSceneId reads these
+     * flags to send a player who lost back to the exact battle
+     * they lost. All three hooks are idempotent, so a re-presented
+     * scene re-entering sets the same flag again. */
+    markRoadGauntletStarted: function (state) {
+      state.flags = state.flags || {};
+      if (state.flags.roadGauntletStarted) {
+        state.flags.roadGauntletRetry = true;
+      }
+      state.flags.roadGauntletStarted = true;
+      return state;
+    },
+    markRoadBattle1Won: function (state) {
+      state.flags = state.flags || {};
+      state.flags.roadBattle1Won = true;
+      return state;
+    },
+    markRoadBattle2Won: function (state) {
+      state.flags = state.flags || {};
+      state.flags.roadBattle2Won = true;
+      return state;
+    },
     markSaltquayArrival: function (state) {
       state.flags.saltquayArrived = true;
+      state.flags.roadGauntletWon = true;
       state.flags.prologueLevel = PROLOGUE_ARRIVAL_LEVEL;
       // V43 FIXES: keep trainer.level on the same number as the story.
       if (state.trainer) state.trainer.level = PROLOGUE_ARRIVAL_LEVEL;
+      /* V59 BALANCE: gate rest. The road battle gauntlet leaves the
+       * starter Wildlife hurt, and the first grid is tight enough
+       * that a hurt entry loses (v58: 8/28 and 18/28 HP entries
+       * lost it). Heal the whole party to full here, at the gate,
+       * before the guild board, the bank, the arc meeting, and the
+       * first grid. Exactly once: the saltquayGateRestDone flag
+       * guards any re-entry, and the first-grid defeat retry routes
+       * back to the arc meeting, never to this scene, so the retry
+       * path cannot re-fire it either. Uses the engine heal
+       * (FED13.healPartyFull) when reachable, with a direct party
+       * heal fallback on the state passed in. A loss on the road
+       * already healed the party, so a full party heals to the same
+       * numbers. Nothing else calls this hook, and no other scene
+       * heals: the trial still has its own pre-check and win heal. */
+      try {
+        state.flags = state.flags || {};
+        if (!state.flags.saltquayGateRestDone) {
+          state.flags.saltquayGateRestDone = true;
+          var healedByEngine = false;
+          try {
+            var top = (typeof FED13 !== 'undefined') ? FED13 : null;
+            if (top && typeof top.healPartyFull === 'function') {
+              top.healPartyFull();
+              healedByEngine = true;
+            }
+          } catch (e) { healedByEngine = false; }
+          if (!healedByEngine && state.party) {
+            for (var hi = 0; hi < state.party.length; hi++) {
+              var hp = state.party[hi];
+              if (hp && typeof hp.maxHp === 'number' && hp.maxHp > 0) { hp.hp = hp.maxHp; }
+            }
+            try {
+              var top2 = (typeof FED13 !== 'undefined') ? FED13 : null;
+              if (top2 && typeof top2.saveGame === 'function') { top2.saveGame(); }
+            } catch (e) {}
+          }
+        }
+      } catch (e) { /* gate rest is best effort; the grid still plays */ }
       /* V8 FIX: the story chain never walks the overworld maps, so
        * the overworld module is still sitting on the home town map
        * when this scene plays. Move it to Saltquay now, at the
        * moment the story says the player arrives, so a chain end
        * (Trial Battle 1 win) resumes in Saltquay instead of
        * dropping the player back in the sealed home town. A
-       * Trial Battle 1 loss now returns home to Gatehollow
-       * instead (V21 returnHomeAfterTrialLoss). The
+       * Trial Battle 1 loss now returns to Saltquay instead
+       * (V131 returnToSaltquayAfterTrialLoss). The
        * flags are set first, so loadMap's own arrival trigger
        * cannot re-fire, and the load is skipped outright when the
        * player walked in on foot and is already on the Saltquay
@@ -2828,34 +3358,61 @@
     },
     markGuildBoardSeen: function (state) {
       state.flags.guildBoardSeen = true;
+      /* V124 FIX 2: the arrival chain runs through the engine, so
+       * the overworld cinematic end that used to resume the clock
+       * never runs and a fresh session stays frozen on morning. The
+       * arrival scene itself is over by the time this next scene
+       * opens, so resume the clock here: the dawn beat played in
+       * morning light, and the clock runs from the guild board on.
+       * Guarded: the story runner also plays scenes with no
+       * overworld attached, and the hook is idempotent, so a
+       * re-presented scene just resumes an already running clock. */
+      try {
+        var ow = (typeof FED13 !== 'undefined' && FED13.overworld) || null;
+        if (ow && typeof ow.resumeClockAfterArrival === 'function') {
+          ow.resumeClockAfterArrival();
+        }
+      } catch (e) { /* clock resume is best effort; Continue covers it */ }
       return state;
     },
-    /* V21 MAREN LOSS RETURN: losing Trial Battle 1 (Main Mission 1)
-     * sends the player home to Gatehollow instead of replaying the
-     * guild hall at once. The party is already healed by the trial
-     * runner before the result screen, so the return is only a
-     * move: the overworld goes to Gatehollow at its start spawn,
-     * the location follows, the flag records the return, and the
-     * save is persisted so the Gatehollow return is the saved
+    /* V83 SKY GALLEON: the first departure plays once. The flag is
+     * set on scene entry, so the dock answers with the done line
+     * after it, and the harbor water line changes with it. */
+    markSkyGalleonDeparted: function (state) {
+      state.flags = state.flags || {};
+      state.flags.skyGalleonDeparted = true;
+      return state;
+    },
+    /* V84 E-31 PROGRESSION: the morning-after guild scene plays
+     * once. The flag is set on scene entry, so the guild door
+     * falls back to the guildDone dialogue after it. */
+    markTaxLiftSeen: function (state) {
+      state.flags = state.flags || {};
+      state.flags.taxLiftSeen = true;
+      return state;
+    },
+    /* V131 TRIAL LOSS RETURN (was V21 MAREN LOSS RETURN): losing
+     * Trial Battle 1 (Main Mission 1) returns the player to
+     * Saltquay instead of replaying the guild hall at once. The
+     * party is already healed by the trial runner before the result
+     * screen, so the return is only a move: the overworld goes to
+     * Saltquay at its start spawn, the location follows, and the
+     * save is persisted so the Saltquay return is the saved
      * position. The load is unconditional: the overworld module's
-     * default mapId is already 'gatehollow' before its first
+     * default mapId is already the home town before its first
      * start, so a guard on the current map would skip the save
      * exactly when the overworld was never started. The retry path
-     * is unchanged: walk back to Saltquay and face the guild door,
-     * which re-fires the Main Mission 1 board scene. V44 FIXED
-     * EDGE: the flag used to be consumed on the first overworld
-     * start after a reload, so a second reload in Gatehollow
-     * bounced the player back to Saltquay under the V8 rule. The
-     * flag now survives reloads until the player leaves the home
-     * set, so a reload and Continue lands in Gatehollow. */
-    returnHomeAfterTrialLoss: function (state) {
+     * is the guild door right there, which re-fires the Main
+     * Mission 1 board scene. The old V21 trialLossReturnedHome
+     * flag is no longer set; overworld.js still honors it on old
+     * saves so they keep working. */
+    returnToSaltquayAfterTrialLoss: function (state) {
       state.flags = state.flags || {};
-      state.flags.trialLossReturnedHome = true;
-      state.location = 'Gatehollow';
+      state.location = 'Saltquay';
       try {
         var ow = (typeof FED13 !== 'undefined' && FED13.overworld) || null;
         if (ow && ow.state) {
-          if (typeof ow.loadMap === 'function') { ow.loadMap('gatehollow'); }
+          if (typeof ow.loadMap === 'function') { ow.loadMap('saltquay'); }
           if (typeof ow.saveGame === 'function') { ow.saveGame(); }
         }
       } catch (e) { /* overworld not ready; the engine branch saves anyway */ }
@@ -2983,11 +3540,16 @@
     }
     if (scene.id === 'job_board_mm1') {
       /* Declining the card ends the board visit. Only an accepted
-       * mission moves on to mm1_accept and Trial Battle 1. */
+       * mission moves on to mm1_accept and Trial Battle 1. A decline
+       * plays the decline scene first (V65 H2): Petra says the card
+       * stays posted, and that scene's next is null, so the runner
+       * returns to the Saltquay overworld field after it. The card
+       * screen's own onDecline also plays the decline scene, so both
+       * decline routes land in the same place. */
       if (state && state.flags && state.flags.mainMission1Accepted) {
         return 'mm1_accept';
       }
-      return null;
+      return 'job_board_mm1_decline';
     }
     if (scene.id === 'mm1_accept') {
       /* V58 S1: a declined ask plus a won trial joins the Bondkin
@@ -3132,6 +3694,21 @@
         if (typeof ln.text === 'string' && ln.text.indexOf('Gatehollow Gate') >= 0) {
           var copy = copyLine(ln);
           copy.text = ln.text.replace(/Gatehollow Gate/g, 'Dreamrest Gate');
+          return copy;
+        }
+        return ln;
+      });
+    }
+    /* V80 E-07: a re-presented first road battle is not the first
+     * battle any more. The retry flag is set by the gauntlet
+     * onEnter hook when the scene opens a second time, so the
+     * first play keeps its lines exactly and only the retry swaps
+     * the first-battle line. */
+    if (scene.id === 'road_to_saltquay' && state.flags && state.flags.roadGauntletRetry) {
+      lines = lines.map(function (ln) {
+        if (typeof ln.text === 'string' && ln.text.indexOf('This is its first battle.') !== -1) {
+          var copy = copyLine(ln);
+          copy.text = ln.text.replace('This is its first battle.', 'Back on the road for another try, rested and ready.');
           return copy;
         }
         return ln;
@@ -3580,6 +4157,11 @@
       copy.portrait = resolvePortrait(ln, scene, state);
       return copy;
     });
+    /* V84 E-31: the scene is playing, so its clips count as seen.
+     * Covers every chained scene the trigger hook never sees: cold
+     * open, creation, road down, prologue, road to Saltquay, and
+     * every scene the engine story runner plays through here. */
+    recordSceneCutscenes(scene, lines, state);
     var show = display;
     if (!show && FED13.engine && typeof FED13.engine.showDialogue === 'function') {
       show = FED13.engine.showDialogue;
@@ -3852,6 +4434,210 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* V84 E-31 CUTSCENE LOGBOOK. The Grimoire records every cutscene   */
+  /* clip the player has seen, one entry per clip, with a factual     */
+  /* summary and a replay scene. 18 clips are wired in the build.     */
+  /* Summaries come from the scene text where each clip plays; no     */
+  /* plot is invented. The seen set lives in state.flags              */
+  /* .cutscenesSeen, keyed by clip file name, so it persists through  */
+  /* the engine save like every other flag. Recording is idempotent:  */
+  /* playScene records a scene when it plays, triggerSceneId records  */
+  /* a trigger scene when it resolves, and a replay records itself.   */
+  /* ------------------------------------------------------------------ */
+
+  var CUTSCENE_LOG = [
+    { clip: 'cs-cold-open-defense.mp4', title: 'The Defense Line Falls', scene: 'cold_open_defense', background: 'bg_hall.png', replay: 'cutscene_replay_cs-cold-open-defense',
+      caption: 'Maren Saltwright stands alone against the whole defense line. You fight anyway.',
+      summary: [
+        'Maren Saltwright appears on the defense line. One of the 13, Pisces.',
+        'The defense line is scattered. One defender stands and holds it.',
+        'Maren laughs and says: Come at me, then. You fight anyway.',
+        'The fight is a scripted loss. On turn 3 Maren wins, no matter what.'
+      ] },
+    { clip: 'cs-cold-open-farewell.mp4', title: 'I Will Return in One Year', scene: 'cold_open_farewell', background: 'bg_hall.png', replay: 'cutscene_replay_cs-cold-open-farewell',
+      caption: 'Maren Saltwright is gone. The sky closes behind him like a door. One year later.',
+      summary: [
+        'Turn 3. Maren does not even look tired. The defense line is broken.',
+        'You are the last one standing, and you cannot stand much longer.',
+        'Maren says he will return in one year, and give you no second chance.',
+        'Maren is gone. One year later, your story begins.'
+      ] },
+    { clip: 'cs-creation.mp4', title: 'One Year Later: Creation', scene: 'creation_intro', background: 'bg_mountain.png', replay: 'cutscene_replay_cs-creation',
+      caption: 'A year has passed since the cold open. Now you choose who you are.',
+      summary: [
+        'The 14th world. Before the darkness came, an oasis, a paradise.',
+        'A year has passed since the cold open. You were only a defender then.',
+        'Now you choose who you are: race, path, class, bloodline, Grimoire.',
+        'The year of waiting is why the first guild mission matters.'
+      ] },
+    { clip: 'cs-mountain-road-ghoul.mp4', title: 'The Ghoul and the Kind Wisp', scene: 'school_road_ghoul', background: 'bg_mountain.png', replay: 'cutscene_replay_cs-mountain-road-ghoul',
+      caption: 'A Ghoul steps onto the road. A kind Wisp drives it off and drops a bag with 3 eggs.',
+      summary: [
+        'The mountain road to school. The trees are too still, the birds quiet.',
+        'A Ghoul steps onto the road. Codex 013. Sera refuses to leave you.',
+        'A kind Wisp rises from the trees, Codex 043, and drives the Ghoul off.',
+        'The Wisp drops a bag. Inside are 3 eggs: Whelp, Puk, and Mandragora.'
+      ] },
+    { clip: 'cs-gate-seal.mp4', title: 'The Gatehollow Gate Seals', scene: 'road_down_gate', background: 'map_gatehollow.png', replay: 'cutscene_replay_cs-gate-seal',
+      caption: 'You step through the Gatehollow Gate. Behind you, stone grinds on stone, and the gate seals.',
+      summary: [
+        'You leave the 14th world on foot, down the pilgrim road.',
+        'One bag. One permit. One small Wildlife in a sling.',
+        'You step through the Gatehollow Gate. Stone grinds on stone behind you.',
+        'The gate seals. It stays sealed until after the Hall of Fame.'
+      ] },
+    { clip: 'cs-gate-seal-dreamrest.mp4', title: 'The Dreamrest Gate Seals', scene: 'road_down_gate', background: 'map_dreamrest.png', replay: 'cutscene_replay_cs-gate-seal-dreamrest',
+      caption: 'You step through the Dreamrest Gate. Behind you, stone grinds on stone, and the gate seals.',
+      summary: [
+        'Polar players leave through the Dreamrest Gate, not Gatehollow.',
+        'One bag. One permit. One small Wildlife in a sling.',
+        'You step through the Dreamrest Gate. Stone grinds on stone behind you.',
+        'The gate seals. It stays sealed until after the Hall of Fame.'
+      ] },
+    { clip: 'cs-pilgrim-road-walk.mp4', title: 'The Pilgrim Road Walk', scene: 'road_down_walk', background: 'map_road.png', replay: 'cutscene_replay_cs-pilgrim-road-walk',
+      caption: 'The pilgrim road runs straight and steep, south toward Cragfall. One road, one direction, no way back.',
+      summary: [
+        'The pilgrim road runs straight and steep, south toward Cragfall.',
+        'Tall grass on both sides. Wild creatures walk in the open here.',
+        'Cragfall first, then Saltquay. One road, one direction, no way back.',
+        'Last slope. Salt wind on the air now. The harbor gate at dawn is close.'
+      ] },
+    { clip: 'cs-cragfall-ahead.mp4', title: 'Cragfall Lies Ahead', scene: 'road_down_walk', background: 'map_road.png', replay: 'cutscene_replay_cs-cragfall-ahead',
+      caption: 'Cragfall lies ahead, then Saltquay harbor. The training on this road prepares you for Main Mission 1.',
+      summary: [
+        'Cragfall lies ahead, then Saltquay harbor.',
+        'The training on this road is what prepares you for Main Mission 1.',
+        'You walk the pilgrim road south, and the last slope is close.',
+        'Salt wind is on the air now. The harbor gate at dawn is close.'
+      ] },
+    { clip: 'cs-cragfall-above-emberdeep.mp4', title: 'Emberdeep Above', scene: 'prologue_solar', background: 'bg_emberdeep.png', replay: 'cutscene_replay_cs-cragfall-above-emberdeep',
+      caption: 'Emberdeep, a dark underground hideout. Hood up, head down. The polar faction hunts Solar down here.',
+      summary: [
+        'Emberdeep, a dark underground hideout, dusk turning to night.',
+        'Solar players hide here from the polar faction. Hood up, head down.',
+        'The prologue is Mankind only work, using Crafts. No Bondkin fights.',
+        'Your starter Wildlife sleeps in its sling, too young to fight.'
+      ] },
+    { clip: 'cs-solar-opening-well-mouth.mp4', title: 'The Well Mouth', scene: 'prologue_solar', background: 'bg_emberdeep.png', replay: 'cutscene_replay_cs-solar-opening-well-mouth',
+      caption: 'The Well Mouth, the dry stone well behind the fallen shrine.',
+      summary: [
+        'The Well Mouth, the dry stone well behind the fallen shrine.',
+        'Misty daylight, after the Emberdeep opening shot.',
+        'Mankind only work. Your starter Wildlife sleeps in its sling.',
+        'You carry this part alone. That is the rule down here.'
+      ] },
+    { clip: 'cs-saltquay-arrival.mp4', title: 'Saltquay at Dawn', scene: 'saltquay_arrival', background: 'bg_harbor.png', replay: 'cutscene_replay_cs-saltquay-arrival',
+      caption: 'Saltquay harbor gate, at dawn. Mankind level 5. Gulls, salt air, and the harbor spread out below the gate.',
+      summary: [
+        'Saltquay harbor gate, at dawn. Mankind level 5.',
+        'Gulls, salt air, and the harbor below the gate. You made it.',
+        'Your party heals at the gate. Your Wildlife rides out of its sling.',
+        'Your arc Bondkin waits somewhere in this town. First, the guild hall.'
+      ] },
+    { clip: 'cs-guild-hall.mp4', title: 'The Guild Hall', scene: 'saltquay_guild_board_sighting', background: 'bg_harbor.png', replay: 'cutscene_replay_cs-guild-hall',
+      caption: 'The guild hall steps. A posted copy of the job board hangs by the door. Main Mission 1 sits there in gold ink.',
+      summary: [
+        'The guild hall steps. A posted copy of the job board hangs by the door.',
+        'Guild Clerk Petra says the posted copy is real. Read the top card.',
+        'Main Mission 1. Takedown of Maren Saltwright. Reward: 1,000,000 Cr.',
+        'Petra says Maren beat you in the cold open. The full board is inside.'
+      ] },
+    { clip: 'cs-harefolk-canal-road.mp4', title: 'The Canal Road at Dawn', scene: 'saltquay_arc_meeting_harefolk', background: 'bg_arc_harefolk.png', replay: 'cutscene_replay_cs-harefolk-canal-road',
+      caption: 'The canal road at dawn, on the way to the Harefolk arc meeting in Saltquay.',
+      summary: [
+        'Harefolk only. The arc meeting opens on the canal road at dawn.',
+        'Your arc Bondkin waits by the harbor wall, patient as the tide.',
+        'The Bondkin says: Walk with me. Fight beside me. Let me lend a hand.',
+        'The arc starts here, with you. The Bondkin joins as the arc partner.'
+      ] },
+    { clip: 'cs-reedbridge-towpath.mp4', title: 'The Reedbridge Towpath', scene: 'saltquay_arc_meeting_harefolk', background: 'bg_arc_harefolk.png', replay: 'cutscene_replay_cs-reedbridge-towpath',
+      caption: 'The towpath itself, on the way to the Harefolk arc meeting in Saltquay.',
+      summary: [
+        'Harefolk only. Second road beat of the arc meeting: the towpath.',
+        'The road runs on toward Reedbridge, and the meeting waits at the end.',
+        'The Bondkin says: Walk with me. Fight beside me. Let me lend a hand.',
+        'The arc starts here, with you. The Bondkin joins as the arc partner.'
+      ] },
+    { clip: 'cs-reedbridge-town.mp4', title: 'Reedbridge Town', scene: 'saltquay_arc_meeting_harefolk', background: 'bg_arc_harefolk.png', replay: 'cutscene_replay_cs-reedbridge-town',
+      caption: 'Reedbridge town at the road end, where the Harefolk arc meeting arrives.',
+      summary: [
+        'Harefolk only. Arrival beat: Reedbridge town at the road end.',
+        'Your arc Bondkin waits by the harbor wall, patient as the tide.',
+        'The Bondkin says: Walk with me. Fight beside me. Let me lend a hand.',
+        'You say: Then walk with me. The harbor, the road, all of it. Together.'
+      ] },
+    { clip: 'cs-elf-gate.mp4', title: 'The Elf Gate', scene: 'saltquay_arc_meeting_elf', background: 'bg_harbor.png', replay: 'cutscene_replay_cs-elf-gate',
+      caption: 'The Elf arc meeting in Saltquay. The gate stands behind them.',
+      summary: [
+        'Elf only. The Elf arc meeting: the gate stands behind them.',
+        'Saltquay. The harbor gate at dawn. A Bondkin waits by the harbor wall.',
+        'The Bondkin says: I have been waiting for the trainer who picked us.',
+        'The Elf arc starts here, with you. The Bondkin joins you.'
+      ] },
+    { clip: 'cs-saltquay-market-square.mp4', title: 'The Market Square', scene: 'saltquay_arc_meeting_elf', background: 'bg_harbor.png', replay: 'cutscene_replay_cs-saltquay-market-square',
+      caption: 'Saltquay. The harbor gate at dawn. Gulls, salt air, and a Bondkin waiting by the harbor wall.',
+      summary: [
+        'Elf only. The market square half of the Elf Wanderer Choice.',
+        'Saltquay at dawn. Gulls, salt air, and a Bondkin waiting by the wall.',
+        'The Bondkin waits by the harbor wall, like it has been waiting for you.',
+        'The Elf arc starts here, with you. The Bondkin joins you.'
+      ] },
+    { clip: 'cs-sky-galleon-departure.mp4', title: 'The Sky Galleon Departs', scene: 'sky_galleon_departure', background: 'bg_harbor.png', replay: 'cutscene_replay_cs-sky-galleon-departure',
+      caption: 'Dawn over Saltquay harbor. The sky dock stands ready at first light, and the Sky Galleon rises from it.',
+      summary: [
+        'Dawn over Saltquay harbor. The sky dock stands ready at first light.',
+        'Pulley rigs, lanterns lit, crates lashed down. The town asleep in mist.',
+        'The horns sound. King Malachar Duskspire has given the word.',
+        'White and gold sails catch the dawn. The Galleon climbs into the sky.'
+      ] }
+  ];
+
+  /* Clip file names carried by a scene: its own video, its staging
+   * beat videos, and its line videos. A line video beats the scene
+   * video for that line only, so both are recorded when present. */
+  function cutsceneClipsForScene(scene, lines) {
+    var out = [];
+    function add(v) {
+      if (!v || typeof v !== 'string') { return; }
+      var m = /video\/(cs-[a-z0-9-]+\.mp4)$/.exec(v);
+      if (m && out.indexOf(m[1]) === -1) { out.push(m[1]); }
+    }
+    if (scene) {
+      add(scene.video);
+      var beats = (scene.staging && scene.staging.beats) || [];
+      for (var i = 0; i < beats.length; i++) { add(beats[i].video); }
+    }
+    (lines || []).forEach(function (ln) { if (ln) { add(ln.video); } });
+    return out;
+  }
+
+  function recordCutsceneSeen(clip, state) {
+    if (!clip || !state) { return; }
+    try {
+      state.flags = state.flags || {};
+      var seen = state.flags.cutscenesSeen;
+      if (!seen || typeof seen !== 'object') { seen = {}; state.flags.cutscenesSeen = seen; }
+      seen[clip] = true;
+    } catch (e) {}
+  }
+
+  function recordSceneCutscenes(scene, lines, state) {
+    var clips = cutsceneClipsForScene(scene, lines);
+    for (var i = 0; i < clips.length; i++) { recordCutsceneSeen(clips[i], state); }
+    return clips;
+  }
+
+  /* Seen clips, in catalog order, for the Grimoire. Unseen clips
+   * never appear: a Harefolk player never sees the Elf gate, and a
+   * Solar player never sees the Dreamrest seal. */
+  function seenCutscenes(state) {
+    var seen = (state && state.flags && state.flags.cutscenesSeen) || {};
+    var out = [];
+    CUTSCENE_LOG.forEach(function (c) { if (seen[c.clip]) { out.push(c); } });
+    return out;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Trigger entry point for the overworld. overworld.js calls          */
   /* FED13.story.trigger(name, data) on map events. Unknown triggers    */
   /* return ok false and never throw, so play continues.                */
@@ -3865,7 +4651,10 @@
     guildBoardSighting: 'saltquay_guild_board_sighting',
     arcOpening: 'saltquay_arc_meeting',
     monsterBankVisit: 'monster_bank_stop',
-    mainMission1: 'job_board_mm1'
+    mainMission1: 'job_board_mm1',
+    skyGalleonDeparture: 'sky_galleon_departure',
+    guildTaxLift: 'guild_tax_lift',
+    firstRide: 'first_ride_offer'
   };
 
   /* FIX BATCH B3/B4: triggerSceneId resolves a trigger name to its
@@ -3873,8 +4662,47 @@
    * uses it to hand the scene to the engine story screen, which is
    * the one chain runner, instead of firing playScene here and
    * overwriting the shared text box with a second trigger. */
+  /* V80 E-07: road gauntlet resume. After a road battle loss the
+   * engine ends the chain at the overworld and the player walks
+   * back to Saltquay on foot. The walk fires the saltquayArrival
+   * trigger, which used to play saltquay_arrival and skip the road
+   * battles for good. When the gauntlet was started but not won,
+   * the trigger instead returns the first unfinished road scene,
+   * so the lost battle is re-presented, healed, with no soft lock:
+   * losing it again routes here again. A gauntlet never started,
+   * or already won, keeps the plain arrival. The flags are the
+   * road onEnter hooks above; saltquayArrived is NOT used here,
+   * because the overworld sets it before the trigger fires. */
+  function roadResumeSceneId(state) {
+    var flags = (state && state.flags) || {};
+    if (!flags.roadGauntletStarted || flags.roadGauntletWon) { return null; }
+    if (!flags.roadBattle1Won) { return 'road_to_saltquay'; }
+    if (!flags.roadBattle2Won) { return 'road_to_saltquay_second'; }
+    return 'road_to_saltquay_third';
+  }
+
   function triggerSceneId(name) {
-    return TRIGGER_SCENES[name] || null;
+    var resolved = null;
+    if (name === 'saltquayArrival') {
+      var resume = null;
+      try {
+        resume = roadResumeSceneId(typeof FED13 !== 'undefined' ? FED13.state : null);
+      } catch (e) { resume = null; }
+      if (resume) { resolved = resume; }
+    }
+    if (!resolved) { resolved = TRIGGER_SCENES[name] || null; }
+    /* V84 E-31: the trigger fired, so the resolved scene is about
+     * to play and its clips count as seen. The scene itself is
+     * recorded again by playScene when the runner plays it; the
+     * seen set is idempotent, so the double record is harmless. */
+    if (resolved) {
+      try {
+        var st0 = (typeof FED13 !== 'undefined' && FED13.state) || null;
+        var sc0 = st0 ? getScene(resolved, st0) : null;
+        if (sc0) { recordSceneCutscenes(sc0, sc0.lines || [], st0); }
+      } catch (e) {}
+    }
+    return resolved;
   }
 
   function trigger(name, data, state, display) {
@@ -3897,6 +4725,10 @@
       return { ok: true, scene: null, note: 'Grimoire was picked at creation. No cutscene.' };
     }
     var sceneId = TRIGGER_SCENES[name];
+    if (name === 'saltquayArrival') {
+      var resume = roadResumeSceneId(s);
+      if (resume) { sceneId = resume; }
+    }
     if (!sceneId) {
       return { ok: false, error: 'unknown story trigger: ' + name };
     }
@@ -3940,6 +4772,10 @@
     start: start,
     trigger: trigger,
     triggerSceneId: triggerSceneId,
+    cutsceneLog: CUTSCENE_LOG,
+    seenCutscenes: seenCutscenes,
+    recordCutsceneSeen: recordCutsceneSeen,
+    cutsceneClipsForScene: cutsceneClipsForScene,
     gradeExam: gradeExam,
     examVerdict: examVerdict,
     examQuestionFeedback: examQuestionFeedback,

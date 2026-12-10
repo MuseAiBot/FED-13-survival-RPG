@@ -8,7 +8,7 @@
  * - No Drive anywhere. All art paths are relative: assets/<filename>.
  * - No ripped Nintendo sprites. Sheets are loaded from assets only.
  * - No professor anywhere. Names are Mankind, Bondkin, Wildlife.
- * - King is King Malachar Duskspire. The bank is the Monster Bank.
+ * - The Gilded Voice sits above The Thirteen as the 14th. King is King Malachar Duskspire. The bank is the Monster Bank.
  * - 5 core Bondkin: Elf, Puffkin, Elderkin, Harefolk, Drakescale.
  * - Elf is bloodline 001. Totem Spirit Starwarden.
  * - No em dashes in any visible text. Only plain hyphens.
@@ -382,8 +382,11 @@
      * every top vertex round-trips to its own tile. */
     var dx = (px - GRID_OX) / (TILE_W / 2);
     var dy = (py - GRID_OY) / (TILE_H / 2) - 1;
-    var x = Math.round((dx + dy) / 2);
-    var y = Math.round((dy - dx) / 2);
+    /* V81 E-17: Math.round of a small negative yields -0, which
+     * survives clamp and key() even though -0 === 0. Normalize
+     * -0 to +0 here, so the cursor never carries a negative zero. */
+    var x = Math.round((dx + dy) / 2) || 0;
+    var y = Math.round((dy - dx) / 2) || 0;
     if (x < 0 || y < 0 || x >= GRID_N || y >= GRID_N) { return null; }
     return { x: x, y: y };
   }
@@ -456,12 +459,13 @@
    * to this too. V43: this registry is the grid side of the FX library
    * (inventory item 169). The guard in drawFxImage below routes the
    * four procedural effects here and never loads their images, even
-   * though fx_slash.png, fx_smoke.png, fx_sparkle.png and
-   * fx_shield.png exist in build/assets. Image-backed effects
-   * (fire, fira, firaga, blizzard, thunder, cure, holy, snare_burst)
-   * load their PNG and play the V43 punch, wobble, glow and flash
-   * in drawFxImage; a missing file falls back to the generic burst
-   * at the end of drawFxProcedural. */
+   * though fx_slash.png, fx_smoke.png and fx_sparkle.png exist in
+   * build/assets. fx_shield.png does NOT exist on disk; fx_shield is
+   * procedural by design, the guard runs first, do not create the PNG.
+   * Image-backed effects (fire, fira, firaga, blizzard, thunder, cure,
+   * holy, snare_burst) load their PNG and play the V43 punch, wobble,
+   * glow and flash in drawFxImage; a missing file falls back to the
+   * generic burst at the end of drawFxProcedural. */
   /* ------------------------------------------------------------------ */
 
   /* V43: one glow color per image effect, DS color code kept:
@@ -792,7 +796,12 @@
   /* ------------------------------------------------------------------ */
 
   function drawUnitToken(ctx, unit, sx, sy, bob) {
-    var color = unit.color || '#7a9a5a';
+    /* V131 FIX 3: the token body carries the unit's category identity
+     * color now. The old per-species color misread on the field:
+     * Elf green read Wildlife, Puk blue read Bondkin, Drakescale
+     * red read Thirteen. Side rings below are untouched: blue
+     * player, red foe. */
+    var color = identityUnitColor(unit);
     var accent = unit.accent || '#ffffff';
     var y = sy + bob;
     ctx.save();
@@ -826,7 +835,7 @@
   /* V20 U8/U11: one name label for every unit, drawn after all
    * sprites so it always sits on top. Same spot the token label
    * used (just below the sprite, on the ground) and same style
-   * (bold 7px, dark outline, white fill), for token, sheet and
+   * (bold 7px, dark outline, identity-color fill, V131), for token, sheet and
    * starter units alike. V21: the full name reads. The old rule
    * cut every name to 12 chars, so a foe on the last column read
    * "Saltwake Cut" / "Saltwake Loo" instead of Cutthroat /
@@ -840,6 +849,7 @@
     var label = String(unit.name || 'Unit');
     ctx.font = 'bold 7px monospace';
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#101010';
     if (ctx.measureText(label).width > SCREEN_W - 4) {
@@ -868,23 +878,74 @@
      * threshold is 12, so stacked labels keep a clear gap and no
      * label sits on a sprite. */
     var dy = 0;
+    var lxFinal = lx;
     if (placed) {
       var shifts = [0, 13, 26, 39, -13, -26];
+      var bestShift = 0, bestSep = -1, cleared = false;
       for (var si = 0; si < shifts.length; si++) {
         var tryY = sy + 18 + shifts[si];
         if (tryY > 146) { continue; }
-        var clash = false;
+        var clash = false, minSep = 999;
         for (var pi = 0; pi < placed.length; pi++) {
           var p = placed[pi];
-          if (Math.abs(tryY - p.y) < 12 && lx - labelW / 2 < p.x1 && lx + labelW / 2 > p.x0) { clash = true; break; }
+          if (lx - labelW / 2 < p.x1 && lx + labelW / 2 > p.x0) {
+            var sep = Math.abs(tryY - p.y);
+            if (sep < minSep) { minSep = sep; }
+            if (sep < 12) { clash = true; }
+          }
         }
-        if (!clash) { dy = shifts[si]; break; }
+        if (!clash) { dy = shifts[si]; cleared = true; break; }
+        if (minSep > bestSep) { bestSep = minSep; bestShift = shifts[si]; }
       }
-      placed.push({ x0: lx - labelW / 2, x1: lx + labelW / 2, y: sy + 18 + dy });
+      /* V114 F-114-04: when no vertical shift clears, the old code
+       * left dy at 0, so the label printed on top of the label it
+       * clashed with. Dense clusters exhaust all six shifts: the
+       * 146 cap kills the down steps when the base sits deep, and
+       * the up steps clash with labels stacked above (reproduced
+       * live: Cutthroat and Lookout both fell back to the same
+       * baseline in a four-unit cluster). Take the best shift
+       * instead, then slide the label sideways past every label
+       * it still sits on, so two names can never share one line.
+       * The slide clears the widest blocker edge and re-clamps
+       * into the field; if neither side fits, the best vertical
+       * shift stands on its own. */
+      if (!cleared) {
+        dy = bestShift;
+        var slideY = sy + 18 + dy;
+        var rightEdge = -1, leftEdge = SCREEN_W + 1;
+        for (var qi = 0; qi < placed.length; qi++) {
+          var q = placed[qi];
+          if (Math.abs(slideY - q.y) < 12) {
+            if (q.x1 > rightEdge) { rightEdge = q.x1; }
+            if (q.x0 < leftEdge) { leftEdge = q.x0; }
+          }
+        }
+        if (rightEdge >= 0) {
+          var rightX = rightEdge + 2 + labelW / 2;
+          var leftX = leftEdge - 2 - labelW / 2;
+          if (rightX + labelW / 2 <= SCREEN_W - 2) { lxFinal = rightX; }
+          else if (leftX - labelW / 2 >= 2) { lxFinal = leftX; }
+        }
+      }
+      placed.push({ x0: lxFinal - labelW / 2, x1: lxFinal + labelW / 2, y: sy + 18 + dy });
     }
-    ctx.strokeText(label, lx, sy + 18 + dy);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(label, lx, sy + 18 + dy);
+    /* F1 FIX (v79): the baseline is alphabetic now, so clamp the
+     * final baseline to 146 so a bottom-row label can never slide
+     * under the bottom strip. Record the clamped value in the
+     * placed entry so later labels de-collide against it. */
+    var baseY = sy + 18 + dy;
+    if (baseY > 146) {
+      baseY = 146;
+      if (placed && placed.length) { placed[placed.length - 1].y = baseY; }
+    }
+    ctx.strokeText(label, lxFinal, baseY);
+    /* V131 FIX 3: the name label carries the unit's category identity
+     * color now (Bondkin blue, Wildlife green, Mankind gold,
+     * Thirteen red, angel/Hidden white), same code as the dialogue
+     * speaker names. The dark outline stays, so the label still
+     * reads on any tile. */
+    ctx.fillStyle = identityUnitColor(unit);
+    ctx.fillText(label, lxFinal, baseY);
     ctx.restore();
   }
 
@@ -1303,13 +1364,13 @@
       x: def.x || 0,
       y: def.y || 0,
       facing: (def.facing !== undefined) ? def.facing : DIR.DOWN,
-      hp: def.hp || 30,
-      maxHp: def.maxHp || def.hp || 30,
-      dispHp: def.hp || 30,
+      hp: (def.hp == null ? 30 : def.hp),
+      maxHp: (def.maxHp == null ? (def.hp == null ? 30 : def.hp) : def.maxHp),
+      dispHp: (def.hp == null ? 30 : def.hp),
       /* V43: the pale ghost bar trails the displayed HP and catches
        * up slower, so a big hit leaves a fading white wake on the
        * bar instead of a single snapping edge. */
-      dispHpGhost: def.hp || 30,
+      dispHpGhost: (def.hp == null ? 30 : def.hp),
       mp: 0,
       /* V12 FIXPASS: the unit carries its own MP max. The old panel
        * read a global 99 placeholder; mpMax is 20 by default (two
@@ -1370,15 +1431,28 @@
    * 42, Harefolk 30, Drakescale 40). Both grid rosters below are
    * story-path Lv 5 parties, so they build at level 5. */
   var GRID_WILDLIFE_LV1_BASE = { Whelp: 12, Puk: 10, Mandragora: 14, Ghoul: 10, Slime: 16, Goblin: 12, Defender: 14, Maren: 74 };
+  /* V98: same case-insensitive key guard as battle1v1.js. A name
+   * arriving lowercase ('whelp' from the egg id) must hit the same
+   * table row as 'Whelp', or the fallback scale corrupts the HP. */
+  function gridCanonKey(table, name) {
+    var key = String(name || '');
+    if (Object.prototype.hasOwnProperty.call(table, key)) { return key; }
+    var lk = key.toLowerCase();
+    var keys = Object.keys(table);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === lk) { return keys[i]; }
+    }
+    return null;
+  }
   function canonicalWildlifeMaxHp(name, level) {
     var lv = Math.max(1, level || 1);
-    var base = GRID_WILDLIFE_LV1_BASE[name];
-    if (typeof base !== 'number') { return 12 + 4 * (lv - 1); }
-    return base + 4 * (lv - 1);
+    var key = gridCanonKey(GRID_WILDLIFE_LV1_BASE, name);
+    if (typeof key !== 'string') { return 12 + 4 * (lv - 1); }
+    return GRID_WILDLIFE_LV1_BASE[key] + 4 * (lv - 1);
   }
   function canonicalBondkinMaxHp(bloodId, level) {
     var lv = Math.max(1, level || 1);
-    var blood = BLOODLINES[bloodId] || BLOODLINES.elf;
+    var blood = BLOODLINES[gridCanonKey(BLOODLINES, bloodId) || 'elf'] || BLOODLINES.elf;
     return (blood.hp - 16) + 4 * (lv - 1);
   }
 
@@ -2014,6 +2088,11 @@
     if (!isTrialWardMaren(b, target)) { return; }
     if (b.round < 4 && target.alive && target.hp < 1) {
       target.hp = 1;
+      // V68 TRIAL WARD: record the hold on the battle object. The
+      // holds line scrolls out of the 6-line battle log before the
+      // result is delivered (v63 issue #5), so the result screen
+      // reads this flag instead of the log.
+      b._trialWardHeld = true;
       if (!b._trialWardShown) {
         b._trialWardShown = true;
         log(b, "Maren Saltwright's trial ward holds her at 1 HP.");
@@ -2026,6 +2105,9 @@
       var u = b.units[i];
       if (u && u.side === 'enemy' && u.name === ENEMIES.maren.name && u.alive && u.hp > 1) {
         u.hp = 1;
+        // V68 TRIAL WARD: record the break on the battle object,
+        // same reason as the hold above.
+        b._trialWardBroke = true;
         log(b, "Maren Saltwright's trial ward breaks. She staggers, open to a finishing blow.");
       }
     }
@@ -2416,7 +2498,16 @@
       }
     }
     if (!b.targetTiles.length) {
+      /* V67 FIX ITEM2: the empty-target path used to reopen the
+       * Action menu with phase still 'target', so currentPrompt
+       * kept showing the target line ("CLICK A RED TILE TO
+       * ATTACK - B TO CANCEL") while a menu was open, and a
+       * cancel back to the command menu kept it. The menu is
+       * the clean state now: phase back to 'turn', pending
+       * cleared, same as cancelToMenu does for a real cancel. */
       log(b, 'No target in range for ' + pending.name + '.');
+      b.phase = 'turn';
+      b.pending = null;
       openActionMenu(b, unit);
       return;
     }
@@ -2807,7 +2898,11 @@
      * ride at the bottom marked 'x '. '>' acts now, 'x' acted,
      * blank still to act. Before the first turn there is no active
      * unit and the list stays in speed order. */
-    var rawList = b.order.length ? b.order : (b.phase === 'start' ? overlayOrderUnits(b) : aliveUnits(b));
+    /* V75C F6: deploy used aliveUnits, which drops every unit
+     * still offField, so the list sat empty until the battle
+     * started. During deploy the list previews the full turn
+     * order, the same as the start overlay already does. */
+    var rawList = b.order.length ? b.order : ((b.phase === 'start' || b.phase === 'deploy' || b.phase === 'dialogue') ? overlayOrderUnits(b) : aliveUnits(b));
     var list = rawList;
     var actedIds = {};
     if (b.active && b.order.length && b.orderIndex > 0) {
@@ -2940,6 +3035,21 @@
         drawCentered(ctx, 'FIRST GRID BATTLE', 128, 134, '#ffe98a', true, 11);
         drawCentered(ctx, 'Press Enter or Space, or tap', 128, 150, '#ffffff', false, 8);
         drawCentered(ctx, 'START on the field below.', 128, 162, '#ffffff', false, 8);
+      } else if (b.phase === 'deploy') {
+        /* V75C F6: with no active unit yet the status box said
+         * nothing useful. During deploy it carries the deploy
+         * summary: how many units each side fields. */
+        var depP = 0;
+        var depF = 0;
+        for (var di = 0; di < b.units.length; di++) {
+          if (!b.units[di].alive) { continue; }
+          if (b.units[di].side === 'player') { depP++; }
+          else { depF++; }
+        }
+        drawCentered(ctx, 'DEPLOY YOUR UNITS', 128, 134, '#ffe98a', true, 11);
+        drawCentered(ctx, depP + ' of yours against ' + depF + (depF === 1 ? ' foe' : ' foes'), 128, 150, '#ffffff', false, 8);
+        drawCentered(ctx, 'Tap a unit, then a green tile.', 128, 162, '#ffffff', false, 8);
+        drawCentered(ctx, 'Press Start when ready.', 128, 174, '#a8c8e8', false, 8);
       } else {
         drawText(ctx, 'No active unit.', 8, 140, '#a8a8c8', false, 8);
       }
@@ -2969,6 +3079,26 @@
     return '#ffe98a';
   }
 
+  /* V131 FIX 3: category identity color for a grid unit, kind-first.
+   * Same code as identitySpeakerColor above (Bondkin blue, Wildlife
+   * green, Mankind gold, Thirteen red, angel/Hidden white), but read
+   * off the unit's kind instead of matching its name, so a
+   * caller-supplied unit with an unfamiliar name still reads right.
+   * Name overrides stay: Maren reads Thirteen red whatever her kind
+   * says, and angel/Hidden names read white. Used by the name labels
+   * and the fallback token bodies; side rings stay side-coded. */
+  function identityUnitColor(unit) {
+    var name = String((unit && unit.name) || '').toLowerCase();
+    if (name.indexOf('maren') !== -1) { return '#ff6a5a'; }
+    if (name.indexOf('angel') !== -1 || name.indexOf('hidden') !== -1) { return '#ffffff'; }
+    var kind = String((unit && unit.kind) || '').toLowerCase();
+    if (kind === 'bondkin') { return '#8ab4f8'; }
+    if (kind === 'wildlife') { return '#9ad86a'; }
+    if (kind === 'thirteen') { return '#ff6a5a'; }
+    if (kind === 'hidden') { return '#ffffff'; }
+    return '#ffe98a';
+  }
+
   function drawDialogue(b, ctx, now) {
     var d = b.dialogue;
     var line = d.lines[d.i];
@@ -2985,15 +3115,18 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(1.5, 97.5, SCREEN_W - 3, 93);
     var speaker = line.speaker || '';
-    drawText(ctx, speaker, 8, 110, identitySpeakerColor(speaker), true, 9);
-    wrapText(ctx, line.text, 8, 124, SCREEN_W - 16, 11, '#ffffff');
-    /* V43: the continue prompt breathes instead of blinking on and
-     * off: a smooth sine alpha with a 1 px bob on the same beat. */
-    var blinkA = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now / 400 * Math.PI));
-    ctx.save();
-    ctx.globalAlpha = blinkA;
-    drawText(ctx, 'A: next', 210, 186 + Math.round(Math.sin(now / 400 * Math.PI)), '#a8c8e8', false, 8);
-    ctx.restore();
+    /* V94 M10: the speaker name rode the box top edge at y110, so
+     * the box art's top trim sliced the glyph tops ("Maren
+     * Saltwright" read cut off on Trial Battle 1). The nameplate
+     * sits fully inside the box now (baseline y120, clear of the
+     * trim) and the body text drops with it to y132, still clear
+     * of the continue hint at the bottom. */
+    drawText(ctx, speaker, 8, 120, identitySpeakerColor(speaker), true, 9);
+    wrapText(ctx, line.text, 8, 132, SCREEN_W - 16, 11, '#ffffff');
+    /* V94 M10: the continue hint was dim blue breathing down to
+     * 35 percent alpha. It is full cream text now, steady, with
+     * only the 1px bob left for life. */
+    drawText(ctx, 'B: next', 210, 186 + Math.round(Math.sin(now / 400 * Math.PI)), '#ffe9a8', false, 8);
   }
 
   function wrapText(ctx, text, x, y, maxW, lineH, color) {
@@ -3560,6 +3693,47 @@
       drawUnitLabel(ctx, u, u.px, u.py + 8, placedLabels);
     });
 
+    /* V115 FIX B: target markers, second pass, on top of the units.
+     * The first pass (above) draws the red fill, diamond outline,
+     * ground ring and crosshair BEFORE the unit sprites, and the
+     * 32x32 sprite frame covers the whole 32x16 diamond, so a
+     * target tile read as plain ground: the fill only bled through
+     * transparent sprite pixels, the ground ring hid behind the
+     * foe's own side ring at the same spot, and the crosshair hid
+     * behind the sprite body. The fill stays in the first pass
+     * (V35 FIX B2 + V43 pulse unchanged); the outline, ring and
+     * crosshair are re-drawn here, after the sprites and labels,
+     * with the same V43 rock and breathe, so the target is
+     * unmistakable even where the sprite covers the diamond. */
+    b.targetTiles.forEach(function (t) {
+      var tp = tileToScreen(t.x, t.y);
+      ctx.strokeStyle = '#ff2a1a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(tp.x, tp.y);
+      ctx.lineTo(tp.x + TILE_W / 2, tp.y + TILE_H / 2);
+      ctx.lineTo(tp.x, tp.y + TILE_H);
+      ctx.lineTo(tp.x - TILE_W / 2, tp.y + TILE_H / 2);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(tp.x, tp.y + TILE_H / 2, 14, 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      var crossRock = Math.sin(now / 600 + t.x) * 0.15;
+      var crossScale = 1 + 0.12 * Math.sin(now / 240 + t.y);
+      ctx.save();
+      ctx.translate(tp.x, tp.y + 8);
+      ctx.rotate(crossRock);
+      ctx.scale(crossScale, crossScale);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6, -6); ctx.lineTo(6, 6);
+      ctx.moveTo(6, -6); ctx.lineTo(-6, 6);
+      ctx.stroke();
+      ctx.restore();
+    });
+
     /* V43: ground rings and dust puffs. Rings expand on an ease-out
      * and fade; dust rises and fades. Both spawn on landings, KOs,
      * placements and entrances. */
@@ -4072,10 +4246,23 @@
      * here leaves exactly one copy, on the banner. The dialogue
      * case below keeps its strip copy: dialogue has no banner. */
     if (b.phase === 'won' || b.phase === 'lost') { return null; }
-    if (b.dialogue) { return 'PRESS ENTER OR TAP TO CONTINUE'; }
+    if (b.dialogue) { return 'PRESS B OR TAP TO CONTINUE'; }
     switch (b.phase) {
       case 'deploy': return 'TAP A UNIT, THEN A GREEN TILE';
-      case 'turn': return b.menu ? 'PICK A COMMAND: MOVE, ACTION, COMBO, WAIT' : 'PRESS ENTER TO OPEN COMMANDS';
+      case 'turn': {
+        if (!b.menu) { return 'PRESS ENTER TO OPEN COMMANDS'; }
+        if (b.menu.title === 'Action') {
+          /* V63 FIX 2: the Action submenu names its own items. The
+           * old line kept naming the command menu (MOVE, ACTION,
+           * COMBO, WAIT) while the submenu was open. Labels carry
+           * a ' - N MP' cost suffix; strip it, uppercase, join. */
+          var names = b.menu.items.map(function (it) {
+            return String(it.label || '').split(' - ')[0].toUpperCase();
+          });
+          return 'PICK AN ACTION: ' + names.join(', ');
+        }
+        return 'PICK A COMMAND: MOVE, ACTION, COMBO, WAIT';
+      }
       case 'move': return 'CLICK A BLUE TILE TO MOVE - B TO CANCEL';
       case 'target': {
         var p = b.pending || {};
@@ -4649,8 +4836,12 @@
     if (b.ended) { return; }
     var k = ev.key;
     if (k === 'f' || k === 'F') { cycleSpeed(b); return; }
+    /* V107 B-ADVANCE: B advances grid dialogue text, one tap per
+     * line. A (Enter, Space, A, Z) does nothing while the dialogue
+     * is showing: it only confirms unit facing and commands, never
+     * plain text. */
     if (b.dialogue) {
-      if (k === 'Enter' || k === ' ' || k === 'a' || k === 'A' || k === 'z' || k === 'Z') { gridSfx('confirm'); advanceDialogue(b); }
+      if (k === 'b' || k === 'B') { gridSfx('confirm'); advanceDialogue(b); }
       return;
     }
     if (b.phase === 'won' || b.phase === 'lost') { return; }
@@ -4793,8 +4984,12 @@
     /* V33: a confirm press during the trial title card skips the
      * hold (the card itself still shows for the press). */
     if (b.trialCardAt && (action === 'confirm' || action === 'start')) { b.trialCardSkip = true; return; }
+    /* V107 B-ADVANCE: the touch B button (cancel) advances grid
+     * dialogue text, one tap per line. A (confirm / START) does
+     * nothing while the dialogue is showing: it only confirms unit
+     * facing and commands, never plain text. */
     if (b.dialogue) {
-      if (action === 'confirm' || action === 'start') { gridSfx('confirm'); advanceDialogue(b); }
+      if (action === 'cancel') { gridSfx('confirm'); advanceDialogue(b); }
       return;
     }
     /* V11: on the start overlay, confirm / START advances (into the
@@ -5063,7 +5258,7 @@
     gridSprite: 'assets/g_maren.png',
     entranceLines: [
       { speaker: 'Maren Saltwright', text: 'So this is Earth. Small skies. Loud little defenders. I had heard so much more.' },
-      { speaker: 'Maren Saltwright', text: 'Oh, good. You give orders. That makes this fun. Come at me, all of you.' }
+      { speaker: 'Maren Saltwright', text: 'Oh, good. You give orders. That makes this fun. Come at me, then.' }
     ]
   };
 
@@ -5276,6 +5471,11 @@
     b.ended = true;
     b.phase = result;
     b.endT = b.animClock; /* V11: defeat fade starts from this clock. */
+    /* V124 FIX 2: the killing-blow floats ("-17", facing label,
+     * "KO") outlive the banner and show through its dimmed band.
+     * Clear them the moment the phase flips, so the VICTORY /
+     * DEFEAT banner paints over a clean field. */
+    b.floats = [];
     b.moveTiles = [];
     b.targetTiles = [];
     b.pending = null;
@@ -5311,12 +5511,36 @@
      * heal, so the revived unit is back in the visible turn list
      * at its speed slot, in the same order the summary lists it. */
     if (result === 'won' && b.cfg && b.cfg.trialBattle) { healPartyOnTrialWin(b); buildOrder(b); }
+    /* V74 TRIAL WARD LOG: the break line is logged when round 4
+     * starts, but the 6-line battle log scrolls it out before the
+     * result is delivered, so the grid log never shows the break
+     * (v73 live chain, v74 watch: broke 3/3, no log line). Re-append
+     * it here, trial-only and break-only, so it is the last line in
+     * the delivered log. This writes the log array directly, not
+     * through log(), so b.message is untouched and the ward itself
+     * is unchanged: no behavior change, only visibility. Skipped if
+     * the line is still in the log, so it never appears twice. */
+    if (b.cfg && b.cfg.trialBattle && b._trialWardBroke) {
+      var wSeen = false;
+      for (var wi = 0; wi < b.log.length; wi++) {
+        if (b.log[wi].indexOf('trial ward breaks') >= 0) { wSeen = true; break; }
+      }
+      if (!wSeen) {
+        b.log.push("Maren Saltwright's trial ward breaks. She staggers, open to a finishing blow.");
+        if (b.log.length > 6) { b.log.shift(); }
+      }
+    }
     var summary = {
       victory: result === 'won',
       result: result,
       coldOpen: !!(b.cfg && b.cfg.coldOpen),
       rounds: b.round,
       joined: b.joined,
+      // V68 TRIAL WARD: the ward outcome, so the trial result
+      // screen can name it. Held and broke are independent: a hot
+      // run holds Maren at 1 HP in rounds 1-3 and then breaks the
+      // ward at round 4.
+      trialWard: { held: !!b._trialWardHeld, broke: !!b._trialWardBroke },
       survivors: aliveUnits(b, 'player').map(function (u) {
         return { name: u.name, kind: u.kind, hp: u.hp, maxHp: u.maxHp };
       }),
@@ -5477,6 +5701,14 @@
         });
         updateCamPan(b, sdt);
       }
+      /* V105 FIX 2: keep the probe result phase live. The start stamp
+       * in startGridBattle freezes result.result at "deploy" and
+       * nothing updated it, so a probe read mid-battle saw "deploy"
+       * for the whole fight. Refresh it every frame from the live
+       * phase while the battle runs. The victory === null guard
+       * means finishBattle's final summary (victory true/false) is
+       * never overwritten. */
+      if (b.result && b.result.victory === null) { b.result.result = b.phase; }
       drawTopScreen(b, b.animClock);
       drawBottomScreen(b, b.animClock);
       if (!b.stopped) { requestAnimationFrame(frame); }
@@ -5502,8 +5734,18 @@
      * reads window.__g.battle.result"), but nothing ever assigned
      * it, so the probe was dead. One assignment here restores it:
      * b is the same object finishBattle later stamps .result on,
-     * so the probe sees the result the moment the phase flips. */
-    if (typeof window !== 'undefined') { window.__g = { battle: b }; }
+     * so the probe sees the result the moment the phase flips.
+     * V104 FIX 1: press rides along too, same shape as the module
+     * load stamp below, so window.__g.press is a function before
+     * and during a battle, never a crash. */
+    if (typeof window !== 'undefined') { window.__g = { battle: b, press: __gPress }; }
+    /* V78 A3: the probe reads window.__g.battle.result, but b.result
+     * was unset until finishBattle ran, so a probe read mid-battle
+     * saw undefined instead of a result. Stamp a start result now,
+     * so the probe never reads undefined: victory null while the
+     * battle runs, result naming the live phase. finishBattle
+     * overwrites it with the real summary when the phase flips. */
+    b.result = { victory: null, result: b.phase };
     /* Fast Forward: re-read the saved speed, then force 1x for the
      * first grid battle and for Trial / Elite Four / Champion /
      * Crown Trial battles (see isResetBattle). The remembered speed
@@ -5576,7 +5818,13 @@
         stopGridLoop(b);
         unbindInput(b);
         if (currentBattle === b) { currentBattle = null; }
-        if (b.onEnd) { b.onEnd({ victory: false, result: 'error', error: String(err) }); }
+        /* V78 A3: the error path called onEnd without ever setting
+         * b.result, so the probe kept a stale result from a prior
+         * battle (or undefined on the first). Stamp the error
+         * result on b first, mirroring the finishBattle summary
+         * shape, then hand the same object to onEnd. */
+        b.result = { victory: false, result: 'error', error: String(err) };
+        if (b.onEnd) { b.onEnd(b.result); }
       }
     })();
 
@@ -5625,6 +5873,23 @@
   FED13.grid.currentPrompt = currentPrompt;
   FED13.grid.drawFxProcedural = drawFxProcedural;
   FED13.grid.PROCEDURAL_FX = PROCEDURAL_FX;
+
+  /* V104 FIX 1: window.__g was only assigned inside
+   * startGridBattle, so a probe before the first grid battle read
+   * undefined, and window.__g.press never existed at all (the v104
+   * freeroam run 2 crashed on "window.__g.press is not a
+   * function"). Stamp a safe default at module load: an idle result
+   * a probe can read, and a press that delegates to gridPress when
+   * a battle is live and does nothing before one starts. The
+   * startGridBattle assignment above keeps this same shape, so the
+   * probe surface never changes shape mid-session. No battle
+   * behavior changes: press is a no-op until a battle exists. */
+  function __gPress(action) {
+    if (currentBattle) { gridPress(action); }
+  }
+  if (typeof window !== 'undefined' && !window.__g) {
+    window.__g = { battle: { result: { victory: null, result: 'idle' } }, press: __gPress };
+  }
 
   /* Node smoke test hook: loadable without a browser. */
   if (typeof module !== 'undefined' && module.exports) {

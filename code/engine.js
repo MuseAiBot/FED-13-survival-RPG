@@ -5,7 +5,7 @@
    60 Hz render loop. 16 color friendly palettes.
    All asset paths are relative: assets/<filename>
    Save slot: localStorage key fed13_save_v1
-   Story: King Malachar Duskspire sits above The Thirteen as the 14th.
+   Story: The Gilded Voice sits above The Thirteen as the 14th. King: King Malachar Duskspire.
    Bank: Monster Bank. Names: Mankind, Bondkin, Wildlife.
    ADV-ROAD (worker A8, 2026-11-24): the road down presentation.
    playRoadDownCinematic chains the Gate seal and Saltquay arrival
@@ -27,6 +27,7 @@
   var SCALE = 1.75;
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
+  var BUILD_ITERATION = 'v138';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -274,6 +275,23 @@
 
   var WALLET_CAP = 1000000;
 
+  /* V77 STORAGE: one item type holds at most 1,098 (Pokemon bag 999
+   * plus FFTA 99, Git-FED Dec 2 ~23:05 EST). The build has no item
+   * gain path (battles only spend), so the clamp is the choke point
+   * for every write: loadGame below and the battle1v1 write-back.
+   * Starting counts are unchanged: 5 orbs, 2 lurefruit, 3 potions. */
+  var ITEM_MAX = 1098;
+  function clampItemCount(n) {
+    if (typeof n !== 'number' || isNaN(n)) { return 0; }
+    return Math.max(0, Math.min(ITEM_MAX, Math.floor(n)));
+  }
+  function clampBagCounts(b) {
+    if (!b) { return; }
+    if (typeof b.snareOrbs === 'number') { b.snareOrbs = clampItemCount(b.snareOrbs); }
+    if (typeof b.potions === 'number') { b.potions = clampItemCount(b.potions); }
+    if (typeof b.lurefruit === 'number') { b.lurefruit = clampItemCount(b.lurefruit); }
+  }
+
   /* ---------- State ---------- */
   function freshState() {
     return {
@@ -297,7 +315,7 @@
         maxHp: 20
       },
       party: [],           /* Bondkin and Wildlife partners */
-      monsterBank: null,   /* Roster 24, deploy 6, sales. Built by ensureMonsterBank. */
+      monsterBank: null,   /* Roster 500, deploy 6, sales. Built by ensureMonsterBank. */
       contacts: [],        /* Grimoire contacts: trainers who wrote their names in */
       wallet: { cr: 0, cap: WALLET_CAP },
       bag: { snareOrbs: 5, potions: 3, lurefruit: 2 }, /* V14: lurefruit is a real bag field now, not a hardcoded 2 at every battle launch. */
@@ -662,7 +680,7 @@
     if (h >= 9 && h < 15) { return null; }                        /* day */
     if (h >= 15 && h < 18) { return 'rgba(230,120,40,0.12)'; }  /* afternoon */
     if (h >= 18 && h < 21) { return 'rgba(20,20,60,0.30)'; }    /* evening */
-    return 'rgba(10,10,40,0.45)';                                /* night */
+    return 'rgba(8,8,32,0.62)';                                /* night, V76 F-01: matches overworld.js PERIOD_TINTS.night */
   }
 
   /* ---------- Save and load ---------- */
@@ -687,6 +705,10 @@
       if (state.wallet && typeof state.wallet.cap === 'number' && state.wallet.cap < WALLET_CAP) {
         state.wallet.cap = WALLET_CAP;
       }
+      /* V77 STORAGE: an old save carries its bag as stored. Clamp it
+       * to the 1,098 per-type cap on load; counts below the cap and
+       * the save format itself are untouched. */
+      clampBagCounts(state.bag);
       /* V51 TICK: old saves have no state.tick; build it with defaults. */
       ensureTick();
       /* V22 BAG PERSISTENCE: loading replaces the closure state, so
@@ -719,6 +741,18 @@
     try { audioApi.playSfx('coin'); } catch (e) {}
     return state.wallet.cr;
   }
+  function spendCr(amount) {
+    /* V83 SHOP-FIX: the market shop spends Cr. Mirrors addCr: a
+     * non-positive amount or a short wallet spends nothing and
+     * returns null, so the caller can show the shortfall; a good
+     * spend deducts, rings the coin sound, and returns the new
+     * balance. The wallet never goes below 0. */
+    if (amount <= 0) { return null; }
+    if (state.wallet.cr < amount) { return null; }
+    state.wallet.cr -= amount;
+    try { audioApi.playSfx('coin'); } catch (e) {}
+    return state.wallet.cr;
+  }
   function setFlag(name, value) { state.flags[name] = (value === undefined) ? true : value; }
   function getFlag(name) { return !!state.flags[name]; }
 
@@ -735,7 +769,13 @@
     fontPx: 10,        /* DIALOGUE-FIT v9: size showText fitted for this call */
     speed: 2,          /* chars per frame at 60 Hz, slow DS text */
     timer: 0,
-    speedSetting: 'slow'
+    speedSetting: 'slow',
+    /* V84 F-84-01: the screen that opened this box. setScreen clears
+     * a box whose owner screen is gone, so a stale box can never
+     * swallow the A button for the session. V84 F-84-02: oneTap
+     * boxes (shop receipts) dismiss whole on one A tap. */
+    screen: null,
+    oneTap: false
   };
   function textSpeedChars() {
     /* V44: 'instant' is a real 4th option now. 9999 chars a frame
@@ -746,7 +786,7 @@
     if (textBox.speedSetting === 'normal') { return 3; }
     return 2;
   }
-  function showText(lines, portrait, onDone, speaker) {
+  function showText(lines, portrait, onDone, speaker, opts) {
     if (typeof lines === 'string') { lines = [lines]; }
     /* DIALOGUE-FIT v9: fit every line to the cream before it is shown.
      * Each line is measured at the real text width (portrait or not)
@@ -795,9 +835,40 @@
     textBox.onDone = (typeof onDone === 'function') ? onDone : null;
     textBox.timer = 0;
     textBox.pauseFrames = 0;
+    /* V84 F-84-01: record the owning screen so setScreen can tell a
+     * live box from a stale one. V84 F-84-02: opts.oneTap marks a
+     * box that dismisses whole on one A tap (shop receipts). */
+    textBox.screen = currentScreen;
+    textBox.oneTap = !!(opts && opts.oneTap);
+  }
+  /* V84 F-84-01: drop a text box without firing its onDone. The
+   * callback belongs to the departed screen (an intro next() or a
+   * cutscene cb must never run after the screen moved on). */
+  function clearTextBox() {
+    textBox.active = false;
+    textBox.done = true;
+    textBox.lines = [];
+    textBox.lineIndex = 0;
+    textBox.charsShown = 0;
+    textBox.onDone = null;
+    textBox.screen = null;
+    textBox.oneTap = false;
   }
   function textAdvance() {
     if (!textBox.active) { return false; }
+    /* V84 F-84-02: a oneTap box (shop receipt) dismisses whole on
+     * one A tap, whatever the typewriter state, so the drain is
+     * deterministic instead of timing-dependent. */
+    if (textBox.oneTap) {
+      textBox.active = false;
+      textBox.done = true;
+      var cb1 = textBox.onDone;
+      textBox.onDone = null;
+      textBox.screen = null;
+      textBox.oneTap = false;
+      if (cb1) { cb1(); }
+      return true;
+    }
     var full = textBox.lines[textBox.lineIndex] || '';
     if (textBox.charsShown < full.length) {
       textBox.charsShown = full.length; /* A while typing: finish the line */
@@ -810,6 +881,8 @@
       textBox.done = true;
       var cb = textBox.onDone;
       textBox.onDone = null;
+      textBox.screen = null;
+      textBox.oneTap = false;
       if (cb) { cb(); }
     }
     return true;
@@ -1699,12 +1772,48 @@
   var cutsceneVideoBad = false;
   var cutsceneVideoHeld = false;
   var cutsceneVideoLoadAt = 0;
+  /* V59 VIDEO PARK: the park check used to live only in the canvas
+   * draw path and the 4 Hz timeupdate listener. In the headless
+   * software renderer a 720p drawImage costs so much that the draw
+   * loop runs far slower than the video clock, so the first draw
+   * past the target could be 0.5 s late (saltquay 0.800 vs 0.75).
+   * The park now runs on its own fast paths, decoupled from the
+   * draw: a requestVideoFrameCallback loop (one check per presented
+   * video frame) plus a 20 ms interval that reads the media clock
+   * directly. Both funnel into cutsceneVideoTryPark. The draw check
+   * and timeupdate listener stay as backstops. Lead: pause when the
+   * clock reaches target minus one video frame (0.04 s at 24 fps),
+   * so the frozen frame lands on target instead of one check past
+   * it. No seek anywhere, targets unchanged.
+   * V59 CORRECTION: the first sweep with a 0.04 s lead still
+   * missed twice on desktop (gate-seal 0.776, dreamrest 0.771).
+   * The trace probe showed currentTime itself advances in bursts
+   * (steps up to 0.09 s light, ~0.25 s inferred under sweep load),
+   * so a check can first see the clock already 0.25 s past the
+   * threshold. Lead is now 0.15 s: the first check past
+   * target-minus-lead lands in [target-0.15, target+0.10] even
+   * with a 0.25 s step, which is 0.735-0.760 on a 10 s clip,
+   * inside tolerance, and still on a bright frame (fade-out
+   * starts near 8 s, Ghoul plateau runs to 7 s). */
+  var cutsceneVideoParkTimer = null;
+  var cutsceneVideoRvfSrc = null;
+  var CUTSCENE_VIDEO_PARK_LEAD = 0.15;
+  var cutsceneVideoParkBy = null; /* V59 DIAG: which path held the clip */
   /* V39 L5: per-clip park points. The default 0.75 parks before the
    * fade out, but the Ghoul clip fades out early (bright plateau
    * ends near 7.0 s of 10.0 s, file-frame mean 83.4 at 5.0 s,
    * 54.0 at 7.75 s), so its 75 percent park lands on a dim frame.
    * Park this clip only at 0.50 instead. No other clip has an
-   * override, so every other clip still parks at 0.75. */
+   * override, so every other clip still parks at 0.75.
+   * V66 (e): the Gate seal clip is a slow zoom out that fades in
+   * from black, peaks near 3.5 s, then fades out from ~7 s, so its
+   * 0.75 park (7.44 s held in-game) landed on the dim wide shot
+   * (source mean lum 24.4 at 7.5 s). It parked at 0.50 through v72.
+   * V73: both dark clips were re-encoded brighter in place
+   * (ffmpeg eq brightness 0.15, same codec, size, duration), so
+   * the gate-seal 0.75 frame now measures bright (mean 64.4,
+   * dark_frac 0.000 at 7.4 s) and the 0.50 override is removed:
+   * the clip parks at 0.75 like every clip except the Ghoul. */
   var cutsceneVideoParkAt = {
     'assets/video/cs-mountain-road-ghoul.mp4': 0.50
   };
@@ -1729,6 +1838,7 @@
       readyState: v.readyState, currentTime: +v.currentTime.toFixed(2), duration: v.duration,
       paused: v.paused, ended: v.ended, seeking: v.seeking, loop: v.loop,
       error: v.error ? v.error.code : null, videoWidth: v.videoWidth,
+      parkBy: cutsceneVideoParkBy,
       log: cutsceneVideoLog.slice()
     };
   }
@@ -1748,22 +1858,9 @@
       v.addEventListener('seeked', function () { cutsceneVideoLogEv('seeked'); });
       v.addEventListener('ended', function () { cutsceneVideoLogEv('ended'); });
       v.addEventListener('timeupdate', function () {
-        /* V35: every clip fades out to black over its last ~2 s, so
-         * letting it run to the end parks on black, and the old
-         * loop replayed that black seam forever. Pause at 75
-         * percent, before the fade out, and hold that bright frame.
-         * A pause needs no seek, so it holds on any host.
-         * V39 L5: a clip with a park override in
-         * cutsceneVideoParkAt parks at its own fraction instead. */
-        if (cutsceneVideoHeld) { return; }
-        try {
-          var parkAt = cutsceneVideoParkAt[cutsceneVideoSrc] || 0.75;
-          if (v.duration && isFinite(v.duration) && v.currentTime >= v.duration * parkAt) {
-            cutsceneVideoHeld = true;
-            cutsceneVideoLogEv(parkAt === 0.75 ? 'hold75' : 'holdPark');
-            v.pause();
-          }
-        } catch (e) {}
+        /* V59: backstop only. The fast park paths in
+         * cutsceneVideoTryPark normally hold the clip first. */
+        cutsceneVideoTryPark('timeupdate');
       });
       v.addEventListener('ended', function () {
         /* Backstop: if the timeupdate pause missed, the clip still
@@ -1775,6 +1872,73 @@
       cutsceneVideoEl = v;
     } catch (e) { cutsceneVideoEl = null; }
     return cutsceneVideoEl;
+  }
+  /* V59 VIDEO PARK, shared check. Every clip fades out to black
+   * over its last ~2 s, so letting it run to the end parks on
+   * black, and the old loop replayed that black seam forever.
+   * Pause at 75 percent, before the fade out, and hold that bright
+   * frame. A pause needs no seek, so it holds on any host. V39 L5:
+   * a clip with a park override in cutsceneVideoParkAt parks at its
+   * own fraction instead. The lead (one video frame, 0.04 s) makes
+   * the pause land on target: without it the first check past the
+   * target is up to a whole check interval late. */
+  function cutsceneVideoTryPark(by) {
+    var v = cutsceneVideoEl;
+    if (!v || cutsceneVideoHeld || !cutsceneVideoSrc) { return false; }
+    try {
+      var parkAt = cutsceneVideoParkAt[cutsceneVideoSrc] || 0.75;
+      if (v.duration && isFinite(v.duration) && v.currentTime >= v.duration * parkAt - CUTSCENE_VIDEO_PARK_LEAD) {
+        cutsceneVideoHeld = true;
+        cutsceneVideoParkBy = by || '?';
+        cutsceneVideoLogEv(parkAt === 0.75 ? 'hold75' : 'holdPark');
+        v.pause();
+        cutsceneVideoParkStop();
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  /* V59: one requestVideoFrameCallback check per presented video
+   * frame. Re-arms itself until the clip holds, changes, or clears.
+   * The callback waits silently while the clip is paused (no new
+   * frame is presented), so a pending callback from a blocked
+   * autoplay fires when playback resumes. */
+  function cutsceneVideoRvfTick(now, metadata) {
+    if (!cutsceneVideoEl || cutsceneVideoSrc !== cutsceneVideoRvfSrc) { cutsceneVideoRvfSrc = null; return; }
+    if (cutsceneVideoHeld) { cutsceneVideoRvfSrc = null; return; }
+    try {
+      if (typeof cutsceneVideoEl.requestVideoFrameCallback === 'function') {
+        cutsceneVideoEl.requestVideoFrameCallback(cutsceneVideoRvfTick);
+      }
+    } catch (e) {}
+    cutsceneVideoTryPark('rvfc');
+  }
+  function cutsceneVideoParkStart() {
+    cutsceneVideoParkStop();
+    if (!cutsceneVideoEl || !cutsceneVideoSrc || cutsceneVideoHeld) { return; }
+    /* Fast poll: the media clock advances in real time, so a 20 ms
+     * read catches the target even when the canvas draw loop is
+     * busy scaling a 720p frame in software. Cheap: one
+     * currentTime read per tick, stopped on hold or clear. */
+    try {
+      cutsceneVideoParkTimer = setInterval(function () {
+        if (!cutsceneVideoEl || !cutsceneVideoSrc || cutsceneVideoHeld) { cutsceneVideoParkStop(); return; }
+        cutsceneVideoTryPark('interval');
+      }, 20);
+    } catch (e) { cutsceneVideoParkTimer = null; }
+    try {
+      if (typeof cutsceneVideoEl.requestVideoFrameCallback === 'function') {
+        cutsceneVideoRvfSrc = cutsceneVideoSrc;
+        cutsceneVideoEl.requestVideoFrameCallback(cutsceneVideoRvfTick);
+      }
+    } catch (e) { cutsceneVideoRvfSrc = null; }
+  }
+  function cutsceneVideoParkStop() {
+    try {
+      if (cutsceneVideoParkTimer !== null) { clearInterval(cutsceneVideoParkTimer); }
+    } catch (e) {}
+    cutsceneVideoParkTimer = null;
+    cutsceneVideoRvfSrc = null;
   }
   function cutsceneVideoReady() {
     var v = cutsceneVideoEl;
@@ -1804,15 +1968,33 @@
         cutsceneVideoBad = false;
         cutsceneVideoHeld = false;
         cutsceneVideoLoadAt = 0;
+        cutsceneVideoParkBy = null;
+        cutsceneVideoParkStop();
       }
       return false;
     }
     if (cutsceneVideoSrc !== path) {
+      /* V84 E-31: the cutscene logbook records every clip the
+       * player actually sees, whatever screen plays it. The story
+       * runner hook covers story scenes; this hook covers the
+       * engine intro cold open and the road cinematics, which play
+       * their videos outside the story runner. The cs- guard keeps
+       * non-cutscene video out of the log; seenCutscenes only ever
+       * lists the 18 catalog clips. */
+      try {
+        if (window.FED13 && window.FED13.story && typeof window.FED13.story.recordCutsceneSeen === 'function') {
+          var clipName = String(path).split('/').pop();
+          if (clipName.indexOf('cs-') === 0 && clipName.slice(-4) === '.mp4') {
+            window.FED13.story.recordCutsceneSeen(clipName, state);
+          }
+        }
+      } catch (e) {}
       videoBlendAt = 0;
       cutsceneVideoSrc = path;
       cutsceneVideoBad = false;
       cutsceneVideoHeld = false;
       cutsceneVideoLoadAt = Date.now();
+      cutsceneVideoParkBy = null;
       try {
         v.pause();
         v.src = path;
@@ -1820,6 +2002,8 @@
         var pr = v.play();
         if (pr && typeof pr.catch === 'function') { pr.catch(function () {}); }
       } catch (e) {}
+      /* V59: arm the fast park paths for the new clip. */
+      cutsceneVideoParkStart();
     } else if (!cutsceneVideoHeld && v.paused && !cutsceneVideoBad && v.readyState >= 2) {
       /* Autoplay was blocked before the first gesture, or the
        * element was paused elsewhere: retry once it can play.
@@ -1837,23 +2021,13 @@
     if (!cutsceneVideoReady()) { return false; }
     try {
       var v = cutsceneVideoEl;
-      /* V58 PER-FRAME PARK: the timeupdate listener below fires
-       * at about 4 Hz, so it parked up to a quarter second past
-       * the target (0.771-0.775 seen vs 0.75, Ghoul 0.551 vs
-       * 0.50). This draw runs every frame, so pause on the first
-       * frame at or past the target instead. The target is
-       * untouched: 0.75 everywhere, 0.50 for the Ghoul clip. The
-       * timeupdate listener stays as a backstop. */
-      if (!cutsceneVideoHeld) {
-        try {
-          var parkAt = cutsceneVideoParkAt[cutsceneVideoSrc] || 0.75;
-          if (v.duration && isFinite(v.duration) && v.currentTime >= v.duration * parkAt) {
-            cutsceneVideoHeld = true;
-            cutsceneVideoLogEv(parkAt === 0.75 ? 'hold75' : 'holdPark');
-            v.pause();
-          }
-        } catch (e) {}
-      }
+      /* V59 PER-FRAME PARK: backstop only now. The fast park paths
+       * (requestVideoFrameCallback + 20 ms interval, see
+       * cutsceneVideoTryPark) normally hold the clip first; this
+       * draw check catches it if both fast paths missed. The
+       * target is untouched: 0.75 everywhere, 0.50 for the Ghoul
+       * clip. */
+      if (!cutsceneVideoHeld) { cutsceneVideoTryPark('draw'); }
       /* V35: every clip fades in from black, so the first 1.5 s is
        * dark. Hold the PNG fallback until the clip is past its
        * black opening, then cut to the video. No seek is involved,
@@ -1903,6 +2077,31 @@
     var oy = (H - dh) / 2 + ((dh - H) / 2) * 0.9 * Math.sin((t || 0) / 13000 + 1);
     ctx.drawImage(img, ox, oy, dw, dh);
     return true;
+  }
+  /* V91 M1: story scenes left the bottom canvas above the dialogue
+   * box as flat empty navy. The bottom canvas now carries a dimmed
+   * cover of the same scene backdrop, so the frame reads as one
+   * picture instead of art over a void. Staged scenes use the beat
+   * background, plain scenes use the scene background. A scene with
+   * no backdrop art gets a faint starfield on the navy instead of
+   * flat navy. The dialogue box, choice list, and confirm panel
+   * draw over it unchanged. */
+  function drawStoryBottomBackdrop(ctx, scene, staged) {
+    var path = (staged && staged.background) || (scene && scene.background) || null;
+    var img = path ? loadImage(path) : null;
+    if (img && img.complete && img.naturalWidth !== 0 && !img._missing) {
+      var nw = img.naturalWidth, nh = img.naturalHeight;
+      var s = Math.max(W / nw, H / nh);
+      var dw = nw * s, dh = nh * s;
+      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      ctx.fillStyle = 'rgba(10,10,30,0.55)';
+      ctx.fillRect(0, 0, W, H);
+      return true;
+    }
+    var dots = [12, 20, 44, 8, 70, 60, 96, 30, 118, 14, 140, 52, 168, 24, 196, 70, 224, 18, 240, 44, 30, 90, 88, 110, 150, 96, 210, 120, 60, 140, 120, 150, 180, 138, 232, 160, 18, 170, 100, 176, 160, 178, 220, 182];
+    ctx.fillStyle = 'rgba(232,200,56,0.35)';
+    for (var i = 0; i < dots.length; i += 2) { ctx.fillRect(dots[i], dots[i + 1], 2, 2); }
+    return false;
   }
   function drawVideoOrPanningFullscreen(ctx, videoPath, pngPath, t) {
     if (videoPath) {
@@ -2026,7 +2225,7 @@
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
       /* Directions are held, not tapped: the overworld steps while
        * the key is held and its menu latch clears on release, so
-       * release after one tile step (170 ms) plus a frame. */
+       * release after one tile step (150 ms) plus a frame. */
       if (syntheticKeyTimers[spec.code]) { clearTimeout(syntheticKeyTimers[spec.code]); }
       syntheticKeyTimers[spec.code] = setTimeout(function () {
         syntheticKeyTimers[spec.code] = null;
@@ -2041,7 +2240,7 @@
    * hatch screens have no cursor, so arrows stay silent there.
    * Delegated screens (overworld, grid, battle) play their own
    * sounds in their modules. */
-  var MENU_SCREENS = { title: true, settings: true, menu: true, party: true, bag: true, grimoire: true, monsterBank: true, jobBoard: true, worldTick: true, creation: true, egg: true, trialCheck: true, trialResult: true, storyScene: true };
+  var MENU_SCREENS = { title: true, settings: true, menu: true, party: true, bag: true, grimoire: true, monsterBank: true, jobBoard: true, worldTick: true, creation: true, egg: true, trialCheck: true, trialResult: true, storyScene: true, shop: true };
 
   function press(action, fromKeyboard) {
     /* Route one logical press to the active screen. */
@@ -2063,10 +2262,27 @@
       if (typeof window.FED13.battle1v1.handlePress === 'function') { window.FED13.battle1v1.handlePress(action); }
       return;
     }
-    if (textBox.active && (action === 'confirm' || action === 'start')) {
+    /* V107 B-ADVANCE: B advances plain text, A does not. Tap B
+     * advances dialogue lines, cutscene beats, signpost text, shop
+     * receipts, Grimoire entries, NPC talks and story scenes; A
+     * acts only on real choices (Yes/No confirms, story choices,
+     * shop buy confirms, egg pick confirm, menu selections, battle
+     * commands). No choice panel is ever live while the text box
+     * is active: every screen guards its onPress with a textBox
+     * return, and the shop receipt is a oneTap box, so a cancel
+     * here is always an advance, never a No. The one exception
+     * was the shop, whose onPress exited the shop on a cancel
+     * while a receipt showed; B now dismisses the receipt first,
+     * and a second B leaves the shop. */
+    if (textBox.active && action === 'cancel') {
       /* V41 AUDIO: advancing a dialogue line confirms it. */
       try { audioApi.playSfx('confirm'); } catch (e) {}
       textAdvance();
+      return;
+    }
+    if (textBox.active && (action === 'confirm' || action === 'start')) {
+      /* V107 B-ADVANCE: A does nothing while plain text is showing.
+       * No textAdvance on A when no choice is on screen. */
       return;
     }
     if (delegatedScreen) {
@@ -2245,12 +2461,31 @@
   }
   function setScreen(name, data) {
     if (!screens[name]) { name = 'title'; }
+    /* V84 F-84-01: a text box opened on a departed screen must never
+     * outlive the jump. The box was recorded with its owner screen
+     * in showText; if the destination is a different screen, drop
+     * it here (no onDone: the callback belongs to the dead screen)
+     * so engine press() stops routing every A tap to textAdvance()
+     * and the new screen gets its input back. Real play is
+     * untouched: every live box is opened on the current screen,
+     * so its owner always matches the destination, and boxes are
+     * already closed before their onDone calls setScreen. */
+    if (textBox.active && textBox.screen && textBox.screen !== name) { clearTextBox(); }
     if (name !== currentScreen) { screenTransStart(name); }
     /* V34: only the cutscene and story screens draw video. Any
      * other screen stops the clip, so a cutscene video never keeps
      * playing behind a battle, the overworld, or the title. */
     if (name !== 'cutscene' && name !== 'storyScene') {
       try { cutsceneVideoClear(); } catch (e) {}
+    }
+    /* V83 SHOP-FIX HINT PILL: the field hint is a DOM bar under the
+     * canvas, so it stays visible after the overworld module stops
+     * and the party, bag, bank, shop and settings screens all showed
+     * the stale "Press A to ..." text. Clear it on every leave from
+     * the field; the overworld render loop re-sets it on return, and
+     * the world tick screen sets its own pill text each frame. */
+    if (name !== 'overworld' && typeof document !== 'undefined') {
+      try { var _fh = document.getElementById('fed13-field-hint'); if (_fh) { _fh.textContent = ''; } } catch (e) {}
     }
     if (delegatedScreen === 'overworld' && name !== 'overworld') {
       delegatedScreen = null;
@@ -2325,6 +2560,18 @@
         }
       }
     } catch (e) {}
+    /* V94 M9: the location pill is a DOM bar, and the overworld
+     * render loop that refreshes it stops the moment the field is
+     * left, so a teleport into a story chain, a shop, a battle or
+     * a trial left the pill showing the old town for the whole
+     * visit. Refresh it on every screen change from the live
+     * overworld map and period; setLocationHeader itself skips
+     * before the first field entry, so the title pill is untouched. */
+    try {
+      if (window.FED13 && window.FED13.overworld && typeof window.FED13.overworld.setLocationHeader === 'function') {
+        window.FED13.overworld.setLocationHeader();
+      }
+    } catch (e) {}
   }
 
   /* ---------- Shared menu drawing ---------- */
@@ -2387,7 +2634,7 @@
       }
     }
     drawMenuList(ctx, '', CONFIRM_ITEMS, sel, y + 6, false);
-    drawBottomHint(ctx, 'Up/Down pick. A: confirm  B: no');
+    drawBottomHint(ctx, 'B: advance A: choose');
   }
   function drawTopBanner(ctx, title, sub) {
     clearScreen(ctx, '#0a0a1e');
@@ -2412,6 +2659,7 @@
   /* ---------- TITLE SCREEN ---------- */
   var titleSel = 0;
   var titleMode = 'menu'; /* menu or confirmNewGame. Options is now the full settings screen (screens.settings), opened from the title menu and the pause menu. */
+  var titleMenuOpened = false; /* PRESS START shows until the first non-cancel press opens the menu. */
   /* V9-SYS: New Game confirm selection. 1 is No, the default, so an
    * accidental A press keeps the saved game. */
   var titleConfirmSel = 1;
@@ -2614,12 +2862,51 @@
     } catch (e) { fanfareEl = null; }
     return fanfareEl;
   }
+  /* V134 MUSIC ABORT FIX: the fully-buffered test, shared by every
+   * pause site below. Same test as the V118 playMusic guard:
+   * readyState 4 (HAVE_ENOUGH_DATA) is not "fetch finished" (a
+   * throttled fetch reaches 4 while the tail is still streaming),
+   * so only a fully buffered element is safe to pause. Pausing a
+   * loading element aborts its fetch with net::ERR_ABORTED: the
+   * v134 music probe proved it 4 times at element level (retired
+   * battle-wild paused at 12.28/75s buffered, retired festival
+   * paused at 0/75s by the 30s backstop, fanfare paused at 0/60s
+   * by the M3 mute, retired town-overworld paused at 47.74/75s).
+   * A track with no metadata yet (duration NaN) fails safe: not
+   * fully buffered, so it is muted instead of paused. */
+  function musicFullyBuffered(el) {
+    try {
+      return !!(el && el.duration && el.buffered && el.buffered.length &&
+        el.buffered.end(el.buffered.length - 1) >= el.duration - 0.25);
+    } catch (e) { return false; }
+  }
+  /* V134 MUSIC ABORT FIX: pause a music element only when its fetch
+   * is fully buffered. A loading element is muted (volume 0) instead
+   * and left alone: muting stops the sound at once, pausing aborts
+   * the fetch. Callers that restart the track (playMusic, playFanfare)
+   * restore MUSIC_VOLUME, so the mute never sticks past the switch. */
+  function pauseMusicEl(el) {
+    if (!el || el.paused) { return; }
+    try {
+      if (musicFullyBuffered(el)) { el.pause(); }
+      else { el.volume = 0; }
+    } catch (e) {}
+  }
   function stopFanfare() {
     fanfareActive = false;
     if (fanfareResumeTimer) { clearTimeout(fanfareResumeTimer); fanfareResumeTimer = null; }
     if (fanfareEl) {
-      try { fanfareEl.pause(); } catch (e) {}
-      try { if (fanfareEl.currentTime > 0) { fanfareEl.currentTime = 0; } } catch (e) {}
+      /* V134: never pause or seek a loading fanfare element. The M3
+       * mute probe paused it at readyState 0 with nothing buffered
+       * and the fetch aborted. Mute it instead; pause and rewind
+       * only once the fetch has fully arrived. A muted fanfare that
+       * keeps playing silently ends on its own and onFanfareDone
+       * returns early, since fanfareActive is already false. */
+      try { fanfareEl.volume = 0; } catch (e) {}
+      if (musicFullyBuffered(fanfareEl)) {
+        try { fanfareEl.pause(); } catch (e) {}
+        try { if (fanfareEl.currentTime > 0) { fanfareEl.currentTime = 0; } } catch (e) {}
+      }
     }
   }
   /* The fanfare finished or failed: resume the loop track that was
@@ -2668,14 +2955,18 @@
     fanfareRequested = true;
     if (!audioUnlocked || !options.sound) {
       pendingMusicTrack = 'victory-fanfare';
-      if (musicEl && !musicEl.paused) { try { musicEl.pause(); } catch (e) {} }
+      /* V134: same gate as the sounding branch below. */
+      pauseMusicEl(musicEl);
       return false;
     }
     var el = fanfareElement();
     if (!el) { return false; }
     pendingMusicTrack = null;
     try {
-      if (musicEl && !musicEl.paused) { try { musicEl.pause(); } catch (e) {} }
+      /* V134: the loop pauses for the sting, but never by pausing a
+       * loading element (see musicFullyBuffered). A loading loop is
+       * muted instead; playMusic restores its volume on resume. */
+      pauseMusicEl(musicEl);
       if (fanfareSrcTrack !== 'victory-fanfare') { el.src = MUSIC_TRACKS['victory-fanfare']; fanfareSrcTrack = 'victory-fanfare'; }
       el.loop = false;
       el.volume = MUSIC_VOLUME;
@@ -2721,6 +3012,82 @@
       }
     }
   }
+  /* V61 AUDIO ABORT FIX: retired music elements. A track switch
+   * that lands while the old track's fetch is still in flight
+   * retires the loading element instead of re-srcing it. The
+   * element is MUTED (volume 0), never paused: it keeps playing
+   * silently, so the browser finishes its fetch instead of
+   * cancelling it with net::ERR_ABORTED. Pausing a loading
+   * element is not safe: run 3 of the v61 cottage re-probe still
+   * aborted the town-overworld fetch 308ms after it started,
+   * with the pause as the only touch on the element (the same
+   * pause was harmless in runs 1 and 2, so it is a race on the
+   * fetch phase, not a clean rule). A muted playing element's
+   * fetch always completes (proved by the standalone test: the
+   * muted element reached canplaythrough and played on silently
+   * with no failed request). The reference is held until the
+   * fetch settles (canplaythrough or error) or a 30s backstop
+   * fires, and only then is the element paused and released:
+   * dropping the reference while the fetch is in flight would
+   * let the collector cancel it, which logs the same abort. */
+  var retiredMusicEls = [];
+  function retireMusicElement(oldEl) {
+    if (!oldEl) { return; }
+    try { oldEl.volume = 0; } catch (e) {}
+    var entry = { el: oldEl, timer: null, done: false, rearms: 0 };
+    /* V134 MUSIC ABORT FIX: release only when the fetch has settled.
+     * The old release paused on canplaythrough, but canplaythrough
+     * fires while the tail is still streaming (v134 probe: retired
+     * battle-wild released at 12.28/75s buffered, retired
+     * town-overworld at 47.74/75s), and the 30s backstop fired
+     * regardless of buffering (retired festival released at 0/75s).
+     * Both paused a loading element and aborted its fetch with
+     * net::ERR_ABORTED. Now a not-yet-buffered element is left
+     * alone (muted, still fetching): progress and canplaythrough
+     * only release once it IS fully buffered, and the backstop
+     * re-arms instead of pausing. An errored fetch releases at
+     * once: there is nothing left to abort. After 10 backstop
+     * re-arms (5 minutes stalled) the reference is dropped WITHOUT
+     * pausing, so no game-code pause ever aborts a fetch. */
+    function onSettled() {
+      if (entry.done) { return; }
+      if (musicFullyBuffered(oldEl)) { release(); }
+    }
+    function onError() { release(); }
+    function onBackstop() {
+      if (entry.done) { return; }
+      if (musicFullyBuffered(oldEl)) { release(); return; }
+      entry.rearms++;
+      if (entry.rearms > 10) {
+        entry.done = true;
+        if (entry.timer) { clearTimeout(entry.timer); entry.timer = null; }
+        try { oldEl.removeEventListener('canplaythrough', onSettled); } catch (e) {}
+        try { oldEl.removeEventListener('progress', onSettled); } catch (e) {}
+        try { oldEl.removeEventListener('error', onError); } catch (e) {}
+        var di = retiredMusicEls.indexOf(entry);
+        if (di >= 0) { retiredMusicEls.splice(di, 1); }
+        return;
+      }
+      entry.timer = setTimeout(onBackstop, 30000);
+    }
+    function release() {
+      if (entry.done) { return; }
+      entry.done = true;
+      if (entry.timer) { clearTimeout(entry.timer); entry.timer = null; }
+      try { oldEl.removeEventListener('canplaythrough', onSettled); } catch (e) {}
+      try { oldEl.removeEventListener('progress', onSettled); } catch (e) {}
+      try { oldEl.removeEventListener('error', onError); } catch (e) {}
+      /* The fetch has settled, so pausing now cannot abort it. */
+      try { oldEl.pause(); } catch (e) {}
+      var i = retiredMusicEls.indexOf(entry);
+      if (i >= 0) { retiredMusicEls.splice(i, 1); }
+    }
+    try { oldEl.addEventListener('canplaythrough', onSettled); } catch (e) {}
+    try { oldEl.addEventListener('progress', onSettled); } catch (e) {}
+    try { oldEl.addEventListener('error', onError); } catch (e) {}
+    entry.timer = setTimeout(onBackstop, 30000);
+    retiredMusicEls.push(entry);
+  }
   var audioApi = {
     enabled: function () { return !!options.sound; },
     isMuted: function () { return !options.sound; },
@@ -2735,17 +3102,26 @@
          * the same click, starts New Game, whose intro switches
          * the same music element to emotional-cutscene: the
          * in-flight title-theme fetch was aborted and logged as a
-         * requestfailed. Defer the pending start 100ms, long
-         * enough for the gesture's screen switch to land first:
-         * playMusic for the new screen clears pendingMusicTrack,
-         * and the deferred start then sees nothing pending and
-         * stays silent, so title-theme is never fetched. A gesture
-         * that switches no screen leaves the pending track
-         * standing and it plays as before, a beat later. */
+         * requestfailed. Defer the pending start, long enough for
+         * the gesture's screen switch to land first: playMusic for
+         * the new screen clears pendingMusicTrack, and the deferred
+         * start then sees nothing pending and stays silent, so
+         * title-theme is never fetched. A gesture that switches no
+         * screen leaves the pending track standing and it plays as
+         * before, a beat later. V61: the defer is 500ms, not
+         * 100ms. A walk tap unlocks audio and the step it causes
+         * can land the player on a house stand, whose auto-enter
+         * switches the track about 350ms later, after the pending
+         * fetch already started (v60 cottage flow: town-overworld
+         * fetch aborted by the dungeon-cave switch). 500ms lets
+         * that switch land first, so the pending track is cleared
+         * and never fetched. A switch landing after the defer is
+         * still safe: playMusic never re-srcs a loading element
+         * (see the V61 guard there). */
         var track = pendingMusicTrack;
         setTimeout(function () {
           if (pendingMusicTrack === track) { audioApi.playMusic(track); }
-        }, 100);
+        }, 500);
         return;
       }
       if (currentMusicTrack) { audioApi.applyMuteState(); }
@@ -2771,12 +3147,52 @@
       if (track === currentMusicTrack && musicEl && !musicEl.paused) { return true; }
       if (!audioUnlocked || !options.sound) {
         pendingMusicTrack = track;
-        if (musicEl && !musicEl.paused) { try { musicEl.pause(); } catch (e) {} }
+        /* V134: never pause a loading loop element here either. */
+        pauseMusicEl(musicEl);
         return false;
       }
       var el = musicElement();
       if (!el) { return false; }
       pendingMusicTrack = null;
+      /* V61 AUDIO ABORT FIX: never re-src the shared music element
+       * while the previous track's fetch is still in flight. A
+       * re-src then aborts that fetch and logs net::ERR_ABORTED
+       * (v60 cottage flow, proved by element-level logging: the
+       * unlock timer starts town-overworld, and the cottage
+       * auto-enter switches to dungeon-cave about 350ms later
+       * while the 1.8MB fetch is still downloading, readyState 1,
+       * nothing played yet). The v60 diagnosis blamed a same-track
+       * re-request; the log shows the same-track call is harmless
+       * (no src-set, the playing guard returns first) and the
+       * abort is a cross-track re-src. Retire the loading element
+       * instead (muted, never paused, so its fetch completes) and
+       * start the new track on a fresh element, which fetches and
+       * plays on its own schedule. A switch after the old fetch
+       * finished (readyState 4) still takes the fast re-src path
+       * below.
+       * V118: readyState 4 (HAVE_ENOUGH_DATA) is not "fetch
+       * finished": under a slow fetch the element reaches 4 while
+       * the HTTP request is still streaming the tail (music probe
+       * 3: rs 4 with responseEnd null), and the fast re-src below
+       * then cancels that request with net::ERR_ABORTED. Only take
+       * the fast path when the outgoing track is fully buffered;
+       * otherwise retire it like a loading element (probe 4: the
+       * retire path is clean under throttle). A track with no
+       * metadata yet (duration NaN) fails safe into retire. */
+      try {
+        var oldFullyBuffered = false;
+        try {
+          oldFullyBuffered = !!(el.duration && el.buffered && el.buffered.length &&
+            el.buffered.end(el.buffered.length - 1) >= el.duration - 0.25);
+        } catch (e) { oldFullyBuffered = false; }
+        if (musicSrcTrack && musicSrcTrack !== track && !oldFullyBuffered) {
+          retireMusicElement(el);
+          musicEl = null;
+          musicSrcTrack = null;
+          el = musicElement();
+          if (!el) { return false; }
+        }
+      } catch (e) {}
       try {
         if (musicSrcTrack !== track) { el.src = MUSIC_TRACKS[track]; musicSrcTrack = track; }
         el.loop = true;
@@ -2813,7 +3229,9 @@
     },
     applyMuteState: function () {
       if (!options.sound) {
-        if (musicEl && !musicEl.paused) { try { musicEl.pause(); } catch (e) {} }
+        /* V134: muting pauses the loop only when its fetch has
+         * fully arrived; a loading loop is muted, not paused. */
+        pauseMusicEl(musicEl);
         /* V47: mute used to stop only the music. An SFX already
          * playing, the confirm click fired by the mute toggle
          * itself, played to completion. Stop every pooled SFX
@@ -2873,6 +3291,13 @@
       if (ow.mapId === 'harbor_house' || ow.mapId === 'saltquay_cottage' || ow.mapId === 'gatehollow_home') { return 'dungeon-cave'; }
       if (ow.mapId === 'road') { return 'exploration'; }
       if (ow.mapId === 'saltquay' && ow.player && typeof ow.player.y === 'number' && ow.player.y >= 10) { return 'harbor-sailing'; }
+      /* V81 E-19: Saltquay in daylight plays the festival track.
+       * Saltquay is the market town, so the market track fits the
+       * town rows. Night still wins: the night check above returns
+       * night-calm first. Harbor rows (y >= 10) still win too: the
+       * harbor-sailing check above returns first. Interiors are
+       * separate maps and never reach this line. */
+      if (ow.mapId === 'saltquay') { return 'festival'; }
       if (ow.mapId === 'gatehollow' || ow.mapId === 'dreamrest' || ow.mapId === 'cragfall' || ow.mapId === 'saltquay') { return 'town-overworld'; }
       return null;
     },
@@ -2884,7 +3309,7 @@
     musicForScreen: function (name, data) {
       if (name === 'title') { return 'title-theme'; }
       if (name === 'intro') { return 'emotional-cutscene'; }
-      if (name === 'settings' || name === 'menu' || name === 'party' || name === 'bag' || name === 'grimoire' || name === 'monsterBank' || name === 'jobBoard') { return 'shop-menu'; }
+      if (name === 'settings' || name === 'menu' || name === 'party' || name === 'bag' || name === 'grimoire' || name === 'monsterBank' || name === 'jobBoard' || name === 'shop') { return 'shop-menu'; }
       if (name === 'storyScene') {
         var sid = (data && data.sceneId) || '';
         if (sid === 'cold_open_farewell') { return 'emotional-cutscene'; }
@@ -3006,49 +3431,47 @@
       drawTitleStars(ctx, t, 1, 1);
     }
     /* Bottom shade so the logo stays readable over the art. */
-    var shade = ctx.createLinearGradient(0, 110, 0, H);
+    var shade = ctx.createLinearGradient(0, 140, 0, H);
     shade.addColorStop(0, 'rgba(5,5,15,0)');
-    shade.addColorStop(1, 'rgba(5,5,15,0.85)');
+    shade.addColorStop(1, 'rgba(5,5,15,0.5)');
     ctx.fillStyle = shade;
-    ctx.fillRect(0, 110, W, H - 110);
-    /* Game logo art over the y108-192 zone, 224x84 keeps the art's
-     * own 512x192 aspect. Falls back to the canvas FED-13 text. */
-    var logoOk = drawImageOrNull(ctx, 'assets/ov3_title_logo.png', 16, 108, 224, 84);
+    ctx.fillRect(0, 140, W, H - 140);
+    /* V105 FIX 1: logo art moved up to the y100-166 zone (was
+     * y112-178) so the tagline has its own strip directly under the
+     * logo, above the BLOOD & ICE ribbon at y178. 176x66 keeps the
+     * art's own 512x192 aspect. Falls back to the canvas FED-13
+     * text. */
+    var logoOk = drawImageOrNull(ctx, 'assets/ov3_title_logo.png', 40, 100, 176, 66);
     if (!logoOk) {
       /* Gold halo behind the logo, breathing with the same pulse. */
-      var halo = ctx.createRadialGradient(128, 158, 4, 128, 158, 90);
+      var halo = ctx.createRadialGradient(128, 146, 4, 128, 146, 90);
       halo.addColorStop(0, 'rgba(232,200,56,' + (0.10 + 0.12 * pulse) + ')');
       halo.addColorStop(1, 'rgba(232,200,56,0)');
       ctx.fillStyle = halo;
-      ctx.fillRect(38, 118, 180, 74);
+      ctx.fillRect(38, 106, 180, 74);
       /* Game logo with a slow glow pulse. */
       ctx.save();
       ctx.textAlign = 'center';
       ctx.font = 'bold 34px monospace';
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#101030';
-      ctx.strokeText('FED-13', 128, 168);
+      ctx.strokeText('FED XIV', 128, 156);
       ctx.shadowColor = '#e8c838';
       ctx.shadowBlur = 6 + 12 * pulse;
       ctx.fillStyle = '#f8f0c8';
-      ctx.fillText('FED-13', 128, 168);
+      ctx.fillText('FED XIV', 128, 156);
       ctx.restore();
     }
     for (var lsi = 0; lsi < 5; lsi++) {
       var la = t / 2600 + lsi * 1.26;
-      var lx = 128 + Math.cos(la) * 92, ly = 150 + Math.sin(la) * 26;
+      var lx = 128 + Math.cos(la) * 92, ly = 138 + Math.sin(la) * 26;
       var ltw = 0.5 + 0.5 * Math.sin(t / 400 + lsi * 2);
       ctx.fillStyle = 'rgba(255,230,140,' + (0.3 + 0.5 * ltw).toFixed(3) + ')';
       ctx.fillRect(Math.floor(lx), Math.floor(ly), 2, 2);
     }
     drawTitleFrame(ctx);
-    /* Tagline, always drawn under the FED-13 logo: it used to live
-     * only in the no-logo fallback above, so the published title
-     * with the logo art showed no tagline at all. It sits on its own
-     * dark tab over the frame bottom ornament band (drawn after the
-     * frame), so no frame ornament crosses a letter. */
-    /* Tagline on a gold tab over the frame bottom ornament band,
-     * dark text on gold so it reads as a DS title ribbon. */
+    /* Subtitle ribbon on a gold tab over the frame bottom ornament
+     * band, dark text on gold so it reads as a DS title ribbon. */
     ctx.fillStyle = '#e8c838';
     ctx.fillRect(44, 178, 168, 14);
     ctx.save();
@@ -3056,7 +3479,31 @@
     ctx.textBaseline = 'top';
     ctx.font = 'bold 9px monospace';
     ctx.fillStyle = '#101030';
-    ctx.fillText('A MONSTER TRAINER TALE', 128, 180);
+    ctx.fillText('BLOOD & ICE', 128, 180);
+    ctx.restore();
+    /* V105 FIX 1: the tagline "A MONSTER TRAINER TALE", drawn under
+     * the logo on its own strip. The old comments claimed it was
+     * always drawn here, but the code under them drew only the
+     * BLOOD & ICE ribbon and the logo PNG carries no tagline, so the
+     * title showed no tagline at all. The strip is the logo PNG's
+     * own navy (#130f37), same x and width as the logo, so it reads
+     * as the bottom edge of the logo block: logo y100-166, tagline
+     * ink y168-175, ribbon y178-192. Gold text with a dark outline,
+     * drawn after the frame so no frame ornament crosses a letter.
+     * 10px bold monospace is 22 chars at 132px wide, centred with
+     * room on both sides at 256 wide, and stays readable when the
+     * canvas scales down to a 390px phone viewport. */
+    ctx.fillStyle = '#130f37';
+    ctx.fillRect(40, 166, 176, 12);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.font = 'bold 10px monospace';
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#101030';
+    ctx.strokeText('A MONSTER TRAINER TALE', 128, 168);
+    ctx.fillStyle = '#ffe9a8';
+    ctx.fillText('A MONSTER TRAINER TALE', 128, 168);
     ctx.restore();
     drawTextBoxTop(ctx);
   }
@@ -3096,21 +3543,29 @@
      * fills the old dead gap between the menu and the flavor lines,
      * so the bottom of the screen no longer reads as empty dark
      * space. The tagline is unchanged. */
-    var alpha = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t / 500));
+    /* PRESS START shows only until the menu is opened: once the
+     * player has pressed anything, the menu is open and the prompt
+     * would only double the menu on screen. */
+    if (!titleMenuOpened) {
+    var alpha = 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(t / 500));
     var pressBob = Math.sin(t / 500) * 1.5;
     var pressScale = 1 + 0.03 * Math.sin(t / 500);
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(128, 47 + pressBob); ctx.scale(pressScale, pressScale); ctx.translate(-128, -47);
     if (!drawImageOrNull(ctx, 'assets/ov3_press_start.png', 76, 34, 104, 26)) {
-      ctx.fillStyle = '#fff';
-      ctx.font = '12px monospace';
+      ctx.font = 'bold 12px monospace';
       ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#101030';
+      ctx.strokeText('PRESS START', 128, 42);
       ctx.shadowColor = '#e8c838';
       ctx.shadowBlur = 8;
+      ctx.fillStyle = '#ffe9a8';
       ctx.fillText('PRESS START', 128, 42);
     }
     ctx.restore();
+    }
     ctx.textAlign = 'left';
     /* DS menu panel: dark navy field with a gold border behind the
      * menu list, so the title menu reads as a framed DS menu, not
@@ -3123,24 +3578,40 @@
     drawMenuList(ctx, '', titleItems(), titleSel, 68, false);
     /* V20 U16: version line in the old dead gap, centred, dim grey. */
     ctx.font = '8px monospace';
-    var verText = 'Version ' + VERSION;
+    var verText = 'Version ' + VERSION + ' · ' + BUILD_ITERATION;
     var verW = ctx.measureText(verText).width;
-    drawText(ctx, verText, 128 - Math.floor(verW / 2), 130, '#555577', '8px monospace');
+    drawText(ctx, verText, 128 - Math.floor(verW / 2), 130, '#c8c8e8', '8px monospace');
     ctx.fillStyle = '#d9a441';
     ctx.fillRect(32, 142, W - 64, 1);
     /* Tagline inset to x 42: the frame art covers the left 20 px,
      * and its bottom corner ornament reaches further right still,
      * so the old x 32 start lost the left stroke of the "w" of
      * "watches" behind it. */
-    drawText(ctx, 'King Malachar Duskspire', 42, 150, '#c8c8e8');
+    drawText(ctx, 'The Gilded Voice', 42, 150, '#c8c8e8');
     drawText(ctx, 'watches from the Crownspire.', 42, 162, '#c8c8e8');
-    drawText(ctx, '(c) 2026 FED-13', 42, 178, '#555577');
+    /* V84 E-32: copyright drawn AFTER the frame, on a dark strip so
+     * the frame bottom ornament band cannot cross the glyphs. */
     drawTitleFrame(ctx);
     drawTextBox(ctx);
+    /* V85 E-32: the v84 strip (x38-226, y173-188) was too small to
+     * clear the band. 10px glyph ink runs to y + 11.6, so the glyph
+     * bottoms sat on the dense gold rule at y188, and the dim
+     * #555577 ink on near-black read faint. The frame bottom band
+     * carries gold across the full width at y165-192, so no
+     * text-sized strip can clear it. Full-width footer strip
+     * instead, y175-192, drawn LAST so nothing paints over it.
+     * Bright ink, text centred, glyphs y177-188.6 inside the strip,
+     * with the flavor line descenders clear above it. */
+    ctx.fillStyle = 'rgba(5,5,15,1)';
+    ctx.fillRect(0, 175, W, 17);
+    ctx.font = '10px monospace';
+    var copyW = ctx.measureText('(c) 2026 FED XIV: Blood & Ice').width;
+    ctx.textAlign = 'left';
+    drawText(ctx, '(c) 2026 FED XIV: Blood & Ice', Math.floor((W - copyW) / 2), 177, '#e8e8f8');
   }
 
   screens.title = {
-    enter: function () { titleSel = 0; titleMode = 'menu'; },
+    enter: function () { titleSel = 0; titleMode = 'menu'; titleMenuOpened = false; },
     onPress: function (a) {
       /* V9-SYS: New Game with a save on file asks first. Yes starts
        * the new game; No and B go back to the title menu with the
@@ -3153,6 +3624,20 @@
           else { titleMode = 'menu'; }
         }
         return;
+      }
+      /* First non-cancel press opens the menu and is consumed: the
+       * menu is already drawn, so the press only dismisses PRESS
+       * START instead of also moving a selection. */
+      if (!titleMenuOpened) {
+        if (a === 'cancel') { return; }
+        titleMenuOpened = true;
+        /* V97 FIX3 (a): the menu is already drawn, so a first
+         * START/A tap that only hid PRESS START read as a dead
+         * button: the tap fired a press and the screen stayed on
+         * title until a second tap. Direction presses still only
+         * open the menu, but START/A now falls through and
+         * activates the shown selection at once. */
+        if (a !== 'confirm' && a !== 'start') { return; }
       }
       var items = titleItems();
       if (a === 'up') { titleSel = (titleSel + items.length - 1) % items.length; }
@@ -3260,7 +3745,7 @@
     introFadeTarget = 0;
     introBeat([
       'One of the 13 has come to Earth.',
-      'Mankind, Bondkin, and Wildlife rise together to defend their land.'
+      'The defense line is scattered. You stand alone against one of the Thirteen.'
     ], null, introStartBeat1);
   }
   function introStartBeat1() {
@@ -3270,14 +3755,14 @@
     cutsceneLetterbox(true);
     introBeat([
       'So this is Earth. Small skies. Loud little defenders. I had heard so much more.',
-      'Oh, good. You give orders. That makes this fun. Come at me, all of you.'
+      'Oh, good. You give orders. That makes this fun. Come at me, then.'
     ], COLD_OPEN.portrait, introStartBeat2);
   }
   function introStartBeat2() {
     introStage = 2;
     introCloseAt = Date.now();
     introBeat([
-      'Hold the line! Mankind in front! Bondkin, guard the flanks! Wildlife, watch the sky!',
+      'Hold the line! I stand alone if I must.',
       'This mission cannot be won. It is not meant to be won.'
     ], null, function () {
       /* Hand off to the playable battle when one is wired in. */
@@ -3337,6 +3822,70 @@
     ctx.drawImage(img, col * 32, row * 32, 32, 32, x, y, w, h);
     return true;
   }
+  /* V94 D15: the cold open pastes bright flat sprites onto a muted
+   * painterly backdrop, so two art styles clash in one frame. Pasted
+   * sprites are re-rendered muted: a cool grey multiply veil over a
+   * cached copy knocks the flat cartoon brightness down toward the
+   * backdrop palette. The veil only touches opaque pixels (multiply
+   * over transparent stays transparent), so the sprite shape is
+   * unchanged. Cached per path (whole image) or per sheet frame.
+   * Every pasted sprite also gets a soft ground shadow in introDraw
+   * so it sits in the scene instead of on top of it. */
+  var introMutedCache = {};
+  function introMutedCanvas(path) {
+    if (introMutedCache[path]) return introMutedCache[path];
+    var img = loadImage(path);
+    if (!img.complete || img.naturalWidth === 0 || img._missing) { return null; }
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    var g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = 'rgb(168,172,190)';
+    g.fillRect(0, 0, c.width, c.height);
+    // V94 D15 FIX: multiply over a transparent backdrop paints the
+    // veil colour into the transparent pixels too, so the sprite
+    // came out on a solid grey square. Mask back to the original
+    // silhouette: destination-in keeps only where the source image
+    // has alpha, so the muted sprite keeps its own transparent
+    // surround and the grey square is gone.
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(img, 0, 0);
+    introMutedCache[path] = c;
+    return c;
+  }
+  function introMutedFrame(path, col, row) {
+    var key = path + '|' + col + '|' + row;
+    if (introMutedCache[key]) return introMutedCache[key];
+    var img = loadImage(path);
+    if (!img.complete || img.naturalWidth === 0 || img._missing) { return null; }
+    var c = document.createElement('canvas');
+    c.width = 32; c.height = 32;
+    var g = c.getContext('2d');
+    g.drawImage(img, col * 32, row * 32, 32, 32, 0, 0, 32, 32);
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = 'rgb(168,172,190)';
+    g.fillRect(0, 0, 32, 32);
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(img, col * 32, row * 32, 32, 32, 0, 0, 32, 32);
+    introMutedCache[key] = c;
+    return c;
+  }
+  function introDrawMutedOwFrame(ctx, path, col, row, x, y, w, h) {
+    var c = introMutedFrame(path, col, row);
+    if (c) { ctx.drawImage(c, x, y, w, h); return true; }
+    return introDrawOwFrame(ctx, path, col, row, x, y, w, h);
+  }
+  function drawMutedImageOrNull(ctx, path, x, y, w, h) {
+    var c = introMutedCanvas(path);
+    if (c) {
+      if (w && h) { ctx.drawImage(c, x, y, w, h); }
+      else { ctx.drawImage(c, x, y); }
+      return true;
+    }
+    return drawImageOrNull(ctx, path, x, y, w, h);
+  }
   function introUpdate() {
     textUpdate();
     /* V33: Maren eases in over 600 ms (ease-out cubic, copied from
@@ -3375,20 +3924,33 @@
       topCtx.fillStyle = '#e8c838';
       topCtx.font = 'bold 16px monospace';
       topCtx.textAlign = 'center';
+      /* V103 FIX: drawText leaves textBaseline 'top' behind, which
+       * put the title glyphs at 88..104 and the divider at 96 right
+       * through their middle. Alphabetic baseline puts the glyphs
+       * at ~73..88, so the divider at 96 sits below the title. */
+      topCtx.textBaseline = 'alphabetic';
       topCtx.fillText('ONE YEAR LATER', 128, 88);
       topCtx.fillStyle = 'rgba(232,200,56,0.9)';
       topCtx.fillRect(128 - 52 * cardA, 96, 104 * cardA, 2);
-      topCtx.textAlign = 'left';
-      topCtx.font = '10px monospace';
+      topCtx.textAlign = 'center';
+      /* V103 FIX: the subtitle ran 246 px from x=18, past the 256 px
+       * screen edge ("trainin"). Center it and shrink it to fit. */
+      topCtx.font = fitBannerFont(topCtx, 'One year of waiting. One year of training.', W - 20, 10, 8);
       topCtx.globalAlpha = cardA * cutsceneEaseOutCubic(Math.max(0, (Date.now() - introCardAt - 250) / 350));
       topCtx.fillStyle = '#8888aa';
-      topCtx.fillText('One year of waiting. One year of training.', 18, 112);
+      topCtx.fillText('One year of waiting. One year of training.', 128, 114);
       topCtx.restore();
       clearScreen(bottomCtx, '#000');
       drawText(bottomCtx, 'Press A to begin creation.', 10, 90, '#e8c838');
       return;
     }
-    drawTopBanner(topCtx, 'THE COLD OPEN', 'Realm Map. The day the darkness came.');
+    /* V103 FIX: the banner title and the strip below both printed
+     * THE COLD OPEN on the same frame, offset, and the strip is the
+     * only copy that rides OVER the clip (the banner draws before
+     * the video, so the clip covers it once it starts playing).
+     * The banner now prints the subtitle only; the strip prints the
+     * title once per frame, in its dark band over the clip. */
+    drawTopBanner(topCtx, '', 'Realm Map. The day the darkness came.');
     /* W9 v11: the Realm Map banner pans slowly instead of sitting
      * still, with clouds drifting over it, so the cold open top
      * screen is alive from the first line. */
@@ -3412,12 +3974,19 @@
         var defX = 36 + di * 36;
         var defFaint = (introStage >= 3) ? cutsceneEaseInCubic(Math.min(1, Math.max(0, (Date.now() - (introLossAt || Date.now()) - di * 140) / 600))) : 0;
         var defY = 96 + Math.sin(t / 900 + di * 1.4) * 2 + defFaint * 15;
+        // V94 D15: soft ground shadow under each defender (they used
+        // to float) and the muted frame, so the bright flat sprites
+        // sit in the painterly scene instead of on top of it.
+        topCtx.fillStyle = 'rgba(0,0,0,' + (0.30 * (1 - defFaint)).toFixed(3) + ')';
+        topCtx.beginPath();
+        topCtx.ellipse(defX + 16, defY + 30, 13, 3, 0, 0, Math.PI * 2);
+        topCtx.fill();
         topCtx.save();
         if (defFaint > 0) { topCtx.globalAlpha = 1 - defFaint; }
         topCtx.translate(defX + 16, defY + 32);
         topCtx.rotate(-0.15 * defFaint);
         topCtx.translate(-(defX + 16), -(defY + 32));
-        introDrawOwFrame(topCtx, 'assets/g_defender.png', 0, 0, defX, defY, 32, 32);
+        introDrawMutedOwFrame(topCtx, 'assets/g_defender.png', 0, 0, defX, defY, 32, 32);
         topCtx.restore();
       }
       /* Maren entrance: overworld sprite eases in from the right,
@@ -3434,7 +4003,8 @@
       var marenShadowA = marenArrived ? 0.3 : 0.3 * (1 - (introMarenX - 168) / 92);
       topCtx.fillStyle = 'rgba(0,0,0,' + marenShadowA.toFixed(3) + ')';
       topCtx.beginPath(); topCtx.ellipse(introMarenX + 24, 146, 16, 4, 0, 0, Math.PI * 2); topCtx.fill();
-      introDrawOwFrame(topCtx, COLD_OPEN.entranceSprite, 0, 0, introMarenX, 96 + marenBob + marenHop, 48, 48);
+      // V94 D15: the muted frame, same treatment as the defenders.
+      introDrawMutedOwFrame(topCtx, COLD_OPEN.entranceSprite, 0, 0, introMarenX, 96 + marenBob + marenHop, 48, 48);
       if (introMarenDustAt && Date.now() - introMarenDustAt < 600) {
         var dustAge = Date.now() - introMarenDustAt;
         var dustP = dustAge / 600;
@@ -3454,7 +4024,14 @@
       var punchP = introCloseAt ? cutsceneEaseOutBack((Date.now() - introCloseAt) / 500) : 1;
       var breathe = 80 + 32 * punchP + Math.sin(t / 1000) * 2;
       var closeShake = (introStage === 3) ? Math.sin(t / 60) * 1.5 : 0;
-      drawImageOrNull(topCtx, COLD_OPEN.battleSprite, 88 - (breathe - 80) / 2 + closeShake, 56 - (breathe - 80) / 2, breathe, breathe);
+      // V94 D15: soft ground shadow under the close-up art and the
+      // muted frame, so the large pasted sprite sits in the scene.
+      var closeBottom = 56 - (breathe - 80) / 2 + breathe;
+      topCtx.fillStyle = 'rgba(0,0,0,0.25)';
+      topCtx.beginPath();
+      topCtx.ellipse(128 + closeShake, closeBottom + 2, 34, 4, 0, 0, Math.PI * 2);
+      topCtx.fill();
+      drawMutedImageOrNull(topCtx, COLD_OPEN.battleSprite, 88 - (breathe - 80) / 2 + closeShake, 56 - (breathe - 80) / 2, breathe, breathe);
       var vigA = 0.10 + 0.08 * Math.sin(t / 700);
       var vig = topCtx.createRadialGradient(128, 96, 40, 128, 96, 130);
       vig.addColorStop(0, 'rgba(180,20,20,0)');
@@ -3730,15 +4307,14 @@
    * were never played. */
   var storyPlay = null;
   /* V9-SYS: egg pick confirm. The picked egg id waits here while the
-   * player answers Yes or No. Selection defaults to Yes (0), so a
-   * player pressing confirm straight through picks the egg and moves
-   * on. This is the one confirm that defaults Yes: picking an egg is
-   * forward progress, not a destructive action, and the old No
-   * default trapped a player who just pressed A into a loop back to
-   * the choice list with nothing picked. Down still reaches No, and
-   * B still backs out. The destructive guards (title New Game,
-   * menu save / quit, bank sell) keep their No default. */
-  var storyEggConfirmSel = 0;
+   * player answers Yes or No. V107 B-ADVANCE: selection defaults
+   * to No (1), so a player mashing B to advance through the story
+   * text cannot hatch an egg by accident; the mash trap is closed.
+   * A straight A press on No backs out to the choice list with
+   * nothing picked, and Up reaches Yes. B still backs out. The
+   * destructive guards (title New Game, menu save / quit, bank
+   * sell) keep their No default. */
+  var storyEggConfirmSel = 1;
   var storyEggPending = null;
   /* FIX BATCH B1: single story battle consumer. The engine story
    * runner calls it from storyLinesDone; the overworld trigger chain
@@ -3785,9 +4361,9 @@
    * next, distinct from the grid VICTORY / DEFEAT banner that shows
    * first. A lost trial heals the party before the screen, so the
    * retry the screen promises starts at full HP. Only the win
-   * dismiss pays the bounty; the loss dismiss sends the player
-   * home to Gatehollow (V21), and the retry is the walk back to
-   * Saltquay and the guild door. */
+   * dismiss pays the bounty; the loss dismiss returns the player
+   * to Saltquay (V131), healed, and the retry is the guild door
+   * right there. */
   var trialCheckRecord = null;
   var trialResultRecord = null;
   function trialPartyStatus() {
@@ -3849,10 +4425,13 @@
     trialResultRecord = {
       won: won, rewardCr: rewardCr || 0,
       rounds: (result && result.rounds) || 0,
-      survivors: (result && result.survivors) || []
+      survivors: (result && result.survivors) || [],
+      // V68 TRIAL WARD: the ward outcome from the grid summary, so
+      // the result screen can name it.
+      ward: (result && result.trialWard) || null
     };
     setScreen('trialResult', {
-      won: won, rewardCr: rewardCr || 0, rounds: trialResultRecord.rounds, onDone: onDone
+      won: won, rewardCr: rewardCr || 0, rounds: trialResultRecord.rounds, ward: trialResultRecord.ward, onDone: onDone
     });
   }
 
@@ -3941,8 +4520,26 @@
       } else {
         drawText(topCtx, 'Maren Saltwright still stands.', 10, 102, '#ffffff');
         drawText(topCtx, 'No bounty this time.', 10, 116, '#c8c8e8');
-        drawText(topCtx, 'You return to Gatehollow, healed.', 10, 130, '#ffffff');
-        drawText(topCtx, 'The trial waits at the Saltquay guild hall.', 10, 144, '#ffffff');
+        drawText(topCtx, 'You return to Saltquay, healed.', 10, 130, '#ffffff');
+        drawText(topCtx, 'The trial waits at the Saltquay guild hall.', 10, 144, '#ffffff', fitBannerFont(topCtx, 'The trial waits at the Saltquay guild hall.', W - 20, 10, 8));
+      }
+      // V68 TRIAL WARD: the ward holds and breaks lines scroll out
+      // of the 6-line battle log before the result is delivered, so
+      // no played path ever showed them (v63 issue #5). The outcome
+      // is named here, on the result screen the player actually
+      // sees. Two short lines, inside the 236px text width.
+      var ward = d.ward || null;
+      if (ward && (ward.held || ward.broke)) {
+        if (ward.held && ward.broke) {
+          drawText(topCtx, 'Trial ward: it held Maren at 1 HP,', 10, 158, '#9dc2e8');
+          drawText(topCtx, 'then broke at round 4.', 10, 172, '#9dc2e8');
+        } else if (ward.broke) {
+          drawText(topCtx, 'Trial ward: it broke at round 4,', 10, 158, '#9dc2e8');
+          drawText(topCtx, 'leaving Maren open.', 10, 172, '#9dc2e8');
+        } else {
+          drawText(topCtx, 'Trial ward: it held Maren at 1 HP', 10, 158, '#9dc2e8');
+          drawText(topCtx, 'through the early rounds.', 10, 172, '#9dc2e8');
+        }
       }
       clearScreen(bottomCtx, '#0a0a1e');
       drawText(bottomCtx, 'TRIAL BATTLE 1: ' + (d.won ? 'VICTORY' : 'DEFEAT'), 10, 10, d.won ? '#e8c838' : '#e84a3a', 'bold 12px monospace');
@@ -3954,8 +4551,8 @@
         drawText(bottomCtx, 'The story continues from Trial Battle 1.', 10, 44, '#ffffff');
         drawText(bottomCtx, 'Trial won in ' + d.rounds + ' rounds.', 10, 58, '#c8c8e8');
       } else {
-        drawText(bottomCtx, 'Press A to return home.', 10, 30, '#ffffff');
-        drawText(bottomCtx, 'Walk back to Saltquay when ready.', 10, 44, '#ffffff');
+        drawText(bottomCtx, 'Press A to return to Saltquay.', 10, 30, '#ffffff');
+        drawText(bottomCtx, 'Face the guild door to try again.', 10, 44, '#ffffff');
         drawText(bottomCtx, 'Your party fights the retry at full HP.', 10, 58, '#c8c8e8');
       }
       drawBottomHint(bottomCtx, 'A: continue');
@@ -3983,17 +4580,18 @@
          * runs on the grid, not as a 1v1. The 1v1 route below stays
          * for road battles and the scripted loss cold open. */
         storyChainBattleActive = true;
-        /* V21 TRIAL RETURN: the party is checked and offered a full
-         * heal before the grid starts (runTrialPreCheck shows the
-         * trialCheck screen only when someone is hurt; a full party
-         * goes straight in). After the grid ends, the dedicated trial
-         * result screen names Trial Battle 1, the outcome, and what
-         * happens next, and only its dismiss pays the bounty or
-         * sends the loss home to Gatehollow. A lost trial heals the
-         * party before the result screen, so the retry the screen
-         * promises starts at full HP. The v15 instant re-run of
-         * mm1_accept is gone: done(false) now returns the player
-         * to Gatehollow through the story hook. */
+        /* V131 TRIAL RETURN (was V21): the party is checked and
+         * offered a full heal before the grid starts
+         * (runTrialPreCheck shows the trialCheck screen only when
+         * someone is hurt; a full party goes straight in). After
+         * the grid ends, the dedicated trial result screen names
+         * Trial Battle 1, the outcome, and what happens next, and
+         * only its dismiss pays the bounty or returns the loss to
+         * Saltquay. A lost trial heals the party before the result
+         * screen, so the retry the screen promises starts at full
+         * HP. The v15 instant re-run of mm1_accept is gone:
+         * done(false) now returns the player to Saltquay through
+         * the story hook. */
         runTrialPreCheck(function () {
           startGridBattle(null, function (result) {
             var won = !!(result && result.victory);
@@ -4041,6 +4639,46 @@
       if (kind === '1v1' || kind === 'wildlife_1v1' || kind === 'scripted_loss') {
         startBattle1v1(storyBattleFoe(b), function (result) {
           var won = !!(result && (result.outcome === 'win' || result.outcome === 'caught' || result.scriptedLoss));
+          /* V70 H3 FIX: bank a story road catch. persistWinToParty
+           * writes XP, levels, HP and the spent Snare Orb back to
+           * the party, but it never banks the caught Wildlife, and
+           * this callback never called monsterBank.addCaught, so
+           * the catch vanished while the orb stayed spent. Mirror
+           * the overworld wild-battle rule (overworld.js
+           * onWildBattleEnd): a catch always goes to the Monster
+           * Bank roster, never straight to the party or deploy
+           * team. Bank before the chain advances, so a later
+           * battle in the same chain sees the roster updated.
+           * bankAddCaught is in this same file scope and saves. */
+          if (result && result.outcome === 'caught' && result.foeSpecies) {
+            // V74 ITEM 7: one catch banks exactly once. The stamp
+            // blocks a double-fired callback on the same result
+            // object, and the battle token lets bankAddCaught refuse
+            // a repeat of the same catch event. A different battle
+            // carries a different token, so a second legitimate
+            // catch of the same Wildlife still banks.
+            var banked = null;
+            if (result._bankedCatch) { banked = { ok: true, duplicate: true }; }
+            else {
+              result._bankedCatch = true;
+              try { banked = bankAddCaught(result.foeSpecies, result.foeLevel, result.battleId ? 'battle:' + result.battleId : null); } catch (e) {}
+            }
+            /* V73 ROSTER-FULL STORY CATCH: a catch with a full
+             * roster used to vanish silently here, because the
+             * return value was thrown away. The overworld catch
+             * path tells the player (overworld.js onWildBattleEnd),
+             * the story path did not. A showText here cannot
+             * render: this callback runs while currentScreen is
+             * still battle1v1 and the live battle module owns the
+             * draw, so drawTextBox never renders here, and the next
+             * chain step would overwrite the box and
+             * lose its onDone. So the cue is deferred, the same
+             * pattern as the trial-win heal cue (V52 L3): set a
+             * flag carrying the species, and the overworld speaks
+             * the two overworld-matching lines once when the field
+             * resumes. The chain advances at once, nothing stalls. */
+            if (banked && !banked.ok) { setFlag('rosterFullCatchCue', result.foeSpecies); }
+          }
           if (won) {
             runNext(i + 1);
           } else { done(false); }
@@ -4071,6 +4709,30 @@
     }
     setScreen('storyScene', { sceneId: sceneId });
   }
+  /* V66 FIX POST-TRIAL LOOP: after Trial Battle 1 is won the chain
+   * ends at the Saltquay guild door with the player still facing the
+   * guild, so every A press re-talked the guild (guildDone, 3 lines
+   * at 2 presses a line through the typewriter) and the post-trial
+   * dialogue never ended: 200 presses of field/dialogue alternation
+   * at (3,4) in the v66h2 run, scene stuck on mm1_accept. The win
+   * itself is real (bounty paid, mainMission1Complete set); the
+   * re-trigger is the player standing nose to the door. When a
+   * trial-win chain ends, turn the player away from the guild door
+   * (face down the plaza) before the overworld resumes, so the next
+   * A press meets empty plaza and the player is left in free field.
+   * (3,5) is clear of every Saltquay roam patch, so nothing can
+   * wander in front of the turned player. */
+  function endTrialWinChain() {
+    try {
+      var ow = window.FED13 && window.FED13.overworld;
+      if (ow && ow.state && ow.state.mapId === 'saltquay' && ow.state.player) {
+        var p = ow.state.player;
+        if (p.y === 4 && p.x >= 2 && p.x <= 5 && p.dir === 'up') {
+          p.dir = 'down';
+        }
+      }
+    } catch (e) { /* overworld not ready; the field still resumes */ }
+  }
   function storyAdvance() {
     if (!storyPlay || !storyPlay.scene) {
       saveGame();
@@ -4086,6 +4748,10 @@
        * the gatehollow south exit fires it on foot as well. */
       state.flags = state.flags || {};
       state.flags.roadDownPending = true;
+      /* V66: the chain ends here, so the runner no longer owns a
+       * scene; clear storyPlay so the probe hook stops reporting a
+       * stale scene id after the chain is over. */
+      storyPlay = null;
       saveGame();
       setScreen('overworld');
       return;
@@ -4095,6 +4761,14 @@
       next = window.FED13.story.resolveNext(scene, storyStateForEngine());
     } catch (e) { next = null; }
     if (!next) {
+      /* V66: a trial-win chain ends here (mm1_accept, or the trial
+       * join scene it routes to after a declined ask). Turn the
+       * player away from the guild door first, then clear storyPlay
+       * so no stale scene id is reported after the chain ends. */
+      if (scene.id === 'mm1_accept' || (scene.id && scene.id.indexOf('saltquay_trial_join_') === 0)) {
+        endTrialWinChain();
+      }
+      storyPlay = null;
       saveGame();
       setScreen('overworld');
       return;
@@ -4150,36 +4824,37 @@
           startStoryScene('saltquay_arc_meeting_' + retryBloodline);
           return;
         }
-        /* TRIAL LOSS RETURN (V21): losing Trial Battle 1 sends the
-         * player home to Gatehollow, healed, instead of replaying
-         * the guild hall at once. The story hook moves the
-         * overworld to Gatehollow and records the return; the
-         * retry is the walk back to Saltquay and the guild door,
-         * which re-fires the Main Mission 1 board scene. No flags
-         * reset: the arc Bondkin already joined. */
+        /* TRIAL LOSS RETURN (V131, was V21): losing Trial Battle 1
+         * returns the player to Saltquay, healed, instead of
+         * replaying the guild hall at once. The story hook moves the
+         * overworld to Saltquay and records the location; the retry
+         * is the guild door right there, which re-fires the Main
+         * Mission 1 board scene. No flags reset: the arc Bondkin
+         * already joined. The old V21 home-town return and its
+         * trialLossReturnedHome flag stay in overworld.js only, so
+         * old saves keep working. */
         if (scene.battle && scene.battle.kind === 'trial') {
           try {
             var sh = window.FED13 && window.FED13.story && window.FED13.story.hooks;
-            if (sh && typeof sh.returnHomeAfterTrialLoss === 'function') {
-              sh.returnHomeAfterTrialLoss(window.FED13.state);
+            if (sh && typeof sh.returnToSaltquayAfterTrialLoss === 'function') {
+              sh.returnToSaltquayAfterTrialLoss(window.FED13.state);
             }
           } catch (e) { /* hook is best effort; the overworld return below still runs */ }
           saveGame();
           setScreen('overworld');
-          /* V21 RETURN RE-ASSERT: a first start in a fresh page
+          /* V131 RETURN RE-ASSERT: a first start in a fresh page
            * session loads the overworld save, and the V8 home-town
-           * redirect in overworld start() bounces the Gatehollow
-           * save back to Saltquay once saltquayArrived is set (or
-           * the race home town when no save exists). The hook
-           * already saved Gatehollow, so put the live map there
+           * redirect in overworld start() bounces a home-town save
+           * back to Saltquay once saltquayArrived is set. The hook
+           * already saved Saltquay, so put the live map there
            * outright when start() landed anywhere else. Runs only
            * on this trial-loss return, never on ordinary returns. */
           try {
             var ow21 = window.FED13 && window.FED13.overworld;
-            if (ow21 && ow21.state && ow21.state.mapId !== 'gatehollow' && typeof ow21.loadMap === 'function') {
-              ow21.loadMap('gatehollow');
+            if (ow21 && ow21.state && ow21.state.mapId !== 'saltquay' && typeof ow21.loadMap === 'function') {
+              ow21.loadMap('saltquay');
             }
-          } catch (e) { /* overworld not ready; the saved position still says Gatehollow */ }
+          } catch (e) { /* overworld not ready; the saved position still says Saltquay */ }
           return;
         }
         saveGame(); setScreen('overworld');
@@ -4353,7 +5028,9 @@
     /* V35-FIXA item 7: same pre-hatch entry shape as the egg screen
      * pick, id and egg art included, so the pick-to-hatch window
      * never shows a Wildlife sprite for the egg. */
-    state.party.push({ kind: 'Wildlife', id: egg.id, name: egg.name, codex: egg.codex, type: egg.type, level: 1, hp: 12, maxHp: 12, egg: true, bond: 1, img: egg.img });
+    /* V77 STORAGE: the hatch joins the party unless the five-monster
+     * cap is full, in which case it waits in the Monster Bank. */
+    var hatchWhere = partyAddPartner({ kind: 'Wildlife', id: egg.id, name: egg.name, codex: egg.codex, type: egg.type, level: 1, hp: 12, maxHp: 12, egg: true, bond: 1, img: egg.img });
     syncPlayerProfile();
     setFlag('egg_picked');
     setFlag('egg_' + egg.id);
@@ -4364,8 +5041,10 @@
      * instead of the choice list. A advances it, then the hatch
      * sequence plays. */
     storyPlay.phase = 'feedback';
-    showText(['You picked the ' + egg.name + ' egg, ' + egg.type + '.',
-      'It is warm in your hands. The hatch begins.'], egg.img, function () {
+    var hatchLines = ['You picked the ' + egg.name + ' egg, ' + egg.type + '.',
+      'It is warm in your hands. The hatch begins.'];
+    if (hatchWhere === 'bank') { hatchLines.push('Your party is full, so it waits in the Monster Bank.'); }
+    showText(hatchLines, egg.img, function () {
       playHatchSequence(egg.id, function () {
         startStoryScene('grad_hatch');
       });
@@ -4384,10 +5063,11 @@
     },
     onPress: function (a) {
       if (textBox.active) { return; }
-      /* V10-EGG: egg pick confirm defaults to Yes (0), so a straight
-       * A press picks the egg. Up and Down flip Yes and No, B
-       * backs out to the choice list, A on Yes hatches the pending
-       * egg, A on No backs out. Nothing is picked until Yes. */
+      /* V10-EGG: egg pick confirm defaults to No (1), so a straight
+       * A press backs out to the choice list with nothing picked.
+       * Up and Down flip Yes and No, B backs out to the choice
+       * list, A on Yes hatches the pending egg, A on No backs out.
+       * Nothing is picked until Yes. */
       if (storyPlay && storyPlay.phase === 'eggConfirm') {
         if (a === 'up' || a === 'down') { storyEggConfirmSel = (storyEggConfirmSel + 1) % 2; }
         else if (a === 'cancel') { storyEggPending = null; storyPlay.phase = 'choice'; }
@@ -4420,7 +5100,7 @@
            * the player answers Yes on the confirm panel; No returns
            * to the choice list with nothing picked. */
           storyEggPending = opt.id;
-          storyEggConfirmSel = 0;
+          storyEggConfirmSel = 1;
           storyPlay.phase = 'eggConfirm';
           return;
         }
@@ -4499,6 +5179,31 @@
       var staged = (scene.staging && scene.staging.beats) ? currentStagingBeat() : null;
       if ((storyPlay.phase === 'choice' || storyPlay.phase === 'eggConfirm') && scene.id === 'egg_choice') { cutsceneVideoClear(); drawEggPickPreviewTop(topCtx, t); }
       else if (staged) {
+        /* V80 E-27: a staged beat with a video plays fullscreen like
+         * every other clip. The old clip rect (0, 48, 256, 144) kept
+         * the Ghoul clip in the picture area under the title block
+         * while the other ten clips filled the whole top screen.
+         * The Ghoul scene is the only staged scene whose beats carry
+         * a video, so this branch only changes that scene. Draw the
+         * clip fullscreen first (video, PNG cover if it is not ready
+         * yet), redraw the scene title strip over it, then draw the
+         * beat frame clipped to the picture area as before, so the
+         * sprites, FX, and beat title keep their exact layout. The
+         * clipped frame redraws the same video over the picture area,
+         * same pixels, so nothing double-draws visibly. A staged beat
+         * with no video keeps the old picture-area clip. */
+        if (staged.video) {
+          drawVideoOrPanningFullscreen(topCtx, staged.video, staged.background, t);
+          var stagedStripH = 8 + titleLines.length * stagingTitleStep + (stagingLocLines.length * 11) + 4;
+          topCtx.fillStyle = 'rgba(10,10,30,0.65)';
+          topCtx.fillRect(0, 0, W, stagedStripH);
+          for (var sst = 0; sst < titleLines.length; sst++) {
+            drawText(topCtx, titleLines[sst], 10, 8 + sst * stagingTitleStep, '#e8c838', stagingTitlePx + 'px monospace');
+          }
+          for (var ssl = 0; ssl < stagingLocLines.length; ssl++) {
+            drawText(topCtx, stagingLocLines[ssl], 10, 8 + titleLines.length * stagingTitleStep + ssl * 11, '#c8c8e8', stagingLocPx + 'px monospace');
+          }
+        }
         topCtx.save();
         topCtx.beginPath();
         /* V14 STAGING HEADER: the picture clip starts at y 48, not
@@ -4530,7 +5235,20 @@
             drawText(topCtx, stagingLocLines[sli2], 10, 8 + titleLines.length * stagingTitleStep + sli2 * 11, '#c8c8e8', stagingLocPx + 'px monospace');
           }
         } else {
-          drawVideoOrPanningInset(topCtx, null, scene.background, 16, 52, 224, 110, t);
+          /* V91 M1: the old 224x110 inset left the bottom of the top
+           * canvas as flat navy. The background now covers the full
+           * top canvas, cover fit, with the same thin title strip
+           * the video branch draws over it. */
+          drawVideoOrPanningFullscreen(topCtx, null, scene.background, t);
+          var insetStripH = 8 + titleLines.length * stagingTitleStep + (stagingLocLines.length * 11) + 4;
+          topCtx.fillStyle = 'rgba(10,10,30,0.65)';
+          topCtx.fillRect(0, 0, W, insetStripH);
+          for (var iti = 0; iti < titleLines.length; iti++) {
+            drawText(topCtx, titleLines[iti], 10, 8 + iti * stagingTitleStep, '#e8c838', stagingTitlePx + 'px monospace');
+          }
+          for (var ili = 0; ili < stagingLocLines.length; ili++) {
+            drawText(topCtx, stagingLocLines[ili], 10, 8 + titleLines.length * stagingTitleStep + ili * 11, '#c8c8e8', stagingLocPx + 'px monospace');
+          }
         }
       }
       /* GATE-SEAL SHIELD: the live route to the gate seal is this
@@ -4555,6 +5273,9 @@
         }
       }
       clearScreen(bottomCtx, '#0a0a1e');
+      /* V91 M1: dimmed scene backdrop behind the dialogue box, so
+       * the bottom canvas is themed art, not flat navy void. */
+      drawStoryBottomBackdrop(bottomCtx, scene, staged);
       if (storyPlay.phase === 'eggConfirm') {
         /* V9-SYS: the egg pick confirm panel. It names the pending
          * egg and says the pick cannot be changed. */
@@ -4940,12 +5661,25 @@
   function worldTickTick() {
     return (typeof window !== 'undefined' && window.FED13 && window.FED13.tick) ? window.FED13.tick : null;
   }
+  /* V61 A-05: the World Tick pill carries two times, a countdown and
+   * a wall-clock time, and the player must be able to tell them
+   * apart. The connected label comes from tick.js and already says
+   * "Next tick in 16h 31m", so the pill appends the wall-clock time
+   * in parens: the countdown is the "in ..." half, the wall-clock
+   * time is the parenthetical. When tick.js is missing there is no
+   * countdown to show, so the pill falls back to the wall-clock
+   * time alone, never a literal "--h --m" placeholder. */
+  function worldTickPillText() {
+    var tk = worldTickTick();
+    if (tk) { return tk.nextTickLabel() + ' (03:00 Eastern).'; }
+    return 'Next tick 03:00 Eastern.';
+  }
   function worldTickSendConfirm() {
     var tk = worldTickTick();
     var c = worldTickConfirm;
     if (!c) { worldTickPhase = 'status'; return; }
     if (!tk || !tk.connected) {
-      worldTickMsg = 'The world tick is not connected yet. Nothing was sent.';
+      worldTickMsg = 'Not sent. Try again at the next tick.';
       worldTickPhase = 'done';
       return;
     }
@@ -4999,7 +5733,7 @@
           else if (pick === 'Survival task') { worldTickPhase = 'survival'; worldTickSel = 0; }
           else if (pick === 'Refresh world') {
             var tk = worldTickTick();
-            if (!tk || !tk.connected) { worldTickMsg = 'The world tick is not connected yet.'; worldTickPhase = 'done'; }
+            if (!tk || !tk.connected) { worldTickMsg = 'No new report. Next tick 03:00 Eastern.'; worldTickPhase = 'done'; }
             else {
               worldTickMsg = 'Refreshing...';
               worldTickPhase = 'done';
@@ -5055,12 +5789,11 @@
     update: function () {
       textUpdate();
       try {
-        var tk = worldTickTick();
-        var label = tk ? tk.nextTickLabel() : 'Next tick 03:00 Eastern';
-        if (label !== worldTickHintShown) {
-          worldTickHintShown = label;
+        var pill = worldTickPillText();
+        if (pill !== worldTickHintShown) {
+          worldTickHintShown = pill;
           var el = document.getElementById('fed13-field-hint');
-          if (el) { el.textContent = label + ' (03:00 Eastern).'; }
+          if (el) { el.textContent = pill; }
         }
       } catch (err) {}
     },
@@ -5071,9 +5804,9 @@
       var sub = 'Day ' + day + '  ' + (state.trainer.name || 'Trainer') + '  Cr ' + fmtCr(state.wallet.cr); /* V55: tick header wallet grouped (1,000,000), same as the trial bounty and the bank. The v52 low, still raw on v54. */
       drawTopBanner(topCtx, 'WORLD TICK', sub);
       var y = 48;
-      var conn = (tk && tk.connected) ? 'Connected to the world tick.' : 'The world tick is not connected yet.';
+      var conn = (tk && tk.connected) ? 'Connected to the world tick.' : 'The world tick runs at 03:00 Eastern.';
       drawText(topCtx, conn, 10, y, '#c8c8e8'); y += 13;
-      drawText(topCtx, (tk ? tk.nextTickLabel() : 'Next tick 03:00 Eastern') + ' (03:00 Eastern).', 10, y, '#c8c8e8'); y += 13;
+      drawText(topCtx, worldTickPillText(), 10, y, '#c8c8e8'); y += 13;
       var w = tk ? tk.cachedWorld : null;
       if (w) {
         drawText(topCtx, 'Market x' + (w.economy ? w.economy.priceIndex.toFixed(2) : '1.00') + '. Day ' + w.worldDay + '.', 10, y, '#c8c8e8'); y += 13;
@@ -5088,8 +5821,8 @@
         }
         drawText(topCtx, terrLine.slice(0, 42), 10, y, '#c8c8e8'); y += 13;
       } else {
-        drawText(topCtx, 'World day ' + day + '. Open Refresh world', 10, y, '#c8c8e8'); y += 13;
-        drawText(topCtx, 'once the tick is connected.', 10, y, '#c8c8e8'); y += 13;
+        drawText(topCtx, 'World day ' + day + '. No tick report yet.', 10, y, '#c8c8e8'); y += 13;
+        drawText(topCtx, 'Next tick runs at 03:00 Eastern.', 10, y, '#c8c8e8'); y += 13;
       }
       if (tick.lastTickAt) { drawText(topCtx, 'Last tick ' + String(tick.lastTickAt).slice(0, 16) + '.', 10, y, '#c8c8e8'); y += 13; }
       drawScreenBg(bottomCtx, 'assets/ov3_menu_panel.png');
@@ -5097,7 +5830,12 @@
         drawConfirmPanel(bottomCtx, 'SEND THIS ORDER?', [worldTickConfirm.label, 'One order of each kind per day.', 'The tick runs at 03:00 Eastern.'], worldTickConfirmSel);
       } else if (worldTickPhase === 'done') {
         drawText(bottomCtx, worldTickMsg || '', 10, 20, '#fff');
-        drawText(bottomCtx, 'A: back to the list', 10, 40, '#c8c8e8');
+        /* V120: the A: line sat at (10,40), on the menu-panel
+         * backdrop's top gold border (border bottom ~y42), so the
+         * A: was half-clipped. The panel interior is x 14-241,
+         * y 36-156 (V52 measurement), so the line moves to (20,46),
+         * inside the panel and clear of both borders. */
+        drawText(bottomCtx, 'A: back to the list', 20, 46, '#c8c8e8');
       } else if (worldTickPhase === 'report') {
         var lines = (tick.lastReport && tick.lastReport.length) ? tick.lastReport : ['No tick report yet.'];
         drawText(bottomCtx, 'LAST TICK REPORT', 10, 10, '#e8c838', '12px monospace');
@@ -5129,7 +5867,7 @@
 
   /* ---------- CREATION SCREENS ---------- */
   var CREATION_STEPS = ['sex', 'race', 'path', 'pronouns', 'class', 'bloodline', 'grimoire', 'guideForm', 'guide', 'name', 'confirm'];
-  var creation = { step: 0, sel: 0, name: '', nameCol: 0, nameRow: 0 };
+  var creation = { step: 0, sel: 0, name: '', nameCol: 0, nameRow: 0, nameMoved: false };
   var NAME_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   var NAME_COLS = 9;
 
@@ -5316,6 +6054,10 @@
        * light panel interior. */
       drawCreationPortrait(ctx, state.trainer.sex, c.race, x + 6, 76, 64, 56);
       drawCreationSpriteFrame(ctx, creationSpritePath(c.race), x + 70, 84, 48, 48);
+      /* Framed sprite, same gold frame as the portrait beside it. */
+      ctx.strokeStyle = '#e8c838';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 69.5, 83.5, 49, 49);
       drawText(ctx, c.town, x + 16, 136, '#101030', '9px monospace');
     }
   }
@@ -5327,6 +6069,7 @@
       creation.name = '';
       creation.nameCol = 0;
       creation.nameRow = 0;
+      creation.nameMoved = false;
     },
     onPress: function (a) {
       var step = CREATION_STEPS[creation.step];
@@ -5491,21 +6234,23 @@
         var sp = sexPortraits[si];
         /* V22 CREATION TABS: the portrait is 72px now (y54-126) and
          * the GIRL/BOY tab sits BELOW it on its own dark tab
-         * (y128-144), clear of the portrait art and of the sprite
-         * below (y148-188). The old 80px portrait ran to y134 and
-         * the tab at y118-134 sat on the portrait bottom, covering
-         * the chin and shoulders. The selection frame covers the
-         * portrait plus the tab (y50-146), not the sprite. */
+         * (y130-146), clear of the portrait art and of the sprite
+         * below (y148-188). V69 F-05: the tab used to sit at y128
+         * inside the selection frame (y50-146), so the dark strip
+         * covered the bottom ~15% of the portrait frame and read as
+         * overlapping the portrait. The frame now hugs the portrait
+         * only (y50-128) and the tab sits below the frame, clear of
+         * both the portrait and the frame. */
         drawCreationPortrait(ctx, sp.sex, 'Solar', sp.x, 54, 80, 72);
         drawCreationSpriteFrame(ctx, 'assets/ow_trainer_' + sp.sex + '_solar.png', sp.x + 20, 148, 40, 40);
         if (creation.sel === si) {
           ctx.strokeStyle = '#e8c838';
           ctx.lineWidth = 3;
-          ctx.strokeRect(sp.x - 4, 50, 88, 96);
+          ctx.strokeRect(sp.x - 4, 50, 88, 78);
         }
         ctx.fillStyle = 'rgba(5,5,15,0.78)';
-        ctx.fillRect(sp.x + 22, 128, 36, 16);
-        drawText(ctx, sp.label, sp.x + 28, 130, creation.sel === si ? '#e8c838' : '#fff');
+        ctx.fillRect(sp.x + 22, 130, 36, 16);
+        drawText(ctx, sp.label, sp.x + 28, 132, creation.sel === si ? '#e8c838' : '#fff');
       }
       /* The two hint lines lived at y168 and y180, inside the sprite
        * band below the portraits. The hint still shows on the bottom
@@ -5514,10 +6259,12 @@
     }
     if (step === 'race') {
       drawRacePreviewTop(ctx);
-      /* Summary lines on their own dark strip, clear of the panels
-       * above (panels end at y162). */
-      ctx.fillStyle = 'rgba(5,5,15,0.55)';
+      /* Summary lines on their own solid navy panel with a gold
+       * rule, clear of the panels above (panels end at y162). */
+      ctx.fillStyle = '#0b0b20';
       ctx.fillRect(0, 164, W, 26);
+      ctx.fillStyle = '#e8c838';
+      ctx.fillRect(0, 164, W, 1);
       drawText(ctx, 'Solar: deep tones, warm lowlands.', 10, 168, '#fff');
       drawText(ctx, 'Polar: pale tones, cold highlands.', 10, 180, '#fff');
       return;
@@ -5584,19 +6331,36 @@
     var sprite = creationSpritePath();
     if (sprite) {
       drawCreationSpriteFrame(ctx, sprite, 188, 46, 56, 56);
-      drawText(ctx, 'YOU', 212, 104, '#e8c838');
+      /* Framed portrait box with a centered YOU label naming the
+       * chosen look, so the sprite reads as the picked trainer. */
+      ctx.strokeStyle = '#e8c838';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(187.5, 45.5, 57, 57);
+      ctx.save();
+      ctx.textAlign = 'center';
+      drawText(ctx, 'YOU: ' + ((t.sex || '').toLowerCase() === 'girl' ? 'GIRL' : 'BOY'), 216, 104, '#e8c838');
+      ctx.restore();
+      ctx.textAlign = 'left';
     }
     if (step === 'guideForm' || step === 'guide') {
       /* Guide lines sit on their own dark strip, clear of the
-       * summary block above (which stops at 9 rows for these steps). */
-      ctx.fillStyle = 'rgba(5,5,15,0.55)';
-      ctx.fillRect(0, 164, W, 26);
+       * summary block above (which stops at 9 rows for these steps).
+       * The guide-form strip is a solid navy panel with a gold rule:
+       * one description line only, no duplicated gold line. */
+      if (step === 'guideForm') {
+        ctx.fillStyle = '#0b0b20';
+        ctx.fillRect(0, 164, W, 26);
+        ctx.fillStyle = '#e8c838';
+        ctx.fillRect(0, 164, W, 1);
+      } else {
+        ctx.fillStyle = 'rgba(5,5,15,0.55)';
+        ctx.fillRect(0, 164, W, 26);
+      }
     }
     if (step === 'guideForm') {
       var gf = GUIDE_FORMS[creation.sel];
       if (gf) {
-        drawCreationLine(ctx, gf.name + ': your guide is a ' + gf.guide + '.', 10, 168, '#e8c838', W - 20);
-        drawCreationLine(ctx, gf.desc, 10, 180, '#fff', W - 20);
+        drawCreationLine(ctx, gf.desc, 10, 174, '#fff', W - 20);
       }
     }
     if (step === 'guide') {
@@ -5682,8 +6446,10 @@
     drawScreenBg(ctx, createBottomBg);
     /* V47: the race step title is the banner sub on the top screen
      * already, so the bottom screen drops its copy here instead of
-     * printing "Pick your Mankind race." twice on one step. */
-    if (step !== 'race') { drawText(ctx, creationTitle(), 10, 8, '#e8c838', '11px monospace'); }
+     * printing "Pick your Mankind race." twice on one step. The
+     * guide-form title is the banner sub too, so it drops its copy
+     * the same way instead of clipping it at the right edge. */
+    if (step !== 'race' && step !== 'guideForm') { drawText(ctx, creationTitle(), 10, 8, '#e8c838', '11px monospace'); }
     if (step === 'bloodline') { drawBloodlineShowcaseBottom(ctx); return; }
     if (step === 'name') { drawNameEntry(ctx); return; }
     if (step === 'confirm') {
@@ -5779,9 +6545,21 @@
          * caption strip below ("Solar: Gatehollow. Polar:
          * Dreamrest." at H-14), so the sprite is 40px and sits
          * higher, with the YOU label up with it, leaving clear
-         * space above the caption line. */
-        drawCreationSpriteFrame(ctx, raceSprite, 202, 86, 40, 40);
-        drawText(ctx, 'YOU', 212, 130, '#e8c838');
+         * space above the caption line. V114: the group moved up
+         * another 8px, because the YOU label at y 130 sat on the
+         * backdrop's lower gold trim (y 135) and its glyph bottoms
+         * clipped; at y 122 the label clears the trim. */
+        drawCreationSpriteFrame(ctx, raceSprite, 202, 78, 40, 40);
+        /* Framed sprite with the same centered YOU label as the top
+         * screen, naming the chosen look. */
+        ctx.strokeStyle = '#e8c838';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(201.5, 77.5, 41, 41);
+        ctx.save();
+        ctx.textAlign = 'center';
+        drawText(ctx, 'YOU: ' + ((state.trainer.sex || '').toLowerCase() === 'girl' ? 'GIRL' : 'BOY'), 222, 122, '#e8c838');
+        ctx.restore();
+        ctx.textAlign = 'left';
       }
     }
     if (step === 'pronouns') {
@@ -5798,11 +6576,17 @@
       ctx.fillStyle = 'rgba(5,5,15,0.62)';
       ctx.fillRect(0, H - 30, W, 30);
       drawText(ctx, 'Left/Right pick. A confirms.', 10, H - 28, '#8888aa');
+    } else if (step === 'race') {
+      /* Race caption on a solid navy panel with a gold rule. */
+      ctx.fillStyle = '#0b0b20';
+      ctx.fillRect(0, H - 16, W, 16);
+      ctx.fillStyle = '#e8c838';
+      ctx.fillRect(0, H - 16, W, 1);
     } else {
       ctx.fillStyle = 'rgba(5,5,15,0.62)';
       ctx.fillRect(0, H - 16, W, 16);
     }
-    drawText(ctx, creationHint(), 10, H - 14, '#8888aa');
+    drawText(ctx, creationHint(), 10, H - 14, (step === 'race' || step === 'guideForm') ? '#c8c8e8' : '#8888aa');
   }
 
   function drawClassPickerBottom(ctx) {
@@ -5855,17 +6639,25 @@
   }
 
   function drawNameEntry(ctx) {
+    /* V114: the name line shows only the typed name. It used to
+     * append the look/race/pronoun summary ("FED boy Solar, her"),
+     * which read as if the name itself were that whole string. The
+     * summary already lives in the top-screen side panel, so the
+     * field keeps just the name. */
     var nt = state.trainer;
-    var ident = (nt.sex && nt.race) ? '  ' + nt.sex + ' ' + nt.race + ', ' + (nt.pronouns || '-') : '';
+    /* Solid fixed-height panel behind the name line, so a long
+     * typed name reads clean of the hall art and the portrait. */
+    ctx.fillStyle = '#0b0b20';
+    ctx.fillRect(6, 24, W - 12, 18);
     /* 10 px name line: even a 10-letter name ends by x202, clear of
      * the portrait at x208. The 12 px line ran under the portrait. */
-    drawText(ctx, 'Name: ' + (creation.name || '_') + ident, 10, 30, '#fff', '10px monospace');
-    /* Dark backing panel behind the whole letter grid including
-     * the DEL / DONE row, so every letter reads clean of the hall
-     * art (torches, arches, bright floor) behind it. Grid rows run
-     * y52 to y146, DEL / DONE at y156, so the panel runs y46 to
-     * y174; the hint strip below starts at y176. */
-    ctx.fillStyle = 'rgba(5,5,15,0.78)';
+    drawText(ctx, 'Name: ' + (creation.name || '_'), 10, 30, '#fff', '10px monospace');
+    /* Solid fixed-height panel behind the whole letter grid
+     * including the DEL / DONE row, so every letter reads clean of
+     * the hall art (torches, arches, bright floor) behind it. Grid
+     * rows run y52 to y146, DEL / DONE at y156, so the panel runs
+     * y46 to y174; the hint strip below starts at y176. */
+    ctx.fillStyle = '#0b0b20';
     ctx.fillRect(6, 46, W - 12, 128);
     var rows = Math.ceil(NAME_LETTERS.length / NAME_COLS);
     var gridPitch = 14;
@@ -5899,23 +6691,28 @@
       }
     }
     drawCreationPortrait(ctx, nt.sex, nt.race, 208, 4, 44, 44);
-    /* Hint on its own dark strip, clear of the bright floor. */
+    /* Hint on its own dark strip, clear of the bright floor. Gold
+     * warning, so the rule reads before the first letter is typed. */
     ctx.fillStyle = 'rgba(5,5,15,0.62)';
     ctx.fillRect(0, H - 16, W, 16);
-    drawText(ctx, 'A picks a letter. DONE needs 1 letter.', 10, H - 14, '#8888aa');
+    drawText(ctx, 'A types a letter. Move to DONE to finish.', 10, H - 14, '#e8c838');
   }
   function creationNamePress(a) {
     var rows = Math.ceil(NAME_LETTERS.length / NAME_COLS);
     if (a === 'up') {
       creation.nameRow = (creation.nameRow + rows) % (rows + 1);
+      creation.nameMoved = true;
     } else if (a === 'down') {
       creation.nameRow = (creation.nameRow + 1) % (rows + 1);
+      creation.nameMoved = true;
     } else if (a === 'left') {
       var maxCol = creation.nameRow === rows ? 1 : NAME_COLS - 1;
       creation.nameCol = (creation.nameCol + maxCol) % (maxCol + 1);
+      creation.nameMoved = true;
     } else if (a === 'right') {
       var maxCol2 = creation.nameRow === rows ? 1 : NAME_COLS - 1;
       creation.nameCol = (creation.nameCol + 1) % (maxCol2 + 1);
+      creation.nameMoved = true;
     } else if (a === 'confirm') {
       if (creation.nameRow === rows) {
         if (creation.nameCol === 0) {
@@ -5924,6 +6721,10 @@
           creationNext();
         }
       } else {
+        /* First-confirm guard: A types a letter only after the
+         * cursor has moved, so mashing A on entry cannot fill the
+         * name with one repeated letter. */
+        if (!creation.nameMoved) { return; }
         var idx = creation.nameRow * NAME_COLS + creation.nameCol;
         if (idx < NAME_LETTERS.length && creation.name.length < 10) {
           creation.name += NAME_LETTERS[idx];
@@ -5948,7 +6749,9 @@
          * and egg art from the pick, so no read in the pick-to-hatch
          * window falls back to a Wildlife sprite, and hatchFinish
          * can match by id instead of by name alone. */
-        state.party.push({ kind: 'Wildlife', id: egg.id, name: egg.name, codex: egg.codex, type: egg.type, level: 1, hp: 12, maxHp: 12, egg: true, bond: 1, img: egg.img });
+        /* V77 STORAGE: the hatch joins the party unless the five-monster
+         * cap is full, in which case it waits in the Monster Bank. */
+        partyAddPartner({ kind: 'Wildlife', id: egg.id, name: egg.name, codex: egg.codex, type: egg.type, level: 1, hp: 12, maxHp: 12, egg: true, bond: 1, img: egg.img });
         syncPlayerProfile();
         setFlag('egg_picked');
         setFlag('egg_' + egg.id);
@@ -6435,8 +7238,16 @@
       drawText(bottomCtx, 'Lv ' + (state.trainer.level || (state.flags && state.flags.prologueLevel) || 1) + '  ' + state.trainer.klass, 12, 30, '#101030');
       drawText(bottomCtx, 'Cr ' + fmtCr(state.wallet.cr) + ' / ' + fmtCr(state.wallet.cap), 12, 44, '#101030'); /* V55: grouped like the tick header. */
       drawText(bottomCtx, 'D-pad: move  A: talk  X: menu', 10, 72, '#c8c8e8');
+      /* V94 M7: same fix as the live overworld HUD: the count reads
+       * the party array itself, no +1, so it can never disagree
+       * with the slots and the Lead line. */
       drawText(bottomCtx, 'Party: ' + state.party.length + '  Location: ' + state.location, 10, 88, '#8888aa');
-      drawText(bottomCtx, 'Monster Bank: your stored Wildlife.', 10, 104, '#8888aa');
+      /* V61 B-3: the Monster Bank caption belongs to Saltquay, where
+       * the bank stands, not to every map. The fallback overworld
+       * draws it only when the location is Saltquay. The live
+       * overworld module draws its own copy of this line
+       * (overworld.js), which this gate cannot reach. */
+      if (state.location === 'Saltquay') { drawText(bottomCtx, 'Monster Bank: your stored Wildlife.', 10, 104, '#8888aa'); }
       drawTextBox(bottomCtx);
     }
   };
@@ -6526,23 +7337,39 @@
   }
 
   /* ---------- BATTLE 1v1 ---------- */
-  var battle = null;
   function startBattle1v1(foe, onDone, opts) {
+    /* V112 RIDING: a battle always starts on foot. */
+    try { if (window.FED13 && window.FED13.overworld && typeof window.FED13.overworld.dismountRide === 'function') { window.FED13.overworld.dismountRide(); } } catch (e) {}
     if (window.FED13 && window.FED13.battle1v1 && typeof window.FED13.battle1v1.startBattle === 'function') {
       /* COLD OPEN PATCH: opts lets the cold open override the player
        * side (Defender, no Bondkin yet) and pass the scripted loss
        * through. Wild battles pass no opts and behave as before. */
       opts = opts || {};
       var lead0 = (opts.playerWildlife) || state.party[0] || { name: 'Whelp', level: 1, hp: 12, maxHp: 12 };
-      var known = ['Whelp', 'Puk', 'Mandragora', 'Ghoul', 'Slime', 'Goblin', 'Maren', 'Defender'];
+      var known = ['Whelp', 'Puk', 'Mandragora', 'Ghoul', 'Slime', 'Goblin', 'Maren', 'Defender', 'Wisp'];
       var foeSpecies = (foe && known.indexOf(foe.name) !== -1) ? foe.name : 'Ghoul';
+      /* V115 F-115-02: a Bondkin lead is a fighter, not a Wildlife
+       * name. When party[0] is a Bondkin (Aelindra, species 'Elf'),
+       * the old resolution fell through the Wildlife list to
+       * 'Whelp', so the 1v1 sent out Whelp's sprite and name at
+       * Aelindra's HP. The Bondkin now leads as herself: her name,
+       * bloodline, level, HP, moves and PP ride in
+       * cfg.player.leadBondkin, and battle1v1 makes her the active
+       * battler. She leaves the bench list, so she is never also
+       * offered as a swap-in. A Wildlife lead is untouched. */
+      var leadIsBondkin = !!(lead0 && String(lead0.kind || '').toLowerCase() === 'bondkin');
       var leadSpecies = (lead0 && known.indexOf(lead0.name) !== -1) ? lead0.name : ((lead0 && lead0.species && known.indexOf(lead0.species) !== -1) ? lead0.species : 'Whelp');
+      var leadBondkin = leadIsBondkin ? { name: lead0.name, bloodline: lead0.bloodline || state.trainer.bloodline || 'Elf', level: lead0.level || 5, hp: lead0.hp, maxHp: lead0.maxHp, xp: lead0.xp, xpNext: lead0.xpNext, moves: lead0.moves, pp: lead0.pp } : null;
       var bondkin0 = null;
       for (var bi = 0; bi < state.party.length; bi++) {
-        if (state.party[bi] && String(state.party[bi].kind || '').toLowerCase() === 'bondkin') { bondkin0 = state.party[bi]; }
+        if (state.party[bi] && state.party[bi] !== lead0 && String(state.party[bi].kind || '').toLowerCase() === 'bondkin') { bondkin0 = state.party[bi]; }
       }
       var bondkinList = (opts.bondkin !== undefined) ? opts.bondkin
-        : (bondkin0 ? [{ name: bondkin0.name, bloodline: bondkin0.bloodline || state.trainer.bloodline || 'Elf', level: bondkin0.level || 5, moves: bondkin0.moves, pp: bondkin0.pp }] : [{ name: 'Starwarden', bloodline: 'Elf', level: 5 }]);
+        /* V84 E-33: no phantom Starwarden. No party Bondkin means an
+         * empty list, so the battle module routes a fainted lead to
+         * the standard defeat flow instead of offering an
+         * unrecruited Lv 5 Elf. */
+        : (bondkin0 ? [{ name: bondkin0.name, bloodline: bondkin0.bloodline || state.trainer.bloodline || 'Elf', level: bondkin0.level || 5, hp: bondkin0.hp, maxHp: bondkin0.maxHp, xp: bondkin0.xp, xpNext: bondkin0.xpNext, moves: bondkin0.moves, pp: bondkin0.pp }] : []);
       var cfg = {
         environment: opts.environment || 'grass',
         scriptedLoss: opts.scriptedLoss || (foe && foe.scriptedLoss) || null,
@@ -6555,12 +7382,27 @@
         player: {
           name: opts.playerName || state.trainer.name || 'Trainer',
           gender: (state.trainer.sex === 'girl') ? 'girl' : 'boy',
-          wildlife: { species: leadSpecies, level: (lead0 && lead0.level) || 5, hp: lead0.hp, maxHp: lead0.maxHp, moves: lead0.moves },
+          /* V115 F-115-02: a Bondkin lead fights as herself, so the
+           * Wildlife slot stays empty and her record rides in
+           * leadBondkin instead of being recast as a Whelp. */
+          wildlife: leadIsBondkin ? null : { species: leadSpecies, level: (lead0 && lead0.level) || 5, hp: lead0.hp, maxHp: lead0.maxHp, moves: lead0.moves,
+            /* V77 PP FIX: pass the lead's stored PP into the battle,
+             * so the battler starts from the party record instead of
+             * full move PP. The Bondkin list above already passed pp;
+             * the Wildlife config did not, so every battle opened the
+             * lead at full PP and the write-backs wrote a full PP
+             * back: wins silently refilled PP and flees reverted it. */ pp: lead0.pp },
+          /* V115 F-115-02: the Bondkin lead record, null on a
+           * Wildlife lead. battle1v1 makes this the active battler. */
+          leadBondkin: leadBondkin,
           bondkin: bondkinList,
           /* V14 BAG WRITE-BACK: nullish checks, not ||, so a real 0
-           * stays 0 for Snare Orbs and Lurefruit. V23: the tonic
-           * count is passed along but the battle resets it to its
-           * per-battle allowance of 3 on start. */
+           * stays 0 for Snare Orbs and Lurefruit. V78 B12: the tonic
+           * count is passed along as the persisted stock, no reset:
+           * the battle opens from state.bag.potions (3 only when no
+           * bag exists) and the win/flee/loss write-backs persist
+           * what was spent. There is no restock source anywhere in
+           * code yet; adding one needs Git-FED's call. */
           bag: { snareOrb: (state.bag && typeof state.bag.snareOrbs === 'number') ? state.bag.snareOrbs : 5, lurefruit: (state.bag && typeof state.bag.lurefruit === 'number') ? state.bag.lurefruit : 2, tonic: (state.bag && typeof state.bag.potions === 'number') ? state.bag.potions : 3 }
         },
         foe: { species: foeSpecies, displayName: (foe && foe.displayName) || null, trainerName: (foe && foe.trainerName) || null, level: (foe && foe.level) || 5, hp: foe && foe.hp, maxHp: foe && foe.maxHp, moves: foe && foe.moves, isWild: (foe && typeof foe.isWild === 'boolean') ? foe.isWild : true }
@@ -6571,9 +7413,23 @@
        * below returns to the overworld through setScreen, which
        * re-inits and restarts it. */
       try { if (window.FED13.overworld && typeof window.FED13.overworld.stop === 'function') { window.FED13.overworld.stop(); } } catch (e) {}
+      /* V112 F-01 FIX: the field hint is a DOM bar, and the overworld
+       * loop is stopped for the whole battle, so the render() clear
+       * never runs and the last field hint froze on screen. 1v1
+       * battles bypass setScreen, so its clear never fires either.
+       * Clear the pill here at battle start; the overworld render
+       * loop re-sets it on return to the field. */
+      try { var _fh1v1 = document.getElementById('fed13-field-hint'); if (_fh1v1) { _fh1v1.textContent = ''; } } catch (e) {}
       delegatedOverworldStarted = false;
       delegatedScreen = 'battle1v1';
       currentScreen = 'battle1v1';
+      /* V94 M9: 1v1 battles bypass setScreen, so refresh the pill
+       * here; the overworld loop is stopped for the whole battle. */
+      try {
+        if (window.FED13 && window.FED13.overworld && typeof window.FED13.overworld.setLocationHeader === 'function') {
+          window.FED13.overworld.setLocationHeader();
+        }
+      } catch (e) {}
       window.FED13.battle1v1.startBattle(cfg, function (result) {
         delegatedScreen = null;
         if (typeof onDone === 'function') { try { onDone(result); } catch (e) {} }
@@ -6584,135 +7440,19 @@
       });
       return;
     }
-    /* Legacy 1v1 fallback sprites rewired 2026-11-24 to existing front sprites (the old fallback names had no files). */
-    var lead = state.party[0] || { name: 'Whelp', level: 1, hp: 12, maxHp: 12 };
-    /* V35-FIXA item 7: the fallback never substitutes the Whelp
-     * front for another starter. An unhatched egg shows its own egg
-     * art, a hatched Wildlife its own front; only an entry for a
-     * species with no egg row falls back to the Whelp front. */
-    var leadEgg = eggByName(lead.name || lead.id);
-    var leadImg = lead.img || (leadEgg ? (lead.egg ? leadEgg.img : leadEgg.front) : 'assets/b_whelp_front.png');
-    battle = {
-      foe: { name: foe.name, level: foe.level || 5, hp: foe.hp || 20, maxHp: foe.maxHp || 20, img: foe.img || 'assets/b_ghoul_front.png' },
-      me: { name: lead.name, level: lead.level || 1, hp: lead.hp || 12, maxHp: lead.maxHp || 12, img: leadImg },
-      phase: 'menu', sel: 0, moveSel: 0, onDone: onDone || null,
-      moves: [
-        /* V23: the legacy fallback battle carried no descs at all, so
-         * its move list could never show one. Tackle and Ember use
-         * the same wording as the live battle module; Guard and
-         * Focus get short descs of their own. */
-        { name: 'Tackle', type: 'Normal', pp: 20, desc: 'The user charges in and slams the foe.' },
-        { name: 'Ember', type: 'Fire', pp: 15, desc: 'The user spits embers that burn the foe.' },
-        { name: 'Guard', type: 'Normal', pp: 10, desc: 'The user braces for the next hit.' },
-        { name: 'Focus', type: 'Normal', pp: 10, desc: 'The user focuses its power.' }
-      ]
-    };
-    setScreen('battle1v1');
+    /* V80 E-29: the legacy 1v1 fallback screen is removed. It only
+     * ran when FED13.battle1v1.startBattle was missing, which cannot
+     * happen: battle1v1.js loads on the same page and always defines
+     * it. Its defeat line promised Saltquay while the live game
+     * lands the player at the home spawn, and it never played. */
+    try { console.warn('[FED13] startBattle1v1: battle1v1 module missing, no battle started'); } catch (e) {}
   }
-  function battleEnd(won) {
-    var cb = battle && battle.onDone;
-    showText([won ? 'You won the 1v1 battle.' : 'Your Wildlife fainted. Back to Saltquay.'], null, function () {
-      battle = null;
-      if (cb) { cb(won); }
-      setScreen('overworld');
-    });
-  }
-  function battlePlayerMove(move) {
-    var dmg = 4 + Math.floor(Math.random() * 6);
-    battle.foe.hp = Math.max(0, battle.foe.hp - dmg);
-    battle.phase = 'text';
-    showText([state.party[0].name + ' used ' + move.name + '. It did ' + dmg + ' damage.'], null, function () {
-      if (battle.foe.hp <= 0) { battleEnd(true); return; }
-      var foeDmg = 3 + Math.floor(Math.random() * 5);
-      battle.me.hp = Math.max(0, battle.me.hp - foeDmg);
-      showText(['Foe ' + battle.foe.name + ' struck back for ' + foeDmg + ' damage.'], null, function () {
-        if (battle.me.hp <= 0) { battleEnd(false); return; }
-        battle.phase = 'menu';
-      });
-    });
-  }
-
-  screens.battle1v1 = {
-    enter: function () { if (battle) { battle.phase = 'menu'; battle.sel = 0; } },
-    onPress: function (a) {
-      if (!battle || battle.phase === 'text') { return; }
-      if (battle.phase === 'menu') {
-        var items = ['FIGHT', 'BAG', 'BONDKIN', 'RUN'];
-        if (a === 'left') { battle.sel = (battle.sel + 3) % 4; }
-        else if (a === 'right') { battle.sel = (battle.sel + 1) % 4; }
-        else if (a === 'up' || a === 'down') { battle.sel = (battle.sel + 2) % 4; }
-        else if (a === 'confirm') {
-          if (battle.sel === 0) { battle.phase = 'moves'; battle.moveSel = 0; }
-          else if (battle.sel === 1) { showText(['Bag: Snare Orbs ' + state.bag.snareOrbs + ', Potions ' + state.bag.potions + '.'], null); }
-          else if (battle.sel === 2) { setScreen('party', { returnTo: 'battle1v1' }); }
-          else if (battle.sel === 3) {
-            showText(['You ran from the battle.'], null, function () { battle = null; setScreen('overworld'); });
-          }
-        }
-      } else if (battle.phase === 'moves') {
-        if (a === 'up') { battle.moveSel = (battle.moveSel + 3) % 4; }
-        else if (a === 'down') { battle.moveSel = (battle.moveSel + 1) % 4; }
-        else if (a === 'confirm') { battlePlayerMove(battle.moves[battle.moveSel]); }
-        else if (a === 'cancel') { battle.phase = 'menu'; }
-      }
-    },
-    update: function () { textUpdate(); },
-    draw: function () {
-      if (!battle) { return; }
-      clearScreen(topCtx, '#7ac87a');
-      drawImageOrNull(topCtx, 'assets/bg_grass.png', 0, 0, W, H);
-      /* Foe top right, player bottom left. */
-      drawImageOrNull(topCtx, battle.foe.img, 168, 36, 64, 64);
-      drawImageOrNull(topCtx, battle.me.img, 28, 112, 64, 64);
-      drawBox(topCtx, 6, 6, 110, 34, '#fff', '#101030');
-      drawText(topCtx, battle.foe.name.toUpperCase(), 10, 10, '#101030');
-      drawText(topCtx, 'Lv ' + battle.foe.level, 10, 24, '#101030');
-      drawBox(topCtx, 140, 150, 110, 36, '#fff', '#101030');
-      drawText(topCtx, battle.me.name.toUpperCase(), 144, 154, '#101030');
-      drawText(topCtx, 'Lv ' + battle.me.level, 144, 166, '#101030');
-      drawHpBar(topCtx, 144, 178, 100, battle.me.hp, battle.me.maxHp);
-      drawText(topCtx, battle.me.hp + ' / ' + battle.me.maxHp, 200, 166, '#101030', '8px monospace');
-      clearScreen(bottomCtx, '#0a0a1e');
-      if (battle.phase === 'moves') {
-        drawText(bottomCtx, 'Pick a move. B goes back.', 10, 10, '#e8c838');
-        for (var i = 0; i < 4; i++) {
-          var m = battle.moves[i];
-          var y = 34 + i * 16;
-          if (i === battle.moveSel) {
-            bottomCtx.fillStyle = '#e8c838';
-            bottomCtx.fillRect(6, y - 2, W - 12, 14);
-            drawText(bottomCtx, '> ' + m.name + '  ' + m.type + '  PP ' + m.pp, 10, y, '#101030');
-          } else {
-            drawText(bottomCtx, '  ' + m.name + '  ' + m.type + '  PP ' + m.pp, 10, y, '#fff');
-          }
-        }
-        /* V23: the selected move's description, under the list. */
-        var selMove = battle.moves[battle.moveSel];
-        if (selMove && selMove.desc) {
-          drawText(bottomCtx, selMove.desc, 10, 112, '#c8c8e8');
-        }
-      } else {
-        drawText(bottomCtx, 'What will ' + battle.me.name + ' do?', 10, 10, '#fff', '11px monospace');
-        var items = ['FIGHT', 'BAG', 'BONDKIN', 'RUN'];
-        for (var j = 0; j < 4; j++) {
-          var bx = 10 + (j % 2) * 124, by = 40 + Math.floor(j / 2) * 40;
-          if (j === battle.sel) {
-            bottomCtx.fillStyle = '#e8c838';
-            bottomCtx.fillRect(bx, by, 116, 32);
-            drawText(bottomCtx, items[j], bx + 10, by + 10, '#101030', '12px monospace');
-          } else {
-            drawBox(bottomCtx, bx, by, 116, 32, '#fff', '#101030');
-            drawText(bottomCtx, items[j], bx + 10, by + 10, '#101030', '12px monospace');
-          }
-        }
-      }
-      drawTextBox(bottomCtx);
-    }
-  };
 
   /* ---------- GRID BATTLE (FFTA2 style) ---------- */
   var grid = null;
   function startGridBattle(units, onDone, opts) {
+    /* V112 RIDING: a battle always starts on foot. */
+    try { if (window.FED13 && window.FED13.overworld && typeof window.FED13.overworld.dismountRide === 'function') { window.FED13.overworld.dismountRide(); } } catch (e) {}
     if (window.FED13 && window.FED13.grid && typeof window.FED13.grid.startGridBattle === 'function') {
       opts = opts || {};
       var bloodId = (state.trainer.bloodline || 'Elf').toLowerCase();
@@ -6737,13 +7477,30 @@
       if (opts.battleKind) { gcfg.battleKind = opts.battleKind; }
       if (units && units.length) {
         gcfg.units = units.map(function (u) {
-          return { name: u.name, kind: (u.side === 'foe') ? 'Wildlife' : 'Bondkin', side: (u.side === 'foe') ? 'enemy' : 'player', x: u.x, y: u.y, hp: u.hp || 30, maxHp: u.maxHp || u.hp || 30, sheet: null };
+          /* V118: a caller-supplied kind wins (roamer engagements
+           * pass Wildlife for the party Wildlife and Mankind for the
+           * rival clan, so the grid action menu and unit list read
+           * right); the old side-derived default covers callers
+           * that pass no kind. */
+          /* V131 FIX 2: carry the caller-supplied bloodline and sheet
+           * through. The old remap forced sheet null and dropped
+           * bloodline, so an Elf Bondkin in a generic grid lost Leaf
+           * Cut (grid gates it on bloodline elf) and drew as a
+           * token. makeUnit already reads both; no grid change. */
+          return { name: u.name, kind: u.kind || ((u.side === 'foe') ? 'Wildlife' : 'Bondkin'), bloodline: u.bloodline || null, side: (u.side === 'foe') ? 'enemy' : 'player', x: u.x, y: u.y, hp: (u.hp == null ? 30 : u.hp), maxHp: (u.maxHp == null ? (u.hp == null ? 30 : u.hp) : u.maxHp), sheet: u.sheet || null };
         });
         gcfg.firstGridBattle = false;
       }
       delegatedScreen = 'grid';
       currentScreen = 'grid';
       try { if (window.FED13.overworld && typeof window.FED13.overworld.stop === 'function') { window.FED13.overworld.stop(); } } catch (e) {}
+      /* V112 F-01 FIX: same stale-pill path as 1v1 battles. The field
+       * hint is a DOM bar, the overworld loop is stopped for the whole
+       * grid battle, and grid battles bypass setScreen, so neither
+       * the render() clear nor the setScreen clear ever fires. Clear
+       * the pill here at battle start; the overworld render loop
+       * re-sets it on return to the field. */
+      try { var _fhGrid = document.getElementById('fed13-field-hint'); if (_fhGrid) { _fhGrid.textContent = ''; } } catch (e) {}
       delegatedOverworldStarted = false;
       window.FED13.grid.startGridBattle(gcfg, function (result) {
         delegatedScreen = null;
@@ -6922,14 +7679,23 @@
    * portrait is p_bondkin_elderkin.png and the Elderkin arc Bondkin
    * is Halden (DRAFT FOR GIT-FED REVISION, renamed from Bram to end
    * the collision with Guildmaster Bram Hollis). */
-  var PARTY_SIZE = 6;
+  /* V77 STORAGE: the party is the main player plus five Bondkin plus
+   * five monsters, 11 in all (Git-FED Dec 2 ~23:04 EST, revising the
+   * old six Bondkin and three monsters rule). state.party holds
+   * partners only, never the player, so PARTY_SIZE is the 10 partner
+   * slots and the total reads 1 + partners on the Party screen. */
+  var PARTY_SIZE = 10;
+  var PARTY_BONDKIN_MAX = 5;
+  var PARTY_WILDLIFE_MAX = 5;
+  var PARTY_TOTAL_MAX = 11; /* Player + 5 Bondkin + 5 monsters. */
+  var PARTY_PAGE_ROWS = 6; /* Bottom screen fits 6 party rows; the rest page. */
   var PARTY_BOND_MAX = 5;
   var BONDKIN_PARTY = {
     elf: { job: 'Starwarden', hp: 34, portrait: 'assets/p_bondkin_elf.png', sprite: 'assets/g_elf.png', moves: ['Tackle', 'Leaf Cut'], pp: { 'Tackle': 35, 'Leaf Cut': 30 } },
-    puffkin: { job: 'Tinker', hp: 38, portrait: 'assets/p_bondkin_puffkin.png', sprite: 'assets/g_puffkin.png' },
-    elderkin: { job: 'Sage', hp: 42, portrait: 'assets/p_bondkin_elderkin.png', sprite: 'assets/g_elderkin.png' },
-    harefolk: { job: 'Scout', hp: 30, portrait: 'assets/p_bondkin_harefolk.png', sprite: 'assets/g_harefolk.png' },
-    drakescale: { job: 'Warrior', hp: 40, portrait: 'assets/p_bondkin_drakescale.png', sprite: 'assets/g_drakescale.png' }
+    puffkin: { job: 'Tinker', hp: 38, portrait: 'assets/p_bondkin_puffkin.png', sprite: 'assets/g_puffkin.png', moves: ['Tackle', 'Gust'], pp: { 'Tackle': 35, 'Gust': 35 } },
+    elderkin: { job: 'Sage', hp: 42, portrait: 'assets/p_bondkin_elderkin.png', sprite: 'assets/g_elderkin.png', moves: ['Tackle', 'Ember'], pp: { 'Tackle': 35, 'Ember': 25 } },
+    harefolk: { job: 'Scout', hp: 30, portrait: 'assets/p_bondkin_harefolk.png', sprite: 'assets/g_harefolk.png', moves: ['Tackle', 'Gust'], pp: { 'Tackle': 35, 'Gust': 35 } },
+    drakescale: { job: 'Warrior', hp: 40, portrait: 'assets/p_bondkin_drakescale.png', sprite: 'assets/g_drakescale.png', moves: ['Tackle', 'Ember'], pp: { 'Tackle': 35, 'Ember': 25 } }
   };
   var WILDLIFE_PARTY = {
     whelp: { sprite: 'assets/b_whelp_front.png', portrait: 'assets/p_whelp.png', egg: 'assets/egg9_whelp.png' },
@@ -6979,12 +7745,22 @@
       var blood = bloodlineByName(p.bloodline || p.bloodlineId || state.trainer.bloodline || 'Elf');
       var table = BONDKIN_PARTY[blood.id] || BONDKIN_PARTY.elf;
       var hp = p.maxHp || p.hp || table.hp;
+      /* V78 C15: pass the party entry's moves and PP through, falling
+       * back to the BONDKIN_PARTY table. The old record carried
+       * neither, so any path rebuilding a battler from a normalized
+       * slot lost the bloodline move PP (Aelindra's Leaf Cut 30/30
+       * included). Grid spells are untouched: grid Leaf Cut stays
+       * 8 MP by design, this is the 1v1 PP only. */
+      var normMoves = (p.moves && p.moves.slice) ? p.moves.slice() : ((table.moves || ['Tackle']).slice());
+      var normPp = p.pp ? JSON.parse(JSON.stringify(p.pp))
+        : (table.pp ? JSON.parse(JSON.stringify(table.pp)) : { 'Tackle': 35 });
       return {
         kind: 'Bondkin', name: p.name || arcBondkinName(blood.id),
         bloodline: blood.name, bloodlineId: blood.id,
         job: p.job || table.job, totem: p.totem || blood.totem,
         level: p.level || 5, hp: (p.hp == null ? hp : p.hp), maxHp: hp,
         type: null, codex: null, bond: bond,
+        moves: normMoves, pp: normPp,
         portrait: p.portrait || table.portrait, sprite: p.sprite || table.sprite
       };
     }
@@ -7021,6 +7797,36 @@
     }
     return slots;
   }
+  /* V77 STORAGE: party join caps. A Wildlife join past the cap goes
+   * to the Monster Bank roster instead (catches already bank; the
+   * hatch uses the same route). A Bondkin join past the cap does not
+   * happen, because the bank holds Wildlife only. Battle deploy
+   * logic is untouched: deploy stays 6, and bankSyncParty still
+   * rebuilds the party from the deploy team. */
+  function partyCountByKind(kind) {
+    var n = 0;
+    for (var i = 0; i < state.party.length; i++) {
+      var p = state.party[i];
+      if (p && String(p.kind || '').toLowerCase() === String(kind || '').toLowerCase()) { n++; }
+    }
+    return n;
+  }
+  function partyCanAdd(kind) {
+    var k = String(kind || '').toLowerCase();
+    if (k === 'bondkin' && partyCountByKind('bondkin') >= PARTY_BONDKIN_MAX) { return false; }
+    if (k === 'wildlife' && partyCountByKind('wildlife') >= PARTY_WILDLIFE_MAX) { return false; }
+    if (state.party.length >= PARTY_BONDKIN_MAX + PARTY_WILDLIFE_MAX) { return false; }
+    return true;
+  }
+  function partyAddPartner(member) {
+    var kind = String((member && member.kind) || '').toLowerCase();
+    if (partyCanAdd(kind)) { state.party.push(member); return 'party'; }
+    if (kind === 'wildlife') {
+      var banked = bankAddCaught(member.name, member.level || 1, null);
+      if (banked && banked.ok) { return 'bank'; }
+    }
+    return 'full';
+  }
   /* The asking scene answer, in engine state. Called when the first
    * grid battle ends won with joined true. Adds the arc Bondkin once.
    * Returns true when a Bondkin was added, false when one is already
@@ -7029,6 +7835,8 @@
     for (var i = 0; i < state.party.length; i++) {
       if (state.party[i] && String(state.party[i].kind || '').toLowerCase() === 'bondkin') { return false; }
     }
+    /* V77 STORAGE: five Bondkin at most in the party. */
+    if (!partyCanAdd('Bondkin')) { return false; }
     var blood = bloodlineByName(state.trainer.bloodline || 'Elf');
     var table = BONDKIN_PARTY[blood.id] || BONDKIN_PARTY.elf;
     /* V23: the party record carries the Bondkin's moves and PP, so
@@ -7178,7 +7986,7 @@
     (function () {
       var tk = (typeof ensureTick === 'function') ? ensureTick() : null;
       var day = tk ? (tk.worldDay || 1) : 1;
-      var when = 'The world tick is not connected yet.';
+      var when = 'Next tick at 03:00 Eastern.';
       try {
         if (window.FED13 && window.FED13.tick) { when = window.FED13.tick.nextTickLabel() + ' (03:00 Eastern).'; }
       } catch (err) {}
@@ -7197,7 +8005,7 @@
     })();
     entries.push({
       id: 'contacts',
-      title: 'Contacts: ' + contacts.length + ' name' + (contacts.length === 1 ? '' : 's') + ' written in',
+      title: 'Contacts: ' + contacts.length + ' name' + (contacts.length === 1 ? '' : 's') + ' in the Grimoire.',
       sub: 'Trainers write names in each other Grimoires for rematches',
       lines: contacts.length ? contacts.map(function (c) { return '- ' + c; }).concat([
         'Write a name in to call that trainer for a rematch.',
@@ -7208,6 +8016,58 @@
         'Meet trainers on the road, in towns, and at the guild to fill this page.'
       ]
     });
+    /* V81 E-14: sixth entry, Arts and Crafts, sourced facts only.
+     * Same text as the overworld Grimoire entry: the picked Craft
+     * Grimoire, the Lattice/Shards rule, the AP scale, the Lost Arts
+     * note, and "No Arts learned yet." No Arts or Crafts names are
+     * invented here. */
+    (function () {
+      var picked = null;
+      var pickName = (state.trainer && state.trainer.grimoire) || '';
+      GRIMOIRES.forEach(function (g) { if (g.name === pickName) picked = g; });
+      entries.push({
+        id: 'artsCrafts',
+        title: 'Arts and Crafts',
+        sub: 'Craft Grimoire: ' + (picked ? picked.name : 'Not picked yet'),
+        lines: [
+          picked ? 'Craft Grimoire: ' + picked.name + '. ' + picked.desc : 'Craft Grimoire: not picked yet. Pick one at creation: Grimoire of Dawn, Grimoire of Dusk, Grimoire of Stars, or Grimoire of Tides.',
+          'Mankind Arts come from Shards in the Lattice, NOT from jobs.',
+          'Arts do not come from weapons.',
+          'Arts and Crafts, Bondkin job skills, and monster moves are three separate lists.',
+          'AP scale: Tier 1 100, Tier 2 200, Tier 3 300, Tier 4 450, Ultima 500.',
+          'Physical and craft Arts cost 100 to 300 AP. Top chain Arts cost 300 AP. Rare support Arts cost 300 to 400 AP.',
+          'Lost Arts come from Lost Gems only: Sol Eruption, Artemis\' Tears, Grail Burst, Tempestuous Roar, Lost Eden.',
+          'Lost Arts are NOT on any job or item.',
+          'No Arts learned yet.'
+        ]
+      });
+    })();
+    /* V84 E-31: Cutscenes section. Same text as the overworld
+     * Grimoire entry: one entry for the whole section, with the
+     * seen clips attached for the sub-list. The clips live in a
+     * sub-list because 18 clip rows cannot fit the bottom screen. */
+    (function () {
+      var seenClips = [];
+      try {
+        if (window.FED13 && window.FED13.story && typeof window.FED13.story.seenCutscenes === 'function') {
+          seenClips = window.FED13.story.seenCutscenes(state) || [];
+        }
+      } catch (e) { seenClips = []; }
+      entries.push({
+        id: 'cutscenes',
+        title: 'Cutscenes: ' + seenClips.length + ' seen',
+        sub: seenClips.length ? 'Replays and summaries of the cutscenes you have seen.' : 'No cutscenes seen yet. They are recorded here when you see one.',
+        lines: seenClips.length ? ['Cutscenes you have seen:'].concat(seenClips.map(function (c) { return '- ' + c.title; })).concat([
+          'Open a cutscene for its summary. B on the summary replays the clip.',
+          'Replays play the clip again, fullscreen, then return to the field.'
+        ]) : [
+          'No cutscenes seen yet.',
+          'Cutscenes are recorded here when you see one: the cold open, the road down, Saltquay, and the Sky Galleon departure.',
+          'Each entry offers a summary of what happened, and a replay of the clip.'
+        ],
+        clips: seenClips
+      });
+    })();
     return entries;
   }
 
@@ -7229,7 +8089,9 @@
       var sel = slots[partySel] || slots[0];
       var filled = 0;
       for (var fi = 0; fi < slots.length; fi++) { if (!slots[fi].empty) { filled++; } }
-      drawBannerOverBg(topCtx, 'assets/ov3_party_bg.png', 'PARTY', filled + ' of ' + PARTY_SIZE + ' partners.');
+      /* Filled partner slots only: the player is not a member count. */
+      var partyMembersLabel = (filled === 0) ? 'No members' : (filled === 1) ? '1 member' : filled + ' members';
+      drawBannerOverBg(topCtx, 'assets/ov3_party_bg.png', 'PARTY', partyMembersLabel);
       /* PARTY-FIX: the detail text used to sit straight on the ring
        * art, so rings hid "Whelp", struck through "Codex 002", cut
        * the Bond line at the left, and the bottom lines ran off the
@@ -7290,8 +8152,23 @@
        * and fits inside the panel with room to spare. */
       drawText(topCtx, 'Bondkin ask to join. Trainers never hunt them.', 12, 166, '#8888aa', '8px monospace');
       drawScreenBg(bottomCtx, 'assets/ov3_party_bg.png');
-      drawText(bottomCtx, 'PARTY OF ' + PARTY_SIZE, 10, 8, '#e8c838', '12px monospace');
-      for (var i = 0; i < slots.length; i++) {
+      /* The count is the filled partner slots, from the same label
+       * as the top header. */
+      /* V132 FIXES (item 11): the page count came from PARTY_SIZE
+       * (10 slots), so one member showed Page 1 / 2. It now comes
+       * from the filled slots, so one member shows Page 1 / 1.
+       * The cursor still roams all 10 slots, so paging behaviour
+       * when the party grows past 6 is unchanged. */
+      var partyPages = Math.max(1, Math.ceil(filled / PARTY_PAGE_ROWS));
+      var partyPage = Math.min(Math.floor(partySel / PARTY_PAGE_ROWS) + 1, partyPages);
+      /* V135 FIXES: the header read "PARTY, 1 member" with a stray
+       * comma after PARTY. The comma is dropped; the count and the
+       * page count are unchanged. */
+      drawText(bottomCtx, 'PARTY ' + partyMembersLabel + '   Page ' + partyPage + ' / ' + partyPages, 10, 8, '#e8c838', '12px monospace');
+      /* V77 STORAGE: 10 partner slots, 6 rows fit the bottom screen,
+       * so the list pages. The window follows the selected slot. */
+      var partyWin = Math.floor(partySel / PARTY_PAGE_ROWS) * PARTY_PAGE_ROWS;
+      for (var i = partyWin; i < Math.min(slots.length, partyWin + PARTY_PAGE_ROWS); i++) {
         var s = slots[i];
         /* Two lines per slot at a 25 px pitch: name and level on
          * line one, kind and HP on line two, so every member shows
@@ -7300,7 +8177,7 @@
          * line two no longer touch, and the Bondkin kind drops the
          * job ("Bondkin Elf Starwarden" ran into the HP label), so
          * the kind and the HP label keep a clear gap. */
-        var y = 24 + i * 25;
+        var y = 24 + (i - partyWin) * 25;
         var rowInk = i === partySel ? '#101030' : '#ffffff';
         var rowGold = i === partySel ? '#101030' : '#e8c838';
         /* V16 IDENTITY COLORS: the kind line on each party row reads
@@ -7388,7 +8265,7 @@
 
   /* ---------- MONSTER BANK (Saltquay main branch, Broker Voss) ----------
    * Design source: new-game.md, Selling Wildlife at The Monster Bank.
-   * Roster holds up to 24 Wildlife. Deploy team holds 6. Broker Voss
+   * Roster holds up to 500 Wildlife. Deploy team holds 6. Broker Voss
    * buys Wildlife at the Saltquay main branch, and his licensed agents
    * staff every other branch and post under his name, same rules.
    * Daily cap is 3 sales, reset each new day. A sold Wildlife is gone
@@ -7411,7 +8288,8 @@
    * State lives on state.monsterBank so it saves with the game. Old
    * saves without it get it built on first open by ensureMonsterBank.
    */
-  var BANK_ROSTER_MAX = 24;
+  var BANK_ROSTER_MAX = 500;
+  var BANK_PAGE_SIZE = 24; /* One grid page: 4 columns x 6 rows. 500 slots page over 21 pages. */
   var BANK_DEPLOY_MAX = 6;
   var BANK_SELL_CAP = 3;
   var BANK_BASE_CR = { Common: 0, Uncommon: 150, Rare: 400, Epic: 900, Legendary: 2500, Mythic: 6000 };
@@ -7441,7 +8319,17 @@
   function bankRarityFor(species) {
     return BANK_RARITY_BY_SPECIES[species] || 'Uncommon';
   }
-  var BANK_CODEX_BY_SPECIES = { Whelp: '002', Puk: '104', Mandragora: '029' };
+  /* V73 CODEX GAP: every catchable wild species now has a number.
+   * Ghoul 013 and Wisp 043 are canonical from the story narration
+   * (story.js: the road Ghoul line says Codex 013, the Wisp line
+   * says Codex 043). Slime and Goblin have no canonical number
+   * anywhere in the code, drive-study, or design docs, and the
+   * known numbers are sparse (002, 013, 029, 043, 104) with no
+   * discernible ordering scheme, so they take the next free
+   * numbers after the highest known, Slime 105 and Goblin 106.
+   * The table is the single source: bankAddCaught, the roster
+   * correction loop, and the bank detail lines all read it. */
+  var BANK_CODEX_BY_SPECIES = { Whelp: '002', Ghoul: '013', Mandragora: '029', Wisp: '043', Puk: '104', Slime: '105', Goblin: '106' };
 
   function bankTodayStr() {
     var d = new Date();
@@ -7489,10 +8377,9 @@
       /* V20 U13: same correction for the Codex number. A roster
        * entry stored with a stale number (Whelp once showed
        * "No. 1") takes the canonical table number (Whelp 002,
-       * Puk 104, Mandragora 029), so party, egg preview and
-       * bank always agree. Species with no table number keep
-       * their own (Slime, Ghoul and Goblin have no Codex
-       * number in any table, so nothing is invented for them). */
+       * Puk 104, Mandragora 029, Ghoul 013, Wisp 043, Slime 105,
+       * Goblin 106), so party, egg preview and bank always agree.
+       * Species with no table number keep their own. */
       var knownCodex = BANK_CODEX_BY_SPECIES[bank.roster[ri].name];
       if (knownCodex) { bank.roster[ri].codex = knownCodex; }
     }
@@ -7630,10 +8517,31 @@
   }
   /* Caught Wildlife goes to the Monster Bank roster, never straight
    * onto the deploy team. Returns ok plus the new roster count. */
-  function bankAddCaught(species, level) {
+  function bankAddCaught(species, level, token) {
     var bank = ensureMonsterBank();
+    // V74 ITEM 7 (bank guard): a catch event must bank exactly once.
+    // The v73 chain report showed a roster of 3 after what looked
+    // like one catch; forensics proved two separate battles, each
+    // banked once, but nothing in this function stops the same catch
+    // event from banking twice if its callback fires twice. A token
+    // is the battle the catch came from ('battle:<id>'), stored on
+    // the bank object; a repeat token returns the existing entry
+    // without pushing. Dedupe is by token only, never by species and
+    // level, so a second legitimate catch of the same Wildlife at
+    // the same level still banks.
+    if (token) {
+      if (!bank._catchTokens) { bank._catchTokens = {}; }
+      if (bank._catchTokens[token]) {
+        var dupEntry = null;
+        var di;
+        for (di = 0; di < bank.roster.length; di++) {
+          if (bank.roster[di].id === bank._catchTokens[token]) { dupEntry = bank.roster[di]; break; }
+        }
+        return { ok: true, entry: dupEntry, rosterCount: bank.roster.length, duplicate: true };
+      }
+    }
     if (bank.roster.length >= BANK_ROSTER_MAX) {
-      return { ok: false, message: 'The Monster Bank roster is full at 24 Wildlife.', rosterCount: bank.roster.length };
+      return { ok: false, message: 'The Monster Bank roster is full at 500 Wildlife.', rosterCount: bank.roster.length };
     }
     var entry = {
       id: 'bk_' + (bank.nextId++),
@@ -7655,6 +8563,10 @@
     };
     entry._bankId = entry.id;
     bank.roster.push(entry);
+    if (token) {
+      if (!bank._catchTokens) { bank._catchTokens = {}; }
+      bank._catchTokens[token] = entry.id;
+    }
     saveGame();
     return { ok: true, entry: entry, rosterCount: bank.roster.length };
   }
@@ -7681,6 +8593,8 @@
     DEPLOY_MAX: BANK_DEPLOY_MAX,
     SELL_CAP: BANK_SELL_CAP,
     WALLET_CAP: WALLET_CAP,
+    ITEM_MAX: ITEM_MAX, /* V77 STORAGE: 1,098 per item type. */
+    PARTY_TOTAL_MAX: PARTY_TOTAL_MAX, /* V77 STORAGE: player + 5 Bondkin + 5 monsters. */
     ensure: ensureMonsterBank,
     rarityFor: bankRarityFor,
     roster: bankRoster,
@@ -7696,7 +8610,8 @@
   /* ---------- MONSTER BANK SCREEN (DS style, two screens) ---------- */
   var bankPhase = 'counter'; /* counter, roster, deploy, sell, sellConfirm1, sellConfirm2, rarity */
   var bankSel = 0;
-  var bankCursor = 0;        /* roster slot 0 to 23 */
+  var bankCursor = 0;        /* roster slot 0 to 499 */
+  var bankPage = 0;          /* grid page 0 to 20, follows the cursor */
   var bankSellId = null;
   var bankReturnTo = 'overworld';
   var BANK_COUNTER_ITEMS = ['View Roster', 'Deploy Team', 'Sell Wildlife', 'Rarity Prices', 'Leave'];
@@ -7711,14 +8626,22 @@
   function bankIsDeployed(id) {
     return ensureMonsterBank().deployedIds.indexOf(id) !== -1;
   }
+  function bankPageCount() { return Math.ceil(BANK_ROSTER_MAX / BANK_PAGE_SIZE); }
   function bankDrawGrid() {
     var bank = ensureMonsterBank();
     /* BANK-FIX v8: 4 columns of 60px at 8px, so full names fit. The
      * old 6x40 grid sliced names to 5 chars (Gobli, Mandr). Longest
-     * roster name is Mandragora, 10 chars, 11 with the deploy star. */
+     * roster name is Mandragora, 10 chars, 11 with the deploy star.
+     * V77 STORAGE: 500 slots are 125 rows, far past the top screen,
+     * so the grid draws one page of 24 (6 rows) and the page follows
+     * the cursor. The last page holds 20 slots. */
     var x0 = 4, y0 = 48, cw = 60, ch = 15, gap = 2, cols = 4;
-    for (var slot = 0; slot < BANK_ROSTER_MAX; slot++) {
-      var col = slot % cols, row = Math.floor(slot / cols);
+    var pageStart = bankPage * BANK_PAGE_SIZE;
+    var pageEnd = Math.min(BANK_ROSTER_MAX, pageStart + BANK_PAGE_SIZE);
+    for (var slot = pageStart; slot < pageEnd; slot++) {
+      /* V77 STORAGE: column and row are page-relative, so page 2
+       * starts at the top of the grid again instead of 6 rows down. */
+      var col = (slot - pageStart) % cols, row = Math.floor((slot - pageStart) / cols);
       var x = x0 + col * (cw + gap), y = y0 + row * (ch + gap);
       var w = bankSlotAt(slot);
       if (!w) { topCtx.fillStyle = '#30304a'; }
@@ -7744,8 +8667,8 @@
      * 8px so the full Roster / Deploy / Sold counts fit the width. */
     topCtx.fillStyle = 'rgba(5,5,15,0.85)';
     topCtx.fillRect(6, 150, W - 12, 28);
-    drawText(topCtx, 'Roster ' + bank.roster.length + ' / 24   Deploy ' + bank.deployedIds.length + ' / 6   Sold today ' + bank.soldToday + ' / 3', 6, 152, '#c8c8e8', '8px monospace');
-    drawText(topCtx, '* = on the deploy team. Gold box = cursor.', 6, 166, '#c8c8e8', '9px monospace');
+    drawText(topCtx, 'Roster ' + bank.roster.length + ' / 500   Deploy ' + bank.deployedIds.length + ' / 6   Sold today ' + bank.soldToday + ' / 3', 6, 152, '#c8c8e8', '8px monospace');
+    drawText(topCtx, '* = deploy team. Gold box = cursor. Page ' + (bankPage + 1) + ' / ' + bankPageCount() + '.', 6, 166, '#c8c8e8', '8px monospace');
   }
   function bankDetailLines(w) {
     if (!w) { return ['Empty slot.', 'Catch Wildlife with a Snare Orb', 'to fill the roster.']; }
@@ -7789,6 +8712,7 @@
       bankPhase = 'counter';
       bankSel = 0;
       bankCursor = 0;
+      bankPage = 0;
       bankSellId = null;
     },
     onPress: function (a) {
@@ -7813,10 +8737,10 @@
       }
       if (bankPhase === 'roster' || bankPhase === 'deploy' || bankPhase === 'sell') {
         if (a === 'cancel') { bankPhase = 'counter'; return; }
-        if (a === 'left') { bankCursor = (bankCursor + BANK_ROSTER_MAX - 1) % BANK_ROSTER_MAX; return; }
-        if (a === 'right') { bankCursor = (bankCursor + 1) % BANK_ROSTER_MAX; return; }
-        if (a === 'up') { bankCursor = (bankCursor + BANK_ROSTER_MAX - 4) % BANK_ROSTER_MAX; return; }
-        if (a === 'down') { bankCursor = (bankCursor + 4) % BANK_ROSTER_MAX; return; }
+        if (a === 'left') { bankCursor = (bankCursor + BANK_ROSTER_MAX - 1) % BANK_ROSTER_MAX; bankPage = Math.floor(bankCursor / BANK_PAGE_SIZE); return; }
+        if (a === 'right') { bankCursor = (bankCursor + 1) % BANK_ROSTER_MAX; bankPage = Math.floor(bankCursor / BANK_PAGE_SIZE); return; }
+        if (a === 'up') { bankCursor = (bankCursor + BANK_ROSTER_MAX - 4) % BANK_ROSTER_MAX; bankPage = Math.floor(bankCursor / BANK_PAGE_SIZE); return; }
+        if (a === 'down') { bankCursor = (bankCursor + 4) % BANK_ROSTER_MAX; bankPage = Math.floor(bankCursor / BANK_PAGE_SIZE); return; }
         if (a === 'confirm') {
           var w = bankSlotAt(bankCursor);
           if (bankPhase === 'roster') {
@@ -7882,7 +8806,7 @@
          * both the strip edge and the panel. */
         drawBox(topCtx, 62, 48, W - 68, 60, '#05050f', '#e8c838');
         drawText(topCtx, 'Broker Voss, licensed buyer.', 66, 52, '#fff');
-        drawText(topCtx, 'Roster ' + bank.roster.length + ' / 24. Deploy ' + bank.deployedIds.length + ' / 6.', 66, 66, '#fff');
+        drawText(topCtx, 'Roster ' + bank.roster.length + ' / 500. Deploy ' + bank.deployedIds.length + ' / 6.', 66, 66, '#fff', '9px monospace');
         drawText(topCtx, 'Sold today ' + bank.soldToday + ' / 3.', 66, 80, '#fff');
         drawText(topCtx, 'Wallet ' + fmtCr(state.wallet.cr) + ' Cr.', 66, 94, '#fff');
         /* BANK-FIX v54: the 0.85 alpha strip let the bright gold seal
@@ -8043,7 +8967,7 @@
           drawBox(topCtx, 6, 48, W - 12, 52, 'rgba(5,5,15,0.85)', '#e8c838');
           drawText(topCtx, 'Final check: ' + sw.name + ' for ' + bankPrice(sw) + ' Cr.', 10, 52, '#fff');
           drawText(topCtx, 'Sold today after this sale: ' + (bank.soldToday + 1) + ' / 3.', 10, 68, '#fff');
-          drawText(topCtx, 'Roster after this sale: ' + (bank.roster.length - 1) + ' / 24.', 10, 84, '#fff');
+          drawText(topCtx, 'Roster after this sale: ' + (bank.roster.length - 1) + ' / 500.', 10, 84, '#fff');
         }
         drawScreenBg(bottomCtx, 'assets/ov3_bank_bg.png');
         /* V10-ENGINE-BANK-PARTY follow-on from item 4: the last
@@ -8064,24 +8988,383 @@
     }
   };
 
-  /* ---------- BAG ---------- */
-  screens.bag = {
-    enter: function (data) { screens.bag._returnTo = (data && data.returnTo) || 'menu'; },
-    onPress: function (a) {
-      if (a === 'cancel' || a === 'confirm' || a === 'menu') { setScreen(screens.bag._returnTo || 'menu'); }
+  /* ---------- MARKET SHOP (v83 SHOP-FIX) ----------
+   * Freeroam run-5 defect: both markets answered A with a 3-line
+   * flavour dialogue and no way to buy, while two NPCs tell the
+   * player to buy Snare Orbs at the market and the player starts
+   * with 5 Orbs and 0 Potions. Pressing A at either market now opens
+   * this screen from overworld interact(), same pattern as the bank
+   * screen (phases, drawMenuList, drawConfirmPanel, showText receipt,
+   * saveGame at once). Prices sit on the bank scale: one Uncommon
+   * Wildlife sells for 150 Cr, so one Snare Orb costs exactly one
+   * Uncommon sale; a Potion costs less than the catch tool, and
+   * Lurefruit is the cheapest battle consumable. Post-trial the
+   * 1,000,000 Cr bounty fills the wallet cap, so prices stop
+   * mattering then, the same as a Pokemon mart after the league.
+   * Buying is forward progress, so the confirm defaults to Yes like
+   * the egg pick, not No like the destructive bank sale. */
+  var SHOP_ITEMS = [
+    { id: 'snare', name: 'Snare Orb', price: 150, bagKey: 'snareOrbs', desc: 'Catches a wild creature after you weaken it in battle.' },
+    { id: 'potion', name: 'Potion', price: 100, bagKey: 'potions', desc: 'Heals 20 HP. Use it from the Bag.' },
+    { id: 'lure', name: 'Lurefruit', price: 50, bagKey: 'lurefruit', desc: 'Calms a wild creature in battle.' }
+  ];
+  var shopSel = 0;
+  var shopPhase = 'browse'; /* 'browse' or 'confirm' */
+  var shopConfirmSel = 0;
+  var shopPick = null;
+  var shopReturnTo = 'overworld';
+  var shopMarket = 'Market';
+  /* V84 E-31 PROGRESSION: after Trial Battle 1 the harbor tax is
+   * lifted and the Saltquay Market prices fall 20 percent. The
+   * Cragfall Market keeps the old prices, and the flag is the
+   * trial win, so the fall applies to any save that beat Maren.
+   * The 20 percent rate is a design pick, flagged for Git-FED. */
+  var SHOP_TAX_LIFT_RATE = 0.8;
+  function shopTaxLifted() {
+    return shopMarket === 'Saltquay Market' && !!(state.flags && state.flags.mainMission1Complete);
+  }
+  function shopPriceOf(item) {
+    if (!item) { return 0; }
+    return shopTaxLifted() ? Math.floor(item.price * SHOP_TAX_LIFT_RATE) : item.price;
+  }
+  function shopMenuItems() {
+    var b = state.bag || {};
+    var rows = [];
+    for (var i = 0; i < SHOP_ITEMS.length; i++) {
+      var it = SHOP_ITEMS[i];
+      rows.push(it.name + ' - ' + shopPriceOf(it) + ' Cr (x' + (b[it.bagKey] || 0) + ')');
+    }
+    rows.push('Leave');
+    return rows;
+  }
+  function shopBuyBlock(item) {
+    var b = state.bag || {};
+    if (!item) { return 'Nothing picked.'; }
+    if ((b[item.bagKey] || 0) >= ITEM_MAX) { return 'Your bag already holds ' + fmtCr(ITEM_MAX) + ' ' + item.name + 's.'; }
+    if (state.wallet.cr < shopPriceOf(item)) { return 'Not enough Cr. A ' + item.name + ' costs ' + shopPriceOf(item) + ' Cr and your wallet holds ' + fmtCr(state.wallet.cr) + ' Cr.'; }
+    return null;
+  }
+  function shopBuyComplete(item) {
+    /* Re-checks every block at sale time, like bankSellComplete. */
+    var block = shopBuyBlock(item);
+    if (block) { return { ok: false, reason: block }; }
+    var cr = spendCr(shopPriceOf(item));
+    if (cr === null) { return { ok: false, reason: 'Not enough Cr. A ' + item.name + ' costs ' + shopPriceOf(item) + ' Cr.' }; }
+    state.bag = state.bag || {};
+    state.bag[item.bagKey] = (state.bag[item.bagKey] || 0) + 1;
+    saveGame();
+    return { ok: true, name: item.name, price: shopPriceOf(item), cr: cr, count: state.bag[item.bagKey] };
+  }
+  function shopDrawWrapped(ctx, text, x, y, color) {
+    /* Wrapped-line helper for the shop top screen: item descs and
+     * the stalls line wrap at the panel width, never past the edge.
+     * V87 F-87-01: the old two-line cap silently dropped the third
+     * wrapped line, so the tax-lifted stalls line lost "down 20%.".
+     * Every wrapped line now draws; callers place later lines off
+     * the returned y, and the longest shop strings wrap to 3 lines
+     * ending at y~190, inside the 192px top screen. */
+    var sub = wrapLines(ctx, text, W - 20);
+    for (var i = 0; i < sub.length; i++) {
+      drawText(ctx, sub[i], x, y + i * 13, color);
+    }
+    return y + sub.length * 13;
+  }
+  function drawItemList(ctx, title, rows, selected, y0) {
+    /* V115 F-115-01: the description on line two now wraps inside
+     * the row instead of running past the right edge. The Snare Orb
+     * desc is 56 chars, about 293px at 9px monospace, against a
+     * 236px panel width, so it used to clip off "in battle.". Rows
+     * grow to fit their wrapped lines (one line 30px, two lines
+     * 42px, 4px gap), so a wrapped row never overlaps the next row
+     * or the hint strip: the shop list (Snare Orb wrapped, the rest
+     * single-line) ends at y 172, above the hint at y 176. Both
+     * callers (shop, bag) share this; the bag descs are all one
+     * line, so the bag list only tightens its pitch. */
+    drawText(ctx, title, 10, 10, '#fff', '12px monospace');
+    var y = y0;
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      ctx.font = '9px monospace';
+      var desc = wrapLines(ctx, String(row.line2 || ''), W - 20);
+      if (!desc.length) { desc = ['']; }
+      var rowH = 30 + 12 * (desc.length - 1);
+      ctx.fillStyle = (i === selected) ? '#e8c838' : '#0b0b20';
+      ctx.fillRect(6, y, W - 12, rowH);
+      ctx.strokeStyle = (i === selected) ? '#20242a' : '#3a3a5a';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(6.5, y + 0.5, W - 13, rowH - 1);
+      var descColor = (i === selected) ? '#101030' : '#c8c8e8';
+      if (i === selected) {
+        drawText(ctx, '> ' + row.line1, 10, y + 5, '#101030', 'bold 10px monospace');
+      } else {
+        drawText(ctx, row.line1, 10, y + 5, '#ffffff');
+      }
+      for (var d = 0; d < desc.length; d++) {
+        drawText(ctx, desc[d], 10, y + 17 + d * 12, descColor, '9px monospace');
+      }
+      y += rowH + 4;
+    }
+  }
+  screens.shop = {
+    enter: function (data) {
+      shopReturnTo = (data && data.returnTo) || 'overworld';
+      shopMarket = (data && data.market) || 'Market';
+      shopSel = 0;
+      shopPhase = 'browse';
+      shopConfirmSel = 0;
+      shopPick = null;
     },
-    update: function () {},
+    onPress: function (a) {
+      /* V84 F-84-02: a receipt (or blocked-sale line) used to swallow
+       * every input while it typed out, so Down during the receipt
+       * moved nothing and Leave via down x3 + A needed a
+       * timing-dependent number of A taps to drain first. While a
+       * shop box is up, directions still move the selection and
+       * cancel/menu leaves at once (setScreen clears the box, V84
+       * F-84-01); A still goes to the box through engine press(),
+       * and the box itself is oneTap, so one A dismisses it whole. */
+      if (textBox.active) {
+        if (a === 'cancel' || a === 'menu') { setScreen(shopReturnTo); return; }
+        var items = shopMenuItems();
+        if (a === 'up' || a === 'left') { shopSel = (shopSel + items.length - 1) % items.length; }
+        else if (a === 'down' || a === 'right') { shopSel = (shopSel + 1) % items.length; }
+        return;
+      }
+      if (shopPhase === 'confirm') {
+        if (a === 'up' || a === 'left') { shopConfirmSel = (shopConfirmSel + CONFIRM_ITEMS.length - 1) % CONFIRM_ITEMS.length; return; }
+        if (a === 'down' || a === 'right') { shopConfirmSel = (shopConfirmSel + 1) % CONFIRM_ITEMS.length; return; }
+        if (a === 'cancel' || a === 'menu') { shopPhase = 'browse'; shopPick = null; return; }
+        if (a === 'confirm' || a === 'start') {
+          if (shopConfirmSel !== 0) { shopPhase = 'browse'; shopPick = null; return; }
+          var item = shopPick;
+          shopPick = null;
+          shopPhase = 'browse';
+          if (!item) { return; }
+          var res = shopBuyComplete(item);
+          if (!res.ok) {
+            showText(['The sale stopped. ' + res.reason], null, null, null, { oneTap: true });
+            return;
+          }
+          showText(['Bought 1 ' + res.name + ' for ' + res.price + ' Cr.', 'Wallet: ' + fmtCr(res.cr) + ' Cr. ' + res.name + 's: ' + res.count + '.'], null, null, null, { oneTap: true });
+          return;
+        }
+        return;
+      }
+      var items = shopMenuItems();
+      if (a === 'up' || a === 'left') { shopSel = (shopSel + items.length - 1) % items.length; }
+      else if (a === 'down' || a === 'right') { shopSel = (shopSel + 1) % items.length; }
+      else if (a === 'cancel' || a === 'menu') { setScreen(shopReturnTo); }
+      else if (a === 'confirm' || a === 'start') {
+        if (shopSel >= SHOP_ITEMS.length) { setScreen(shopReturnTo); return; }
+        var pick = SHOP_ITEMS[shopSel];
+        var block = shopBuyBlock(pick);
+        if (block) {
+          showText([block], null, null, null, { oneTap: true });
+          return;
+        }
+        shopPick = pick;
+        shopConfirmSel = 0;
+        shopPhase = 'confirm';
+      }
+    },
+    update: function () { textUpdate(); },
     draw: function () {
-      drawTopBanner(topCtx, 'BAG', 'What you carry. Snare Orbs catch wild Wildlife.');
-      drawText(topCtx, 'Snare Orbs: ' + (state.bag.snareOrbs || 0), 10, 52, '#fff');
-      drawText(topCtx, 'Potions: ' + (state.bag.potions || 0), 10, 68, '#fff');
-      drawText(topCtx, 'Cr: ' + fmtCr(state.wallet.cr) + ' / ' + fmtCr(state.wallet.cap), 10, 84, '#fff'); /* V55: grouped like the tick header. */
-      drawText(topCtx, 'The 1,000,000 Cr bounty is the one reward', 10, 108, '#8888aa');
-      drawText(topCtx, 'that fills the 1,000,000 Cr wallet cap.', 10, 120, '#8888aa');
+      if (shopPhase === 'confirm' && shopPick) {
+        drawTopBanner(topCtx, 'BUY: ' + shopPick.name.toUpperCase(), shopMarket + ' - Trader');
+        var cy = shopDrawWrapped(topCtx, shopPick.desc, 10, 52, '#fff');
+        drawText(topCtx, 'Price: ' + shopPriceOf(shopPick) + ' Cr, paid at once.', 10, cy + 4, '#ffe98a');
+        drawText(topCtx, 'Wallet after: ' + fmtCr(state.wallet.cr - shopPriceOf(shopPick)) + ' Cr.', 10, cy + 20, '#fff');
+        drawText(topCtx, 'You carry ' + ((state.bag || {})[shopPick.bagKey] || 0) + ' ' + shopPick.name + 's now.', 10, cy + 36, '#fff');
+        drawConfirmPanel(bottomCtx, 'BUY 1 ' + shopPick.name.toUpperCase() + ' FOR ' + shopPriceOf(shopPick) + ' CR?', [
+          shopPick.desc,
+          'Wallet: ' + fmtCr(state.wallet.cr) + ' Cr.'
+        ], shopConfirmSel);
+        drawTextBox(bottomCtx);
+        return;
+      }
+      /* Top screen is the selected-item detail card only: name,
+       * desc, price and carry, wallet and wallet-after, stalls line.
+       * The three duplicated count lines are gone; the counts live
+       * in the one list below. */
+      drawTopBanner(topCtx, 'MARKET', shopMarket + (shopTaxLifted() ? ' - Harbor tax lifted' : ''));
+      var selItem = SHOP_ITEMS[shopSel];
+      if (selItem) {
+        drawText(topCtx, selItem.name, 10, 52, '#e8c838', '12px monospace');
+        var dy = shopDrawWrapped(topCtx, selItem.desc, 10, 72, '#fff');
+        drawText(topCtx, 'Price: ' + shopPriceOf(selItem) + ' Cr   You carry: ' + ((state.bag || {})[selItem.bagKey] || 0), 10, dy + 6, '#ffe98a');
+        drawText(topCtx, 'Wallet: ' + fmtCr(state.wallet.cr) + ' / ' + fmtCr(state.wallet.cap), 10, dy + 22, '#fff');
+        drawText(topCtx, 'Wallet after buying: ' + fmtCr(state.wallet.cr - shopPriceOf(selItem)) + ' Cr', 10, dy + 38, '#fff');
+        shopDrawWrapped(topCtx, shopTaxLifted() ? 'Stalls of food, rope, lanterns, and Snare Orbs. Harbor tax lifted, prices down 20%.' : 'Stalls of food, rope, lanterns, and Snare Orbs.', 10, dy + 58, '#8888aa');
+      } else {
+        drawText(topCtx, 'Thanks for stopping by.', 10, 52, '#fff');
+        shopDrawWrapped(topCtx, shopTaxLifted() ? 'Stalls of food, rope, lanterns, and Snare Orbs. Harbor tax lifted, prices down 20%.' : 'Stalls of food, rope, lanterns, and Snare Orbs.', 10, 72, '#8888aa');
+      }
       clearScreen(bottomCtx, '#0a0a1e');
-      drawText(bottomCtx, 'A or B: back to the menu', 10, 20, '#e8c838');
-      drawText(bottomCtx, 'A Snare Orb catches a wild Wildlife after', 10, 40, '#8888aa');
-      drawText(bottomCtx, 'you weaken it in battle.', 10, 52, '#8888aa');
+      var shopLabels = shopMenuItems();
+      var shopRows = [];
+      for (var sri = 0; sri < SHOP_ITEMS.length; sri++) {
+        shopRows.push({ line1: shopLabels[sri], line2: SHOP_ITEMS[sri].desc });
+      }
+      shopRows.push({ line1: 'Leave', line2: 'Thanks for stopping by.' });
+      drawItemList(bottomCtx, 'BUY', shopRows, shopSel, 28);
+      drawBottomHint(bottomCtx, 'Up/Down pick  A: buy  B: leave');
+      drawTextBox(bottomCtx);
+    }
+  };
+
+  /* ---------- BAG ----------
+   * V75C BAG USE: the bag screen was display-only (any press left
+   * the screen, no item could be used), so a hurt party member
+   * could only be healed inside a battle. It is now usable from
+   * the pause menu: pick an item, pick a party member, the item
+   * applies. The Potion heals 20 HP, the same amount as the battle
+   * Tonic (battle1v1.js useTonic, panel sub 'Heal 20 HP'), and
+   * spends one Potion from state.bag.potions, the same count the
+   * battle writes back to (battle1v1.js write-back maps tonic to
+   * potions). The heal lands on state.party directly and saveGame
+   * runs at once, so the healed HP and the spent Potion persist
+   * the same way a battle use persists. Snare Orbs and Lurefruit
+   * only work in battle, so picking one here says so and spends
+   * nothing. A fainted member cannot be woken by a Potion, and a
+   * member already at full HP spends nothing. */
+  var bagSel = 0;
+  var bagPhase = 'items'; /* 'items' or 'target' */
+  var bagTargetSel = 0;
+  var BAG_TONIC_HEAL = 20; /* Same heal as the battle Tonic. */
+  var BAG_NAMES = ['Potion', 'Snare Orb', 'Lurefruit', 'Back'];
+  var BAG_KEYS = ['potions', 'snareOrbs', 'lurefruit', null];
+  var BAG_DESCS = [
+    'Heals 20 HP. Pick it, then pick a party member to use it.',
+    'Catches a wild creature after you weaken it in battle.',
+    'Calms a wild creature in battle.',
+    'Back to the menu.'
+  ];
+  var BAG_USE = [
+    'Use on a party member.',
+    'Only works in battle.',
+    'Only works in battle.',
+    'Back to the menu.'
+  ];
+  function bagMenuItems() {
+    var b = state.bag || {};
+    return [
+      { id: 'potion', label: 'Potion x' + (b.potions || 0) + ' / 1,098 - Heal 20 HP' },
+      { id: 'snare', label: 'Snare Orb x' + (b.snareOrbs || 0) + ' / 1,098 - Catch foes' },
+      { id: 'lure', label: 'Lurefruit x' + (b.lurefruit || 0) + ' / 1,098 - Calm foes' },
+      { id: 'back', label: 'Back' }
+    ];
+  }
+  function bagTargetItems() {
+    var rows = [];
+    var members = state.party || [];
+    for (var i = 0; i < members.length; i++) {
+      var m = members[i];
+      if (!m) { continue; }
+      var hp = (typeof m.hp === 'number') ? m.hp : 0;
+      var maxHp = (typeof m.maxHp === 'number') ? m.maxHp : 1;
+      rows.push({
+        id: 'member', index: i,
+        label: m.name + '  Lv ' + (m.level || 1) + '  HP ' + hp + '/' + maxHp + (hp <= 0 ? '  FAINTED' : '')
+      });
+    }
+    rows.push({ id: 'back', index: -1, label: 'Back' });
+    return rows;
+  }
+  screens.bag = {
+    enter: function (data) {
+      screens.bag._returnTo = (data && data.returnTo) || 'menu';
+      bagSel = 0;
+      bagPhase = 'items';
+      bagTargetSel = 0;
+    },
+    onPress: function (a) {
+      if (textBox.active) { return; }
+      if (bagPhase === 'target') {
+        var targets = bagTargetItems();
+        if (!targets.length) { bagPhase = 'items'; return; }
+        if (a === 'up' || a === 'left') { bagTargetSel = (bagTargetSel + targets.length - 1) % targets.length; }
+        else if (a === 'down' || a === 'right') { bagTargetSel = (bagTargetSel + 1) % targets.length; }
+        else if (a === 'cancel' || a === 'menu') { bagPhase = 'items'; }
+        else if (a === 'confirm' || a === 'start') {
+          var pick = targets[bagTargetSel] || targets[0];
+          if (!pick || pick.id === 'back') { bagPhase = 'items'; return; }
+          var member = (state.party || [])[pick.index];
+          if (!member) { bagPhase = 'items'; return; }
+          if ((member.hp || 0) <= 0) {
+            showText([member.name + ' has fainted. A Potion cannot wake it.']);
+            return;
+          }
+          if (member.hp >= member.maxHp) {
+            showText([member.name + ' is already at full HP.']);
+            return;
+          }
+          var healed = Math.min(BAG_TONIC_HEAL, member.maxHp - member.hp);
+          member.hp += healed;
+          state.bag = state.bag || {};
+          state.bag.potions = Math.max(0, (state.bag.potions || 0) - 1);
+          try { audioApi.playSfx('heal'); } catch (e) {}
+          saveGame();
+          bagPhase = 'items';
+          showText(['You used a Potion on ' + member.name + '.', member.name + ' recovered ' + healed + ' HP.']);
+        }
+        return;
+      }
+      var items = bagMenuItems();
+      if (a === 'up' || a === 'left') { bagSel = (bagSel + items.length - 1) % items.length; }
+      else if (a === 'down' || a === 'right') { bagSel = (bagSel + 1) % items.length; }
+      else if (a === 'cancel' || a === 'menu') { setScreen(screens.bag._returnTo || 'menu'); }
+      else if (a === 'confirm' || a === 'start') {
+        var item = items[bagSel];
+        if (!item || item.id === 'back') { setScreen(screens.bag._returnTo || 'menu'); return; }
+        if (item.id === 'snare') {
+          showText(['Snare Orbs only work in battle.']);
+          return;
+        }
+        if (item.id === 'lure') {
+          showText(['Lurefruit only works in battle.']);
+          return;
+        }
+        if ((state.bag && state.bag.potions || 0) <= 0) {
+          showText(['No Potions left.']);
+          return;
+        }
+        bagPhase = 'target';
+        bagTargetSel = 0;
+      }
+    },
+    update: function () { textUpdate(); },
+    draw: function () {
+      drawTopBanner(topCtx, 'BAG', bagPhase === 'target' ? 'Use a Potion on who?' : 'What you carry. Snare Orbs catch wild creatures.');
+      /* Top screen is the selected-item detail card only: name,
+       * desc, carry count, wallet, bounty lines. The three
+       * duplicated count lines are gone; the counts live in the one
+       * list below. */
+      var bagName = BAG_NAMES[bagSel] || 'Potion';
+      var bagKey = BAG_KEYS[bagSel];
+      var bagCount = bagKey ? ((state.bag || {})[bagKey] || 0) : 0;
+      drawText(topCtx, bagName, 10, 52, '#e8c838', '12px monospace');
+      shopDrawWrapped(topCtx, BAG_DESCS[bagSel] || '', 10, 72, '#fff');
+      drawText(topCtx, 'You carry: ' + bagCount + ' / ' + fmtCr(ITEM_MAX), 10, 116, '#ffe98a');
+      drawText(topCtx, 'Wallet: ' + fmtCr(state.wallet.cr) + ' / ' + fmtCr(state.wallet.cap), 10, 132, '#fff');
+      drawText(topCtx, 'The 1,000,000 Cr bounty is the one reward', 10, 164, '#8888aa');
+      drawText(topCtx, 'that fills the 1,000,000 Cr wallet cap.', 10, 176, '#8888aa');
+      clearScreen(bottomCtx, '#0a0a1e');
+      if (bagPhase === 'target') {
+        var targets = bagTargetItems();
+        var targetLabels = [];
+        for (var ti = 0; ti < targets.length; ti++) { targetLabels.push(targets[ti].label); }
+        if (bagTargetSel >= targetLabels.length) { bagTargetSel = 0; }
+        drawMenuList(bottomCtx, 'USE A POTION ON WHO?', targetLabels, bagTargetSel, 30, false);
+        drawBottomHint(bottomCtx, 'Up/Down pick  A: use  B: back');
+      } else {
+        var items = bagMenuItems();
+        var bagRows = [];
+        for (var ii = 0; ii < items.length; ii++) { bagRows.push({ line1: items[ii].label, line2: BAG_USE[ii] || '' }); }
+        if (bagSel >= bagRows.length) { bagSel = 0; }
+        drawItemList(bottomCtx, 'BAG', bagRows, bagSel, 28);
+        drawBottomHint(bottomCtx, 'Up/Down pick  A: use  B: back to menu');
+      }
+      drawTextBox(bottomCtx);
     }
   };
 
@@ -8263,8 +9546,8 @@
       'Boss Battle (loop) by Alex McCulloch, CC0.',
       'No credit required, listed as a courtesy.',
       'All 12 sound effects are CC0, no credit required.',
-      'The festival track Folk Round is in the game files',
-      'but no festival scene exists yet, so it plays nowhere.'
+      'The festival track Folk Round plays in Saltquay town',
+      'in daylight, the market town rows above the harbor.'
     ];
     var ny = 30;
     for (var k = 0; k < notes.length; k++) {
@@ -8371,50 +9654,302 @@
   /* ---------- GRIMOIRE SCREEN ---------- */
   var grimoireSel = 0;
   var grimoireDetail = -1;
+  /* V84 E-31: engine Grimoire Cutscenes sub-list. grimoireClipSel
+   * is the clip cursor (-1 means the sub-list is not open);
+   * grimoireClipDetail is the open clip summary index (-1 means
+   * no summary open); grimoireClipPage pages a summary 9 lines
+   * at a time. Levels mirror the overworld Grimoire: main list,
+   * clip list, clip summary. V109: B-ADVANCE, same as the
+   * overworld Grimoire: B turns a summary page and B on the last
+   * page replays the clip; A does nothing on text. The runner
+   * returns to the overworld field when the replay ends, not here.
+   * grimoireDetailPage pages a plain entry detail the same way,
+   * 9 lines at a time; the old code drew only the first 9 lines
+   * and closed on any key, so long entries were truncated. */
+  var grimoireClipSel = -1;
+  var grimoireClipDetail = -1;
+  var grimoireClipPage = 0;
+  var grimoireDetailPage = 0;
+  function grimoireCutsceneEntry(entries) {
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i].id === 'cutscenes') { return { index: i, entry: entries[i] }; }
+    }
+    return { index: -1, entry: null };
+  }
+  function grimoireClipLines(ctx, clip) {
+    var out = [];
+    /* V91 D1: wrapped to the parchment card width (W - 28), not the
+     * full canvas, so a summary line never crosses the card border. */
+    (clip.summary || []).forEach(function (ln) { out = out.concat(wrapLines(ctx, ln, W - 28)); });
+    return out;
+  }
+  /* V91 D1: Grimoire reskin onto the pause menu chrome. Navy panel
+   * with a gold border, parchment cream entry cards, a small book
+   * icon per entry, and the party screen portrait treatment (square
+   * art plus drawPortraitFrame) for the shown entry. The Wildlife
+   * entry shows the starter front art, the Bondkin entry shows the
+   * bloodline art, every other entry shows a book glyph in the same
+   * framed square. No new text here carries an em dash. */
+  var GRIMOIRE_PARCHMENT = '#f2e8c8';
+  var GRIMOIRE_INK = '#20242a';
+  var GRIMOIRE_SUB = '#5d6d7e';
+  var GRIMOIRE_GOLD = '#d9a441';
+  function drawGrimoireBookIcon(ctx, x, y, w, h, cover, page) {
+    ctx.fillStyle = cover || '#8a6d1f';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = page || GRIMOIRE_PARCHMENT;
+    ctx.fillRect(x + 2, y + 1, w - 3, h - 2);
+    ctx.fillStyle = cover || '#8a6d1f';
+    ctx.fillRect(x, y, 2, h);
+    ctx.fillStyle = '#5d6d7e';
+    var ly = y + 3;
+    while (ly + 1 < y + h - 2) { ctx.fillRect(x + 4, ly, w - 6, 1); ly += 3; }
+  }
+  function grimoirePortraitFor(entry) {
+    if (!entry) { return null; }
+    if (entry.id === 'wildlife') {
+      var w = starterWildlife();
+      try {
+        var egg = hatchEggById((w && w.name) || 'whelp');
+        return egg ? egg.front : null;
+      } catch (e) { return null; }
+    }
+    if (entry.id === 'bondkin') {
+      var blood = bloodlineDef();
+      return blood ? blood.img : null;
+    }
+    return null;
+  }
+  function drawGrimoirePortrait(ctx, entry, x, y, size) {
+    var path = grimoirePortraitFor(entry);
+    ctx.fillStyle = '#14142a';
+    ctx.fillRect(x, y, size, size);
+    if (path) {
+      drawImageOrNull(ctx, path, x, y, size, size);
+    } else {
+      drawGrimoireBookIcon(ctx, x + Math.floor(size / 2) - 8, y + Math.floor(size / 2) - 10, 16, 20, '#d9a441', GRIMOIRE_PARCHMENT);
+    }
+    drawPortraitFrame(ctx, x, y, size, size);
+  }
+  function drawGrimoireCard(ctx, x, y, w, h) {
+    ctx.fillStyle = GRIMOIRE_PARCHMENT;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = GRIMOIRE_GOLD;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.strokeStyle = '#20242a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
+  }
   screens.grimoire = {
     enter: function (data) {
       grimoireSel = 0;
       grimoireDetail = -1;
+      grimoireClipSel = -1;
+      grimoireClipDetail = -1;
+      grimoireClipPage = 0;
+      grimoireDetailPage = 0;
       screens.grimoire._returnTo = (data && data.returnTo) || 'menu';
     },
     onPress: function (a) {
       var entries = grimoireEntries();
+      var cut = grimoireCutsceneEntry(entries);
+      var clips = (cut.entry && cut.entry.clips) || [];
+      /* V109 B-ADVANCE: clip summary open. B turns the page; B on
+       * the last page replays the clip; X back to the clip list.
+       * A does nothing on text, the same as the overworld Grimoire. */
+      if (grimoireClipDetail >= 0) {
+        var clip = clips[grimoireClipDetail];
+        if (!clip) { grimoireClipDetail = -1; grimoireClipPage = 0; return; }
+        if (a === 'menu') { grimoireClipDetail = -1; grimoireClipPage = 0; return; }
+        if (a === 'cancel') {
+          var total = grimoireClipLines(topCtx, clip);
+          var pages = Math.max(1, Math.ceil(total.length / 9));
+          if (grimoireClipPage < pages - 1) { grimoireClipPage++; return; }
+          grimoireClipDetail = -1;
+          grimoireClipPage = 0;
+          grimoireClipSel = -1;
+          grimoireDetail = -1;
+          setScreen('storyScene', { sceneId: clip.replay });
+        }
+        return;
+      }
+      /* Clip list open: Up/Down moves the clip cursor, A opens the
+       * summary, B or X back to the main list. */
+      if (grimoireClipSel >= 0) {
+        if (!clips.length) { grimoireClipSel = -1; return; }
+        if (a === 'up') { grimoireClipSel = (grimoireClipSel + clips.length - 1) % clips.length; }
+        else if (a === 'down') { grimoireClipSel = (grimoireClipSel + 1) % clips.length; }
+        else if (a === 'confirm') { grimoireClipDetail = grimoireClipSel; grimoireClipPage = 0; }
+        else if (a === 'cancel' || a === 'menu') { grimoireClipSel = -1; grimoireDetail = -1; }
+        return;
+      }
+      /* V109 B-ADVANCE: plain entry detail, paged 9 lines at a time
+       * like the clip summary. B turns the page; B on the last page
+       * goes back to the list; X backs out at once. A does nothing
+       * on text, the same as the overworld Grimoire. */
       if (grimoireDetail >= 0) {
-        if (a === 'cancel' || a === 'confirm' || a === 'menu') { grimoireDetail = -1; }
+        if (a === 'menu') { grimoireDetail = -1; grimoireDetailPage = 0; return; }
+        if (a === 'cancel') {
+          var shownD = entries[grimoireDetail];
+          var allD = [];
+          topCtx.font = '10px monospace';
+          (shownD.lines || []).forEach(function (ln) { allD = allD.concat(wrapLines(topCtx, ln, W - 12 - 28)); });
+          var pagesD = Math.max(1, Math.ceil(allD.length / 9));
+          if (grimoireDetailPage < pagesD - 1) { grimoireDetailPage++; return; }
+          grimoireDetail = -1;
+          grimoireDetailPage = 0;
+        }
         return;
       }
       if (a === 'up') { grimoireSel = (grimoireSel + entries.length - 1) % entries.length; }
       else if (a === 'down') { grimoireSel = (grimoireSel + 1) % entries.length; }
-      else if (a === 'confirm') { grimoireDetail = grimoireSel; }
+      else if (a === 'confirm') {
+        grimoireDetail = grimoireSel;
+        grimoireClipDetail = -1;
+        grimoireClipPage = 0;
+        grimoireDetailPage = 0;
+        /* A on the Cutscenes entry opens the clip list when clips
+         * are seen, else the plain intro lines. */
+        if (cut.index === grimoireDetail && (clips || []).length) { grimoireClipSel = 0; }
+        else { grimoireClipSel = -1; }
+      }
       else if (a === 'cancel' || a === 'menu') { setScreen(screens.grimoire._returnTo || 'menu'); }
     },
     update: function () { textUpdate(); },
     draw: function () {
       var entries = grimoireEntries();
+      var cut = grimoireCutsceneEntry(entries);
+      var clips = (cut.entry && cut.entry.clips) || [];
       var shown = grimoireDetail >= 0 ? entries[grimoireDetail] : entries[grimoireSel];
       drawTopBanner(topCtx, 'GRIMOIRE', 'Wiki and contact book. Guide: ' + guideSummary() + '.');
-      drawText(topCtx, shown.title, 10, 52, '#e8c838', '11px monospace');
-      var lines = [];
-      if (grimoireDetail >= 0) {
-        shown.lines.forEach(function (ln) { lines = lines.concat(wrapLines(topCtx, ln, W - 20)); });
+      /* V91 D1: the shown page sits on a parchment card with a gold
+       * border, a framed portrait at the left, and dark ink text.
+       * The wrap font is set before every wrapLines call, so the
+       * measured width is the drawn width and no line clips at the
+       * right edge the way the old preview line did. */
+      var cardX = 6, cardY = 42, cardW = W - 12, cardH = 148;
+      drawGrimoireCard(topCtx, cardX, cardY, cardW, cardH);
+      var pageTitle, pageSub, pageLines;
+      if (grimoireClipDetail >= 0 && clips[grimoireClipDetail]) {
+        /* Clip summary, paged 9 lines at a time. */
+        var clip = clips[grimoireClipDetail];
+        topCtx.font = '10px monospace';
+        var all = grimoireClipLines(topCtx, clip);
+        var pages = Math.max(1, Math.ceil(all.length / 9));
+        var pg = Math.min(grimoireClipPage || 0, pages - 1);
+        pageTitle = 'Cutscene: ' + clip.title;
+        pageSub = (pages > 1) ? ('Page ' + (pg + 1) + ' / ' + pages) : 'Cutscene summary';
+        pageLines = all.slice(pg * 9, (pg + 1) * 9);
+      } else if (grimoireClipSel >= 0) {
+        pageTitle = 'Cutscenes';
+        pageSub = clips.length + ' seen. Pick one for its summary.';
+        topCtx.font = '10px monospace';
+        pageLines = wrapLines(topCtx, 'B on the last summary page replays the clip.', cardW - 28);
       } else {
-        lines = wrapLines(topCtx, shown.sub, W - 20);
-        lines.push('A: open this page. The Grimoire lists what you have met.');
+        pageTitle = shown.title;
+        pageSub = shown.sub;
+        pageLines = [];
+        topCtx.font = '10px monospace';
+        if (grimoireDetail >= 0) {
+          shown.lines.forEach(function (ln) { pageLines = pageLines.concat(wrapLines(topCtx, ln, cardW - 28)); });
+          /* V109: plain detail pages 9 lines at a time, like the
+           * clip summary, so long entries are read, not truncated. */
+          var detailPages = Math.max(1, Math.ceil(pageLines.length / 9));
+          var detailPg = Math.min(grimoireDetailPage || 0, detailPages - 1);
+          pageLines = pageLines.slice(detailPg * 9, (detailPg + 1) * 9);
+        } else {
+          /* List preview: the sub already sits beside the portrait,
+           * so the card body previews the first two detail lines
+           * plus the open hint, instead of repeating the sub. */
+          shown.lines.slice(0, 2).forEach(function (ln) { pageLines = pageLines.concat(wrapLines(topCtx, ln, cardW - 28)); });
+          pageLines = pageLines.concat(wrapLines(topCtx, 'A: open this page. The Grimoire lists what you have met.', cardW - 28));
+        }
       }
-      for (var i = 0; i < lines.length && i < 9; i++) {
-        drawText(topCtx, lines[i], 10, 68 + i * 12, '#fff');
+      var shownForPortrait = (grimoireClipDetail >= 0 || grimoireClipSel >= 0) ? (cut.entry || shown) : shown;
+      drawGrimoirePortrait(topCtx, shownForPortrait, 14, 50, 40);
+      var titlePx = 11;
+      topCtx.font = 'bold ' + titlePx + 'px monospace';
+      while (titlePx > 9 && topCtx.measureText(pageTitle).width > W - 62 - 14) {
+        titlePx--;
+        topCtx.font = 'bold ' + titlePx + 'px monospace';
+      }
+      drawText(topCtx, pageTitle, 62, 52, '#101030', 'bold ' + titlePx + 'px monospace');
+      topCtx.font = '9px monospace';
+      var subLines = wrapLines(topCtx, pageSub, W - 62 - 14);
+      for (var si = 0; si < subLines.length && si < 2; si++) {
+        drawText(topCtx, subLines[si], 62, 68 + si * 11, GRIMOIRE_SUB, '9px monospace');
+      }
+      topCtx.fillStyle = GRIMOIRE_GOLD;
+      topCtx.fillRect(14, 94, cardW - 28, 1);
+      topCtx.font = '10px monospace';
+      for (var i = 0; i < pageLines.length && i < 9; i++) {
+        drawText(topCtx, pageLines[i], 14, 100 + i * 9, GRIMOIRE_INK, '10px monospace');
       }
       clearScreen(bottomCtx, '#0a0a1e');
-      drawText(bottomCtx, 'GRIMOIRE', 10, 8, '#e8c838', '11px monospace');
-      for (var j = 0; j < entries.length; j++) {
-        var y = 30 + j * 18;
-        if (j === grimoireSel) {
-          bottomCtx.fillStyle = '#e8c838';
-          bottomCtx.fillRect(6, y - 2, W - 12, 16);
-          drawText(bottomCtx, '> ' + entries[j].title, 10, y, '#101030');
-        } else { drawText(bottomCtx, '  ' + entries[j].title, 10, y, '#fff'); }
+      if (grimoireClipSel >= 0) {
+        /* Bottom screen becomes the clip list: parchment cards in a
+         * scrolling window of 9 rows, cursor centred, so all 18
+         * clips fit. The count rides in the header, so no count line
+         * collides with the hint strip. */
+        drawText(bottomCtx, 'GRIMOIRE   Clip ' + (grimoireClipSel + 1) + ' / ' + clips.length, 10, 8, '#e8c838', '11px monospace');
+        var win = 9;
+        var start = 0;
+        if (clips.length > win) { start = Math.max(0, Math.min(grimoireClipSel - 4, clips.length - win)); }
+        for (var j = start; j < Math.min(clips.length, start + win); j++) {
+          var cy = 22 + (j - start) * 17;
+          var cSel = (j === grimoireClipSel);
+          if (cSel) {
+            bottomCtx.fillStyle = '#e8c838';
+            bottomCtx.fillRect(6, cy, W - 12, 15);
+          } else {
+            bottomCtx.fillStyle = GRIMOIRE_PARCHMENT;
+            bottomCtx.fillRect(6, cy, W - 12, 15);
+            bottomCtx.strokeStyle = GRIMOIRE_GOLD;
+            bottomCtx.lineWidth = 1;
+            bottomCtx.strokeRect(6.5, cy + 0.5, W - 13, 14);
+          }
+          drawGrimoireBookIcon(bottomCtx, 11, cy + 3, 8, 10, cSel ? '#101030' : '#8a6d1f', cSel ? '#f2e8c8' : GRIMOIRE_PARCHMENT);
+          drawText(bottomCtx, clips[j].title, 24, cy + 3, cSel ? '#101030' : GRIMOIRE_INK, '9px monospace');
+        }
+      } else {
+        drawText(bottomCtx, 'GRIMOIRE', 10, 8, '#e8c838', '11px monospace');
+        for (var j2 = 0; j2 < entries.length; j2++) {
+          var ey = 24 + j2 * 21;
+          var eSel = (j2 === grimoireSel);
+          if (eSel) {
+            bottomCtx.fillStyle = '#e8c838';
+            bottomCtx.fillRect(6, ey, W - 12, 19);
+          } else {
+            bottomCtx.fillStyle = GRIMOIRE_PARCHMENT;
+            bottomCtx.fillRect(6, ey, W - 12, 19);
+            bottomCtx.strokeStyle = GRIMOIRE_GOLD;
+            bottomCtx.lineWidth = 1;
+            bottomCtx.strokeRect(6.5, ey + 0.5, W - 13, 18);
+          }
+          drawGrimoireBookIcon(bottomCtx, 11, ey + 4, 10, 12, eSel ? '#101030' : '#8a6d1f', eSel ? '#f2e8c8' : GRIMOIRE_PARCHMENT);
+          drawText(bottomCtx, entries[j2].title, 26, ey + 5, eSel ? '#101030' : GRIMOIRE_INK, '10px monospace');
+        }
       }
-      drawBottomHint(bottomCtx, grimoireDetail >= 0 ? 'A or B: back to the list' : 'A: open  B or X: back to the menu');
+      var hint;
+      if (grimoireClipDetail >= 0) {
+        topCtx.font = '10px monospace';
+        var allH = grimoireClipLines(topCtx, clips[grimoireClipDetail] || { summary: [] });
+        var pagesH = Math.max(1, Math.ceil(allH.length / 9));
+        hint = (grimoireClipPage < pagesH - 1) ? 'B: next page ' + (grimoireClipPage + 1) + '/' + pagesH + '  X: back' : 'B: replay clip  X: back';
+      } else if (grimoireClipSel >= 0) {
+        hint = 'A: summary  B: back to the list';
+      } else if (grimoireDetail >= 0) {
+        /* V109: plain detail hint pages with B, like the overworld. */
+        topCtx.font = '10px monospace';
+        var allD2 = [];
+        (shown.lines || []).forEach(function (ln) { allD2 = allD2.concat(wrapLines(topCtx, ln, W - 12 - 28)); });
+        var pagesD2 = Math.max(1, Math.ceil(allD2.length / 9));
+        hint = (pagesD2 > 1 && (grimoireDetailPage || 0) < pagesD2 - 1) ? 'B: next page ' + ((grimoireDetailPage || 0) + 1) + '/' + pagesD2 + '  X: back' : 'B: back to the list  X: back';
+      } else {
+        hint = 'A: open  B or X: back to the menu';
+      }
+      drawBottomHint(bottomCtx, hint);
       drawTextBox(bottomCtx);
     }
   };
@@ -8609,7 +10144,12 @@
               story: true,
               alreadyAccepted: already,
               onAccept: function () { if (typeof next === 'function') { next(); } },
-              onDecline: function () {}
+              /* V65 H2: declining used to be an empty function, so the
+               * board closed and the chain stopped in silence. Play
+               * the decline scene through the story runner instead:
+               * its next is null, so the runner returns to the
+               * Saltquay overworld field when its lines finish. */
+              onDecline: function () { startStoryScene('job_board_mm1_decline'); }
             });
             return;
           }
@@ -8719,6 +10259,8 @@
     PRONOUNS: PRONOUNS,
     EGGS: EGGS,
     WALLET_CAP: WALLET_CAP,
+    ITEM_MAX: ITEM_MAX, /* V77 STORAGE: 1,098 per item type. */
+    PARTY_TOTAL_MAX: PARTY_TOTAL_MAX, /* V77 STORAGE: player + 5 Bondkin + 5 monsters. */
     showText: showText,
     showMissionCard: showMissionCard,
     getMainMission1Card: getMainMission1Card,
