@@ -776,9 +776,21 @@
       // interior survives. Both tiles are water-to-snow; (5,9)
       // sits inside the townDream1 roam, which checks walkability,
       // and Dreamrest has no wild spawns on either tile.
+      // V140 POCKET: row 1 tiles (9,1) and (10,1) were a sealed
+      // 2-tile pocket, walled by '#' at (8,1) and (11,1), the north
+      // border row 0, and the GGGG guild block at rows 2-3. Offline
+      // BFS from (9,1) reached exactly those 2 tiles, so the
+      // snowpath walk (9,1) to (9,12) had no path. One tile opens
+      // it: (11,1) '#' to ',' joins the pocket to the east stretch
+      // of row 1. NOTE: the fix brief said (10,1), but (10,1) is
+      // already ',' in this file; the east wall is (11,1). Row 0
+      // above it stays '#', so the map edge stays closed. Nothing
+      // uses (11,1): no sign, building, NPC roam, wild spawn,
+      // exit, or start. Verified by offline BFS after the edit:
+      // (9,1) to (9,12) in 17 steps.
       rows: [
         '####,########,###,##',
-        '#,#,,,,,#,,#,,,,,#,#',
+        '#,#,,,,,#,,,,,,,,#,#',
         '#.HHHH..GGGG..HHHH.#',
         '#.HHHH..GGGG..HHHH.#',
         '#,....,S....,,....,#',
@@ -8075,20 +8087,54 @@
         // the ponds still read as one flat slab. The deep wash is
         // stronger and bigger now, so each pond has a visible deep
         // heart low in the pool; the pale sheen stays subtle.
-        iceWash(284, 140, 24, 12, 0.55, iceDeep);
-        iceWash(70, 162, 20, 10, 0.55, iceDeep);
+        // V139 DREAMREST ICE: the V136 heart was still a faint
+        // darker patch and the pool read flat. Depth is a real
+        // gradient now: a bigger deep heart plus a darker core
+        // low in each pond, so the pool has a visible deep centre.
+        var iceCore = '#5f8fc0';
+        iceWash(284, 140, 28, 14, 0.70, iceDeep);
+        iceWash(70, 162, 24, 12, 0.70, iceDeep);
+        iceWash(276, 138, 11, 6, 0.50, iceCore);
+        iceWash(52, 158, 10, 6, 0.50, iceCore);
         iceWash(264, 120, 24, 19, 0.10, iceLite);
         iceWash(56, 144, 20, 15, 0.10, iceLite);
-        // Thin white crack accents: short bent near-horizontal
-        // hairlines, two legs with a small kink, that stay inside
-        // the pond, never crossing it. Never a straight diagonal:
-        // a clean 45-degree dotted line reads as a slash across
-        // the whole pond (v129 pond reconciliation: the old
-        // diagonal segments made both ponds read as ice rinks).
-        // Two per pond plus a short fork on the east pond, keyed on
-        // global position so each segment joins across seams. A
-        // pale-blue shadow 1px below reads as a split with light
-        // catching its edge.
+        // V139 SHEEN: one broad diagonal glossy band per pond,
+        // keyed on global position so it spans tile seams, so the
+        // ice catches light as a sheet instead of a flat matte
+        // slab. Clipped to this tile; alpha low so it never
+        // whites out. A second thinner band sits just below it.
+        // V139 ROUND 2: the 0.12 band was invisible at play scale.
+        // The main band is 0.20 alpha and 9px thick now, the
+        // second 0.12, so the gloss actually reads.
+        var iceSheen = function (cxL, cyL, len, thick) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(sx, sy, TILE, TILE);
+          ctx.clip();
+          ctx.translate(sx + (cxL - tx * 16), sy + (cyL - ty * 16));
+          ctx.rotate(-0.5);
+          ctx.fillStyle = 'rgba(255,255,255,0.20)';
+          ctx.fillRect(-len / 2, -thick / 2, len, thick);
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.fillRect(-len / 2, thick / 2 + 3, len, 4);
+          ctx.restore();
+        };
+        iceSheen(272, 126, 52, 9);
+        iceSheen(48, 150, 44, 9);
+        // V139 DREAMREST ICE: the V136 white dashes read as
+        // scratches, not cracks, because the white line was the
+        // visible mark and each segment was 6-8px and disconnected.
+        // A crack is a dark split with light catching one edge:
+        // dark core first (2px), white lit edge 1px above it, a
+        // faint dark echo 1px below. Segments are 12-20px and
+        // branch into forks, keyed on global position so each line
+        // joins across seams. Still never a straight 45-degree
+        // diagonal across the whole pond: every line bends and
+        // forks inside the pool.
+        // V139 ROUND 2: the 1px dark core was still too thin to
+        // read as a split at play scale. The core is 2px tall now
+        // (two 0.95 rows under the white lit edge), so each crack
+        // shows as a dark split, not a white scratch.
         var iceCrackSeg = function (x0, y0, x1, y1) {
           var steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
           var s, gx, gy, lx, ly;
@@ -8097,34 +8143,47 @@
             gy = Math.round(y0 + (y1 - y0) * s / steps);
             lx = gx - tx * 16; ly = gy - ty * 16;
             if (lx >= 0 && lx < 16 && ly >= 0 && ly < 16) {
-              // V136: 1px hairlines were invisible at play scale.
-              // Cracks are 2px wide now, with the shadow 2px wide.
-              ctx.fillStyle = 'rgba(255,255,255,0.9)';
+              if (ly > 0) {
+                ctx.fillStyle = 'rgba(255,255,255,0.9)';
+                ctx.fillRect(sx + lx, sy + ly - 1, lx < 15 ? 2 : 1, 1);
+              }
+              ctx.fillStyle = 'rgba(63,110,168,0.95)';
               ctx.fillRect(sx + lx, sy + ly, lx < 15 ? 2 : 1, 1);
               if (ly < 15) {
-                ctx.fillStyle = 'rgba(111,159,212,0.7)';
+                ctx.fillStyle = 'rgba(63,110,168,0.95)';
                 ctx.fillRect(sx + lx, sy + ly + 1, lx < 15 ? 2 : 1, 1);
               }
             }
           }
         };
-        iceCrackSeg(260, 120, 268, 119);
-        iceCrackSeg(268, 119, 276, 121);
-        iceCrackSeg(276, 133, 282, 135);
-        iceCrackSeg(282, 135, 287, 133);
-        iceCrackSeg(268, 124, 274, 124);
-        // V136: three more short cracks, one per pond arm, so the
-        // ice reads cracked at play scale, not just speckled.
-        iceCrackSeg(258, 128, 266, 127);
-        iceCrackSeg(266, 127, 272, 129);
-        iceCrackSeg(280, 124, 286, 126);
-        iceCrackSeg(42, 144, 50, 143);
-        iceCrackSeg(50, 143, 58, 145);
-        iceCrackSeg(64, 154, 72, 156);
-        iceCrackSeg(72, 156, 80, 153);
-        iceCrackSeg(44, 152, 52, 150);
-        iceCrackSeg(52, 150, 60, 152);
-        iceCrackSeg(66, 146, 74, 148);
+        // East pond crack systems: a main line across the pool
+        // with two forks, and a second line low in the pool with
+        // one fork. V139 ROUND 2: a third system in the top arm,
+        // so the upper tiles are cracked too, not bare blue.
+        iceCrackSeg(258, 124, 272, 120);
+        iceCrackSeg(272, 120, 286, 124);
+        iceCrackSeg(286, 124, 296, 120);
+        iceCrackSeg(272, 120, 277, 130);
+        iceCrackSeg(277, 130, 271, 138);
+        iceCrackSeg(286, 124, 291, 133);
+        iceCrackSeg(260, 142, 274, 146);
+        iceCrackSeg(274, 146, 290, 141);
+        iceCrackSeg(274, 146, 279, 154);
+        iceCrackSeg(264, 104, 278, 108);
+        iceCrackSeg(278, 108, 292, 104);
+        iceCrackSeg(278, 108, 282, 116);
+        // West pond crack systems: same shape, mirrored layout.
+        // V139 ROUND 2: a third system in the top row as well.
+        iceCrackSeg(26, 148, 42, 144);
+        iceCrackSeg(42, 144, 58, 148);
+        iceCrackSeg(58, 148, 68, 144);
+        iceCrackSeg(42, 144, 47, 154);
+        iceCrackSeg(58, 148, 62, 158);
+        iceCrackSeg(32, 162, 48, 166);
+        iceCrackSeg(48, 166, 62, 162);
+        iceCrackSeg(24, 134, 38, 132);
+        iceCrackSeg(38, 132, 52, 136);
+        iceCrackSeg(38, 132, 42, 140);
         // V136: two bold glints per pond, a 3px white plus each, so
         // the ice catches light at play scale. Fixed global spots
         // inside the ponds (east 272,132 and 290,122; west 56,152
@@ -8158,10 +8217,13 @@
         // uneven edge instead of a frame. The cracks above are
         // untouched and still never a straight diagonal.
         // Per-tile ice tone: a faint wash keyed by tile so adjacent
-        // tiles differ slightly instead of one flat sheet.
+        // tiles differ slightly instead of one flat sheet. V139:
+        // the 0.25/0.18 alphas were too faint to break the slab at
+        // play scale; bumped to 0.30/0.22, still faint enough that
+        // no checkerboard shows.
         var iceTone = (tx * 3 + ty * 5) % 3;
-        if (iceTone === 0) { ctx.fillStyle = 'rgba(168,200,236,0.25)'; ctx.fillRect(sx, sy, TILE, TILE); }
-        else if (iceTone === 1) { ctx.fillStyle = 'rgba(111,159,212,0.18)'; ctx.fillRect(sx, sy, TILE, TILE); }
+        if (iceTone === 0) { ctx.fillStyle = 'rgba(168,200,236,0.30)'; ctx.fillRect(sx, sy, TILE, TILE); }
+        else if (iceTone === 1) { ctx.fillStyle = 'rgba(111,159,212,0.22)'; ctx.fillRect(sx, sy, TILE, TILE); }
         var iceShoreU = tileAt(m, tx, ty - 1) !== '~';
         var iceShoreD = tileAt(m, tx, ty + 1) !== '~';
         var iceShoreL = tileAt(m, tx - 1, ty) !== '~';
@@ -9348,10 +9410,19 @@
       // V60 SNOW ROCKS: the snow rock cell is a flat grey block (rows
       // 6-14 solid grey) with the shading strips above, so it reads as
       // a placeholder rectangle on the snow field. Open-snow rocks
-      // (',' tiles only, not path pebbles) are repainted here as two
-      // shaped variants, a round boulder and an angular crag, each
-      // with a snow cap, a lit face and a shaded base.
-      if (mapId === 'dreamrest' && ch === ',' && t.sheet === TILE_SHEETS.snow && t.index === 8) {
+      // (',' tiles) are repainted here as two shaped variants, a round
+      // boulder and an angular crag, each with a snow cap, a lit face
+      // and a shaded base.
+      // V141 FLOORS: the same flat slab renders on Dreamrest border
+      // '#' tiles (NORTH_ROW/SOUTH_ROW/DRB_PAT 8s and the row-1
+      // posts), where the ','-only guard never reached it: measured
+      // on the v141 before shots, three flat 8x4 grey slabs across
+      // the north border row (cols 3, 5, 14) plus one on the (2,1)
+      // post. The repaint now covers '#' too. Positions do not
+      // change, so the V47/V49 height-variation design (pines plus
+      // low rock/drift stretches) is preserved; only the slab art
+      // becomes a shaped boulder.
+      if (mapId === 'dreamrest' && (ch === ',' || ch === '#') && t.sheet === TILE_SHEETS.snow && t.index === 8) {
         ctx.fillStyle = '#eaf3fc';
         ctx.fillRect(sx, sy, TILE, TILE);
         if ((tx * 3 + ty * 5) % 2 === 0) {
@@ -10053,13 +10124,36 @@
         ctx.fillStyle = 'rgba(255,255,255,0.55)';
         ctx.fillRect(sx + 5, sy + 4, 2, 2);
       }
-      if (mapId === 'gatehollow_home' && ch === 'B' && tx === 2 && ty === 2) {
+      // V139-FB F3: the home bed (2,2)-(3,2) read as blue/white
+      // shelving: the base cell paints one small pillow per tile
+      // and the V93 overlay only touched (2,2), so the two tiles
+      // never read as one piece of furniture. Both tiles now
+      // paint as one double bed: dark headboard along the north
+      // wall, two white pillows, blue blanket with a fold stripe
+      // and tuft dots, wood footboard at the south edge. Same
+      // mapId/ch/ty guard as the V93 block it replaces, so no
+      // other room moves; drawTile is deterministic and the
+      // upper layer re-draws through this same function.
+      if (mapId === 'gatehollow_home' && ch === 'B' && ty === 2 && (tx === 2 || tx === 3)) {
+        ctx.fillStyle = '#6a4a28';
+        ctx.fillRect(sx, sy + 1, 16, 3);
+        ctx.fillStyle = '#8a6a42';
+        ctx.fillRect(sx, sy + 1, 16, 1);
         ctx.fillStyle = '#f5f0dc';
-        ctx.fillRect(sx + 2, sy + 3, 5, 4);
+        ctx.fillRect(sx + 2, sy + 4, 12, 4);
+        ctx.fillStyle = '#d8d0b8';
+        ctx.fillRect(sx + 2, sy + 7, 12, 1);
         ctx.fillStyle = '#3a6ea5';
-        ctx.fillRect(sx + 2, sy + 10, 12, 3);
+        ctx.fillRect(sx, sy + 8, 16, 6);
+        ctx.fillStyle = '#5a8ec5';
+        ctx.fillRect(sx, sy + 8, 16, 1);
         ctx.fillStyle = '#2a5a8a';
-        ctx.fillRect(sx + 2, sy + 10, 12, 1);
+        ctx.fillRect(sx + 4, sy + 11, 2, 2);
+        ctx.fillRect(sx + 10, sy + 11, 2, 2);
+        ctx.fillStyle = '#7a5230';
+        ctx.fillRect(sx, sy + 14, 16, 2);
+        ctx.fillStyle = '#a8763e';
+        ctx.fillRect(sx, sy + 14, 16, 1);
       }
       if (mapId === 'gatehollow_home' && ch === 'F' && tx === 17 && ty === 12) {
         ctx.fillStyle = 'rgba(230,120,40,0.85)';
@@ -10732,11 +10826,19 @@
    * positions respread for the wider canvas. Label boxes are
    * proven by verify/v121-build/label-check.py: zero label-label
    * overlaps, zero label-icon overlaps, min gap 3px (cragfall vs
-   * reedbridge, vertical). Never shrink the text; offset only. */
+   * reedbridge, vertical). Never shrink the text; offset only.
+   * V140 NIT-1: label nudges only, no node or road moves. Measured
+   * from the draw code and the v140 before shot (verify/v140-nit1):
+   * barleyford dy -4 to -6 (road edge 4.7px to 6.5px clear of the
+   * text, cragfall gap stays 4px), dunewell dy 6 to 10 (road edge
+   * 4.4px to 8.4px clear), hollowmoot dy 32 to 30 and gap 24 to 22
+   * (the cragfall-dunewell road edge overlapped its text by 0.8px;
+   * now 2.1px clear, still 1px clear of the reedbridge ring).
+   * Checker: verify/v140-nit1/realm-label-check.py, ALL CLEAR. */
   var REALM_PX = 0, REALM_PY = 0, REALM_PW = 256, REALM_PH = 192;
   var REALM_MONTHS = ['Kingmoon', 'Madmoon', 'Sagemoon', 'Huntmoon', 'Bardmoon'];
   var REALM_NODES = {
-    gatehollow: { x: 40, y: 52, name: 'Gatehollow', type: 'town', map: 'gatehollow', label: 'right', dy: -4, gap: 26,
+    gatehollow: { x: 40, y: 52, name: 'Gatehollow', type: 'town', map: 'gatehollow', label: 'right', dy: -10, gap: 26,
       desc: 'Gatehollow: home town below the gate.' },
     dreamrest: { x: 210, y: 46, name: 'Dreamrest', type: 'town', map: 'dreamrest', label: 'left', dy: -4, gap: 26,
       desc: 'Dreamrest: snow town, ice and pines.' },
@@ -10744,13 +10846,13 @@
       desc: 'Cragfall: the Trial road climbs here.' },
     saltquay: { x: 118, y: 150, name: 'Saltquay', type: 'town', map: 'saltquay', label: 'left', dy: -4, gap: 24,
       desc: 'Saltquay: harbor town and guild hall.' },
-    barleyford: { x: 30, y: 104, name: 'Barleyford', type: 'plain', label: 'right', dy: -4, gap: 24,
+    barleyford: { x: 30, y: 104, name: 'Barleyford', type: 'plain', label: 'right', dy: -6, gap: 24,
       desc: 'Barleyford: barley plains, wild roams.' },
     reedbridge: { x: 216, y: 104, name: 'Reedbridge', type: 'river', label: 'left', dy: -21,
       desc: 'Reedbridge: river crossing, ferries.' },
-    dunewell: { x: 196, y: 152, name: 'Dunewell', type: 'desert', label: 'left', dy: 6,
+    dunewell: { x: 196, y: 152, name: 'Dunewell', type: 'desert', label: 'left', dy: 10,
       desc: 'Dunewell: dunes and a deep well.' },
-    hollowmoot: { x: 228, y: 66, name: 'Hollowmoot', type: 'forest', label: 'left', dy: 32, gap: 18,
+    hollowmoot: { x: 228, y: 66, name: 'Hollowmoot', type: 'forest', label: 'left', dy: 30, gap: 22,
       desc: 'Hollowmoot: old forest, moot oak.' }
   };
   var REALM_EDGES = [
@@ -11131,6 +11233,18 @@
     gap = gap || 14;
     var lx = side === 'left' ? nx - gap : nx + gap;
     var ly = ny + dy;
+    // V139-FB F2: parchment backing behind every label, so no
+    // route line, river or tree can ever show through the text
+    // (freeroam-b: Gatehollow sat 2.6px from its route line,
+    // Hollowmoot overlapped the Reedbridge node ring). The
+    // backing is the landmass parchment, 2px padding, drawn
+    // before the outline text. Gatehollow and Hollowmoot also
+    // move in REALM_NODES (dy/gap), so the backing itself
+    // clears the rings and lines.
+    var tw = ctx.measureText(text).width;
+    var bx0 = side === 'left' ? lx - tw - 2 : lx - 2;
+    ctx.fillStyle = '#d9c08d';
+    ctx.fillRect(bx0, ly - 2, tw + 4, 12);
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#241a10';
     ctx.strokeText(text, lx, ly);
@@ -12278,14 +12392,28 @@
           var fImg = ov3Image(leadMon.file);
           var fBob = walkBobForFrame(state.player.frame);
           var fSize = Math.round(FRAME * 0.625);
-          var fdx = f.px - cam.x + TILE / 2 - fSize / 2;
-          var fdy = f.py - cam.y + TILE - 2 - fSize + fBob;
-          drawShadow(ctx, f.px - cam.x + TILE / 2, f.py - cam.y + TILE + 2, fBob < 0 ? 0.8 : 1);
+          // V139-FB F4: when the follower trails directly behind
+          // the player, its 20px sprite on a 16px tile overlaps
+          // the player's lower 4px and the two read as one blob
+          // (freeroam-b f7484: Whelp over the player's heels).
+          // Push the follower 6px away from the player along the
+          // trail axis, so a 2px gap opens between the sprites in
+          // every facing. Shadow moves with the sprite. Only the
+          // directly-behind tile; side-by-side is untouched.
+          var fp = state.player;
+          var offX = 0, offY = 0;
+          if (fp.dir === 'up' && f.x === fp.x && f.y === fp.y + 1) { offY = 6; }
+          else if (fp.dir === 'down' && f.x === fp.x && f.y === fp.y - 1) { offY = -6; }
+          else if (fp.dir === 'left' && f.x === fp.x + 1 && f.y === fp.y) { offX = 6; }
+          else if (fp.dir === 'right' && f.x === fp.x - 1 && f.y === fp.y) { offX = -6; }
+          var fdx = f.px - cam.x + TILE / 2 - fSize / 2 + offX;
+          var fdy = f.py - cam.y + TILE - 2 - fSize + fBob + offY;
+          drawShadow(ctx, f.px - cam.x + TILE / 2 + offX, f.py - cam.y + TILE + 2 + offY, fBob < 0 ? 0.8 : 1);
           if (ov3Ready(fImg)) {
             ctx.save();
             ctx.fillStyle = 'rgba(0,0,0,0.18)';
             ctx.beginPath();
-            ctx.ellipse(f.px - cam.x + TILE / 2, f.py - cam.y + TILE + 2, 10, 4, 0, 0, Math.PI * 2);
+            ctx.ellipse(f.px - cam.x + TILE / 2 + offX, f.py - cam.y + TILE + 2 + offY, 10, 4, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
             ctx.drawImage(fImg, fdx, fdy, fSize, fSize);

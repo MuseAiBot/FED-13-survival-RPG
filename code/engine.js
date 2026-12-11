@@ -27,7 +27,7 @@
   var SCALE = 1.75;
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v138';
+  var BUILD_ITERATION = 'v141';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -8192,9 +8192,13 @@
          * art with its circular portrait well at the left. Sharp DS
          * rows: dark navy field, gold border on the selected row,
          * navy border on the rest. The portrait at the left is a
-         * square, framed by drawPortraitFrame. */
+         * square, framed by drawPortraitFrame.
+         * V139 PARTY-DASHES: the row field is 25px tall, the full
+         * row pitch, not 24. At 24 a 1px gap sat between rows and
+         * the busy party backdrop showed through it as gold dashes
+         * at every row boundary. */
         bottomCtx.fillStyle = (i === partySel) ? '#e8c838' : '#0b0b20';
-        bottomCtx.fillRect(6, y - 2, W - 12, 24);
+        bottomCtx.fillRect(6, y - 2, W - 12, 25);
         bottomCtx.strokeStyle = (i === partySel) ? '#20242a' : '#3a3a5a';
         bottomCtx.lineWidth = 1;
         bottomCtx.strokeRect(6.5, y - 1.5, W - 13, 23);
@@ -8204,7 +8208,7 @@
          * the dark text reads, solid dark for the rest so the white
          * and gold text reads. */
         bottomCtx.fillStyle = (i === partySel) ? '#e8c838' : '#0b0b20';
-        bottomCtx.fillRect(62, y - 2, W - 68, 24);
+        bottomCtx.fillRect(62, y - 2, W - 68, 25);
         /* V47 FAINTED: a 0 HP row used to show only "HP 0/36" with
          * no marker. A fainted member gets a red bar at the row's
          * left edge, and the kind line on line two becomes the red
