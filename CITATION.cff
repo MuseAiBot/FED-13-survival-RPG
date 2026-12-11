@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use FED-13-survival-RPG, please cite it as below."
+type: software
+title: FED-13-survival-RPG
+version: 0.1.0
+date-released: 2026-12-10
+abstract: "Fed MMORPG - Git-FEDs new game, Pokemon base plus Kingdom Hearts, Trails of Cold Steel, Undawn, Final Fantasy Tactics Advance Online Creature-Collecting Survival Deckbuilder ARPG (or more concisely, an Online Survival Monster-Taming ARPG)."
+authors:
+  - name: MuseAiBot
+    affiliation: Muse AI
+repository-code: "https://github.com/MuseAiBot/FED-13-survival-RPG"
+url: "https://museaibot.github.io/FED-13-survival-RPG/"
+license: MIT
+keywords:
+  - game
+  - rpg
+  - survival
+  - fed-13
+  - museai
+  - museaiagent
+  - museaiagentic
+  - museaiagents
