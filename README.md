@@ -1,5 +1,7 @@
 <div align="center">
 # FED-13-survival-RPG
+
+![FED-13-survival-RPG](assets/hero.svg)
 > Fed MMORPG - Git-FEDs new game, Pokemon base plus Kingdom Hearts, Trails of Cold Steel, Undawn, Final Fantasy Tactics Advance Online Creature-Collecting Survival Deckbuilder ARPG (or more concisely, an Online Survival Monster-Taming ARPG).
 ![Muse AI](https://img.shields.io/badge/Muse%20AI-7c5cfc?style=for-the-badge)
 ![museai](https://img.shields.io/badge/museai-7c5cfc?style=flat-square)
