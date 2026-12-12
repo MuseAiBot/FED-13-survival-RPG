@@ -27,7 +27,7 @@
   var SCALE = 1.75;
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v141';
+  var BUILD_ITERATION = 'v148';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -417,6 +417,12 @@
      * V22 CREATION BANNER: the title sat tight over the sub, its ink
      * ending 2px above the strip. Title up 2px (y12), so a clear gap
      * sits between the title ink and the strip on every banner. */
+    /* V147 D6: dark backing behind the banner title, same idea as
+     * the sub strip below. The creation arch art struck through
+     * CREATION at the left edge on every step; party, bank and
+     * menu banners share this path and read the same or better. */
+    ctx.fillStyle = 'rgba(5,5,15,0.85)';
+    ctx.fillRect(0, 6, W, 24);
     drawText(ctx, title, 10, 12, '#e8c838', '14px monospace');
     if (sub) {
       /* V58 BATCH 4 (UI-L2): the sub strip used to be 0.62 alpha,
@@ -909,7 +915,7 @@
    * default. Grid dialogue has its own copy in grid.js. Data colors
    * and grid rings are untouched. */
   var IDENTITY_BONDKIN_NAMES = ['aelindra', 'pip', 'halden', 'marnie', 'cinder'];
-  var IDENTITY_WILDLIFE_NAMES = ['whelp', 'puk', 'mandragora', 'ghoul'];
+  var IDENTITY_WILDLIFE_NAMES = ['whelp', 'puk', 'mandragora', 'ghoul', 'slime', 'goblin', 'wisp'];
   function identityTagColors(speakerName) {
     var n = String(speakerName || '').toLowerCase();
     if (n.indexOf('maren') !== -1) { return { bg: '#2a0a0a', border: '#e84a3a', ink: '#ff6a5a' }; }
@@ -2575,7 +2581,7 @@
   }
 
   /* ---------- Shared menu drawing ---------- */
-  function drawMenuList(ctx, title, items, selected, y0, showIndex, x0) {
+  function drawMenuList(ctx, title, items, selected, y0, showIndex, x0, maxRight) {
     var tx = (typeof x0 === 'number') ? x0 : 10;
     drawText(ctx, title, tx, 10, '#fff', '12px monospace');
     if (menuSelAnim.sel !== selected) { menuSelAnim.sel = selected; menuSelAnim.at = Date.now(); }
@@ -2587,7 +2593,12 @@
       if (i === selected) {
         /* V43: the selected row slides in from the left, its gold
          * bar grows to full width, and its border breathes. */
-        var barW = (W - (tx - 4) - 6) * cutsceneEaseOutCubic(Math.min(1, (Date.now() - menuSelAnim.at) / 180) * 0.6 + 0.4);
+        /* V144: optional maxRight caps the gold bar inside a panel
+         * border (World Tick panel interior ends at x 241); the
+         * slide offset comes off the width so the bar never crosses
+         * that edge mid-animation either. */
+        var barRight = (typeof maxRight === 'number') ? maxRight : W - 6;
+        var barW = Math.max(0, (barRight - (tx - 4)) * cutsceneEaseOutCubic(Math.min(1, (Date.now() - menuSelAnim.at) / 180) * 0.6 + 0.4) - selSlide);
         ctx.fillStyle = '#e8c838';
         ctx.fillRect(tx - 4 + selSlide, y - 1, barW, 13);
         ctx.strokeStyle = 'rgba(32,36,42,' + (0.6 + 0.4 * selPulse).toFixed(3) + ')';
@@ -5723,7 +5734,14 @@
       var items = worldTickItems();
       if (a === 'up') { worldTickSel = (worldTickSel + items.length - 1) % items.length; }
       else if (a === 'down') { worldTickSel = (worldTickSel + 1) % items.length; }
-      else if (a === 'cancel' || a === 'menu') { setScreen(screens.worldTick._returnTo || 'overworld'); }
+      else if (a === 'cancel' || a === 'menu') {
+        /* V142: in a sub-phase B goes back to the list (the status
+         * phase), the Grimoire "B: back to the list" convention,
+         * instead of dumping the player out of the whole screen.
+         * At the top level (status) B still leaves the screen. */
+        if (worldTickPhase === 'train' || worldTickPhase === 'deck' || worldTickPhase === 'survival' || worldTickPhase === 'report') { worldTickPhase = 'status'; worldTickSel = 0; }
+        else { setScreen(screens.worldTick._returnTo || 'overworld'); }
+      }
       else if (a === 'confirm' || a === 'start') {
         var pick = items[worldTickSel];
         if (pick === 'Back') { worldTickPhase = 'status'; worldTickSel = 0; return; }
@@ -5804,7 +5822,7 @@
       var sub = 'Day ' + day + '  ' + (state.trainer.name || 'Trainer') + '  Cr ' + fmtCr(state.wallet.cr); /* V55: tick header wallet grouped (1,000,000), same as the trial bounty and the bank. The v52 low, still raw on v54. */
       drawTopBanner(topCtx, 'WORLD TICK', sub);
       var y = 48;
-      var conn = (tk && tk.connected) ? 'Connected to the world tick.' : 'The world tick runs at 03:00 Eastern.';
+      var conn = (tk && tk.connected) ? 'Connected to the world tick.' : 'Not connected to the world tick.'; /* V144: tick time stated once, in the pill line below. */
       drawText(topCtx, conn, 10, y, '#c8c8e8'); y += 13;
       drawText(topCtx, worldTickPillText(), 10, y, '#c8c8e8'); y += 13;
       var w = tk ? tk.cachedWorld : null;
@@ -5822,9 +5840,30 @@
         drawText(topCtx, terrLine.slice(0, 42), 10, y, '#c8c8e8'); y += 13;
       } else {
         drawText(topCtx, 'World day ' + day + '. No tick report yet.', 10, y, '#c8c8e8'); y += 13;
-        drawText(topCtx, 'Next tick runs at 03:00 Eastern.', 10, y, '#c8c8e8'); y += 13;
       }
       if (tick.lastTickAt) { drawText(topCtx, 'Last tick ' + String(tick.lastTickAt).slice(0, 16) + '.', 10, y, '#c8c8e8'); y += 13; }
+      /* V148 F3: status card from real state only (party size,
+       * deploy team size, orders already sent, report on file),
+       * so the top screen reads as a working orders desk instead
+       * of sparse placeholder text. No new feature is promised. */
+      var tickParty = (state.party || []).length;
+      var tickDeploy = (state.monsterBank && state.monsterBank.deployedIds) ? state.monsterBank.deployedIds.length : tickParty;
+      var tickOrders = (tick.submitted || []).length;
+      var tickReport = (tick.lastReport && tick.lastReport.length) ? 'ready to read' : 'none yet';
+      topCtx.fillStyle = '#101826';
+      topCtx.fillRect(6, 116, W - 12, 46);
+      topCtx.strokeStyle = '#5a7ab8';
+      topCtx.lineWidth = 1;
+      topCtx.strokeRect(6.5, 116.5, W - 13, 45);
+      drawText(topCtx, 'YOUR ORDERS', 12, 120, '#e8c838', '9px monospace');
+      drawText(topCtx, 'Party: ' + tickParty + (tickParty === 1 ? ' partner' : ' partners') + '. Deploy team: ' + tickDeploy + '.', 12, 132, '#ffffff', '9px monospace');
+      drawText(topCtx, 'Orders sent: ' + tickOrders + '. Report: ' + tickReport + '.', 12, 144, '#c8c8e8', '9px monospace');
+      /* V142: the back line used to exist only in the done phase,
+       * so a player opening the screen saw only "A: pick B: back"
+       * and no "back to the list" line. The status screen IS the
+       * list, so the same wording stands here as its footer, clear
+       * of the status block above (status text ends near y113). */
+      if (worldTickPhase === 'status') { drawText(topCtx, 'A: pick  B: back', 10, 170, '#c8c8e8'); } /* V144: status IS the list, so A picks. */
       drawScreenBg(bottomCtx, 'assets/ov3_menu_panel.png');
       if (worldTickPhase === 'confirm' && worldTickConfirm) {
         drawConfirmPanel(bottomCtx, 'SEND THIS ORDER?', [worldTickConfirm.label, 'One order of each kind per day.', 'The tick runs at 03:00 Eastern.'], worldTickConfirmSel);
@@ -5855,12 +5894,47 @@
           var sub2 = wrapLines(bottomCtx, lines[li], 216);
           for (var sj = 0; sj < sub2.length && ry < 150; sj++) { drawText(bottomCtx, sub2[sj], 20, ry, '#fff'); ry += 12; }
         }
-        drawMenuList(bottomCtx, '', ['Back'], worldTickSel, 158, false, 24);
+        drawMenuList(bottomCtx, '', ['Back'], worldTickSel, 158, false, 24, 238);
       } else {
         if (worldTickMsg) { drawText(bottomCtx, worldTickMsg, 10, 12, '#fff'); }
-        drawMenuList(bottomCtx, '', worldTickItems(), worldTickSel, 38, false, 24);
+        var tickItems = worldTickItems();
+        drawMenuList(bottomCtx, '', tickItems, worldTickSel, 38, false, 24, 238);
+        /* V148 F3: the picked order explains itself in the empty
+         * lower half of the panel. Wording restates what each
+         * existing order already does; nothing new is promised.
+         * Only when the list is short enough to leave the space. */
+        if (tickItems.length <= 5) {
+          var tickDesc = '';
+          var tickPick = tickItems[worldTickSel] || '';
+          if (worldTickPhase === 'status') {
+            if (tickPick === 'Train a creature') { tickDesc = 'Pick a partner. Training lands at the tick.'; }
+            else if (tickPick === 'Set deploy deck') { tickDesc = 'Send your current deploy team as the deck.'; }
+            else if (tickPick === 'Survival task') { tickDesc = 'Gather, mine, log, or scout in Saltquay.'; }
+            else if (tickPick === 'Refresh world') { tickDesc = 'Ask the world tick for the latest report.'; }
+            else if (tickPick === 'Last tick report') { tickDesc = 'Read the report from the last tick.'; }
+          } else if (worldTickPhase === 'survival') {
+            tickDesc = 'One survival task runs at the tick.';
+          } else if (worldTickPhase === 'deck') {
+            tickDesc = 'The deck is your current deploy team.';
+          } else if (worldTickPhase === 'train') {
+            tickDesc = 'Training lands at the tick.';
+          }
+          if (tickDesc) {
+            bottomCtx.fillStyle = 'rgba(255,233,138,0.55)';
+            bottomCtx.fillRect(24, 118, 204, 1);
+            bottomCtx.font = '9px monospace';
+            var tickDescLines = wrapLines(bottomCtx, tickDesc, 204);
+            for (var tdi = 0; tdi < tickDescLines.length && tdi < 2; tdi++) {
+              drawText(bottomCtx, tickDescLines[tdi], 24, 124 + tdi * 12, '#ffffff', '9px monospace');
+            }
+          }
+        }
       }
-      drawBottomHint(bottomCtx, 'A: pick  B: back');
+      /* V142: the hint names the real back destination per phase.
+       * In a sub-phase B returns to the status list (see onPress),
+       * so the hint says so; at the top level B leaves the screen. */
+      var tickHint = (worldTickPhase === 'train' || worldTickPhase === 'deck' || worldTickPhase === 'survival' || worldTickPhase === 'report') ? 'A: pick  B: back to the list' : 'A: pick  B: back';
+      drawBottomHint(bottomCtx, tickHint);
       drawTextBox(bottomCtx);
     }
   };
@@ -6052,13 +6126,15 @@
        * cut. The portrait is 56px now (ends y132, in line with the
        * sprite) and the caption sits at y136, clear inside the
        * light panel interior. */
-      drawCreationPortrait(ctx, state.trainer.sex, c.race, x + 6, 76, 64, 56);
+      /* V146 D7: square 56x56 (was 64x56 squash); right edge now
+       * clears the sprite frame instead of crossing it. */
+      drawCreationPortrait(ctx, state.trainer.sex, c.race, x + 10, 76, 56, 56);
       drawCreationSpriteFrame(ctx, creationSpritePath(c.race), x + 70, 84, 48, 48);
       /* Framed sprite, same gold frame as the portrait beside it. */
       ctx.strokeStyle = '#e8c838';
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 69.5, 83.5, 49, 49);
-      drawText(ctx, c.town, x + 16, 136, '#101030', '9px monospace');
+      drawText(ctx, c.town, x + 16, 138, '#101030', '9px monospace');
     }
   }
 
@@ -6146,7 +6222,7 @@
     /* Dark backing behind the right-column text: the bloodline art
      * has five gold medallions right where these lines sit, and the
      * white and gold text washed out on them. */
-    ctx.fillStyle = 'rgba(5,5,15,0.72)';
+    ctx.fillStyle = 'rgba(5,5,15,0.85)';
     ctx.fillRect(96, 48, W - 102, 86);
     drawText(ctx, '#' + b.num + ' ' + b.name, 100, 50, '#e8c838', '11px monospace');
     drawText(ctx, 'Totem Spirit:', 100, 66, '#8888aa');
@@ -6159,17 +6235,19 @@
     drawText(ctx, 'Arc partner: ' + b.arc, 100, 120, '#fff');
     /* Dark backing behind the two lower lines, same reason: the
      * medallion row ends just above them. */
-    ctx.fillStyle = 'rgba(5,5,15,0.72)';
+    ctx.fillStyle = 'rgba(5,5,15,0.85)';
     ctx.fillRect(6, 136, W - 12, 56);
     ctx.font = '10px monospace';
-    var lineLines = wrapLines(ctx, b.line, W - 20);
+    /* V146 D6: inset both wraps inside the backing. The greeting
+     * ran edge to edge and its quote clipped on the art. */
+    var lineLines = wrapLines(ctx, b.line, W - 28);
     for (var j = 0; j < lineLines.length && j < 2; j++) {
-      drawText(ctx, lineLines[j], 10, 140 + j * 12, '#fff');
+      drawText(ctx, lineLines[j], 14, 140 + j * 12, '#fff');
     }
     ctx.font = '10px monospace';
-    var greetLines = wrapLines(ctx, '"' + b.greeting + '"', W - 20);
+    var greetLines = wrapLines(ctx, '"' + b.greeting + '"', W - 28);
     for (var k = 0; k < greetLines.length && k < 2; k++) {
-      drawText(ctx, greetLines[k], 10, 166 + k * 12, '#e8c838');
+      drawText(ctx, greetLines[k], 14, 166 + k * 12, '#e8c838');
     }
   }
   function drawBloodlineShowcaseBottom(ctx) {
@@ -6177,8 +6255,10 @@
     /* Dark backing behind the list, the arc reward, and the eggs
      * header: the bloodline art medallions sit right behind them,
      * and the rows read struck through without it. */
-    ctx.fillStyle = 'rgba(5,5,15,0.72)';
-    ctx.fillRect(6, 26, W - 12, 110);
+    /* V146 D6: backing runs to y176 so the eggs and their labels
+     * sit on it too, not on the bright floor and candles. */
+    ctx.fillStyle = 'rgba(5,5,15,0.78)';
+    ctx.fillRect(6, 26, W - 12, 150);
     for (var i = 0; i < BLOODLINES.length; i++) {
       var y = 30 + i * 14;
       var label = '#' + BLOODLINES[i].num + ' ' + BLOODLINES[i].name + '  ' + BLOODLINES[i].totem;
@@ -6201,9 +6281,19 @@
         ctx.ellipse(x + 13, 149, 11, 13, 0, 0, Math.PI * 2);
         ctx.fill();
       }
-      drawText(ctx, EGGS[e].name, x - 4, 166, '#fff');
+      /* V146 D6: label centered under its egg and clamped inside
+       * the screen. The old x - 4 left Whelp and Mandragora
+       * reading clipped against the floor art at both edges. */
+      ctx.font = '10px monospace';
+      var eggLabelW = ctx.measureText(EGGS[e].name).width;
+      var eggLabelX = Math.max(4, Math.min(W - 4 - eggLabelW, x + 13 - eggLabelW / 2));
+      drawText(ctx, EGGS[e].name, eggLabelX, 164, '#fff');
     }
-    drawText(ctx, creationHint(), 10, H - 14, '#8888aa');
+    /* V146 D6: hint on its own dark strip below the egg labels,
+     * never struck through them at the same band. */
+    ctx.fillStyle = 'rgba(5,5,15,0.85)';
+    ctx.fillRect(0, H - 16, W, 16);
+    drawText(ctx, creationHint(), 10, H - 14, '#c8c8e8');
   }
 
   /* Long creation lines shrink from 10px to 8px when they would run
@@ -6241,16 +6331,19 @@
          * overlapping the portrait. The frame now hugs the portrait
          * only (y50-128) and the tab sits below the frame, clear of
          * both the portrait and the frame. */
-        drawCreationPortrait(ctx, sp.sex, 'Solar', sp.x, 54, 80, 72);
-        drawCreationSpriteFrame(ctx, 'assets/ow_trainer_' + sp.sex + '_solar.png', sp.x + 20, 148, 40, 40);
+        /* V146 D7: square 72x72 portrait (was 80x72 squash of
+         * square art), selection frame hugs it, GIRL/BOY tab sits
+         * fully below the frame, sprite below the tab. */
+        drawCreationPortrait(ctx, sp.sex, 'Solar', sp.x + 4, 52, 72, 72);
+        drawCreationSpriteFrame(ctx, 'assets/ow_trainer_' + sp.sex + '_solar.png', sp.x + 20, 150, 40, 40);
         if (creation.sel === si) {
           ctx.strokeStyle = '#e8c838';
           ctx.lineWidth = 3;
-          ctx.strokeRect(sp.x - 4, 50, 88, 78);
+          ctx.strokeRect(sp.x, 48, 80, 80);
         }
-        ctx.fillStyle = 'rgba(5,5,15,0.78)';
-        ctx.fillRect(sp.x + 22, 130, 36, 16);
-        drawText(ctx, sp.label, sp.x + 28, 132, creation.sel === si ? '#e8c838' : '#fff');
+        ctx.fillStyle = 'rgba(5,5,15,0.85)';
+        ctx.fillRect(sp.x + 22, 132, 36, 16);
+        drawText(ctx, sp.label, sp.x + 22 + (36 - sp.label.length * 6) / 2, 135, creation.sel === si ? '#e8c838' : '#fff');
       }
       /* The two hint lines lived at y168 and y180, inside the sprite
        * band below the portraits. The hint still shows on the bottom
@@ -6336,6 +6429,8 @@
       ctx.strokeStyle = '#e8c838';
       ctx.lineWidth = 1;
       ctx.strokeRect(187.5, 45.5, 57, 57);
+      ctx.fillStyle = 'rgba(5,5,15,0.78)';
+      ctx.fillRect(184, 102, 64, 14);
       ctx.save();
       ctx.textAlign = 'center';
       drawText(ctx, 'YOU: ' + ((t.sex || '').toLowerCase() === 'girl' ? 'GIRL' : 'BOY'), 216, 104, '#e8c838');
@@ -6432,6 +6527,88 @@
     drawText(ctx, creationHint(), 10, H - 14, '#8888aa');
   }
 
+  /* V148 D7: sex and path are two-option steps. The generic list put
+   * two thin rows at the top of the bottom screen and left the hall
+   * art empty below. These steps now draw two large stacked option
+   * cards filling the screen, in the race panel style: light panel
+   * art, dark ink, gold glow on the picked card, the other dimmed.
+   * Art is existing only (trainer portraits, overworld sprite frame,
+   * class icons). Option values, order, and input are unchanged. */
+  function drawCreationChoiceCardsBottom(ctx, step) {
+    var opts = creationOptions();
+    var cardH = (step === 'sex') ? 72 : 78;
+    var cards = {
+      girl: { title: 'GIRL', lines: ['Sets how you look.', 'Seen in every town.'] },
+      boy: { title: 'BOY', lines: ['Sets how you look.', 'Seen in every town.'] },
+      Rebel: { title: 'REBEL', icon: 'Rogue', lines: ['Walk your own road.', 'Answer to your call.'] },
+      Peacekeeper: { title: 'PEACEKEEPER', icon: 'Keeper', lines: ['Keep the peace.', 'Guard the road.'] },
+      Hunter: { title: 'HUNTER', icon: 'Hunter', lines: ['Track what moves.', 'Read the wild signs.'] },
+      Peacemaker: { title: 'PEACEMAKER', icon: 'Druid', lines: ['Make peace stand.', 'Settle it calmly.'] }
+    };
+    var pulse = 0.5 + 0.5 * Math.sin(Date.now() / 420);
+    for (var i = 0; i < opts.length; i++) {
+      var opt = opts[i];
+      var card = cards[opt] || { title: String(opt).toUpperCase(), lines: [] };
+      var x = 6;
+      var y = 8 + i * (cardH + 6);
+      var selected = (i === creation.sel);
+      if (selected) {
+        ctx.save();
+        ctx.shadowColor = '#e8c838';
+        ctx.shadowBlur = 8 + 8 * pulse;
+        drawOv3Panel(ctx, x, y, W - 12, cardH, '#2a2a4e', 'rgba(232,200,56,' + (0.7 + 0.3 * pulse).toFixed(3) + ')');
+        ctx.restore();
+      } else {
+        drawOv3Panel(ctx, x, y, W - 12, cardH, '#14142a', '#444466');
+      }
+      if (step === 'sex') {
+        drawCreationPortrait(ctx, opt, 'Solar', x + 12, y + 9, 54, 54);
+        drawCreationSpriteFrame(ctx, 'assets/ow_trainer_' + opt + '_solar.png', x + 198, y + 16, 40, 40);
+        ctx.strokeStyle = '#e8c838';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 197.5, y + 15.5, 41, 41);
+      } else {
+        drawClassIcon(ctx, { name: card.icon }, x + 16, y + 16, 46, '#e8c838');
+        var pathSprite = creationSpritePath();
+        if (pathSprite) {
+          drawCreationSpriteFrame(ctx, pathSprite, x + 198, y + 19, 40, 40);
+          ctx.strokeStyle = '#e8c838';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 197.5, y + 18.5, 41, 41);
+        }
+      }
+      var textX = x + 76;
+      drawText(ctx, (selected ? '> ' : '') + card.title, textX, y + 12, '#101030', '14px monospace');
+      ctx.fillStyle = '#d9a441';
+      ctx.fillRect(textX, y + 31, 46, 2);
+      for (var li = 0; li < card.lines.length; li++) {
+        drawText(ctx, card.lines[li], textX, y + 36 + li * 12, '#2a2a4e');
+      }
+      if (step === 'path') {
+        /* Footer clear of the panel bottom border band. */
+        drawText(ctx, state.trainer.race + ' path. ' + creationHomeTown() + '.', textX, y + 58, '#5a4a12', '9px monospace');
+      }
+      if (!selected) {
+        ctx.fillStyle = 'rgba(5,5,15,0.30)';
+        ctx.fillRect(x, y, W - 12, cardH);
+        ctx.strokeStyle = '#444466';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, W - 14, cardH - 2);
+      }
+    }
+    /* Hint wording unchanged; strip darker so it reads over the
+     * bright floor tiles below the cards. */
+    if (step === 'sex') {
+      ctx.fillStyle = 'rgba(5,5,15,0.88)';
+      ctx.fillRect(0, H - 30, W, 30);
+      drawText(ctx, 'Left/Right pick. A confirms.', 10, H - 28, '#c8c8e8');
+    } else {
+      ctx.fillStyle = 'rgba(5,5,15,0.88)';
+      ctx.fillRect(0, H - 16, W, 16);
+    }
+    drawText(ctx, creationHint(), 10, H - 14, '#c8c8e8');
+  }
+
   function drawCreationBottom(ctx) {
     var step = CREATION_STEPS[creation.step];
     /* Name step gets its own entry backdrop on the bottom screen;
@@ -6449,7 +6626,13 @@
      * printing "Pick your Mankind race." twice on one step. The
      * guide-form title is the banner sub too, so it drops its copy
      * the same way instead of clipping it at the right edge. */
-    if (step !== 'race' && step !== 'guideForm') { drawText(ctx, creationTitle(), 10, 8, '#e8c838', '11px monospace'); }
+    /* V146 D7: sex drops its bottom duplicate title as well. The
+     * banner sub on the top screen already asks the question, and
+     * the gold copy washed out over the arch art. */
+    /* V147 D6: no bottom duplicate title on any step. The banner
+     * sub on the top screen asks the question once; the gold copy
+     * washed out over the arch art (path, pronouns, class,
+     * bloodline, grimoire, guide, and name in the after shots). */
     if (step === 'bloodline') { drawBloodlineShowcaseBottom(ctx); return; }
     if (step === 'name') { drawNameEntry(ctx); return; }
     if (step === 'confirm') {
@@ -6480,6 +6663,7 @@
     }
     if (step === 'class') { drawClassPickerBottom(ctx); return; }
     if (step === 'guide') { drawGuideListBottom(ctx); return; }
+    if (step === 'sex' || step === 'path') { drawCreationChoiceCardsBottom(ctx, step); return; }
     var opts = creationOptions();
     var pageSize = 8;
     var page = Math.floor(creation.sel / pageSize);
@@ -6491,7 +6675,7 @@
      * actually shown, so the race sprite below keeps its own space;
      * the pronouns step gets extra height for its two example lines
      * below the rows (y96 and y109), which washed out the same way. */
-    ctx.fillStyle = 'rgba(5,5,15,0.55)';
+    ctx.fillStyle = (step === 'sex' || step === 'race') ? 'rgba(5,5,15,0.78)' : 'rgba(5,5,15,0.55)';
     ctx.fillRect(0, 26, W, (step === 'pronouns') ? 96 : (end - start) * 15 + 2);
     for (var i = start; i < end; i++) {
       var y = 30 + (i - start) * 15;
@@ -6555,9 +6739,13 @@
         ctx.strokeStyle = '#e8c838';
         ctx.lineWidth = 1;
         ctx.strokeRect(201.5, 77.5, 41, 41);
+        /* V146 D7: YOU label inset from the right edge on its own
+         * dark backing, instead of clipping on the pillar. */
+        ctx.fillStyle = 'rgba(5,5,15,0.78)';
+        ctx.fillRect(188, 120, 64, 14);
         ctx.save();
         ctx.textAlign = 'center';
-        drawText(ctx, 'YOU: ' + ((state.trainer.sex || '').toLowerCase() === 'girl' ? 'GIRL' : 'BOY'), 222, 122, '#e8c838');
+        drawText(ctx, 'YOU: ' + ((state.trainer.sex || '').toLowerCase() === 'girl' ? 'GIRL' : 'BOY'), 220, 122, '#e8c838');
         ctx.restore();
         ctx.textAlign = 'left';
       }
@@ -8220,7 +8408,11 @@
         }
         if (s.empty) {
           drawPartyImageOrInitial(bottomCtx, null, 27, y + 1, 16, 16, '', '#14142a');
-          drawText(bottomCtx, 'Slot ' + s.slot + '  Empty', 66, y + 3, i === partySel ? '#101030' : '#8888aa');
+          drawText(bottomCtx, 'Slot ' + s.slot + '  Empty', 66, y + 2, i === partySel ? '#101030' : '#8888aa');
+          /* V148 D7: empty rows carry the same second line filled
+           * rows do, restating the top detail panel, so they read
+           * as open slots instead of placeholder frames. */
+          drawText(bottomCtx, 'Open for a new partner.', 66, y + 13, i === partySel ? '#101030' : '#5a5a7a', '9px monospace');
         } else if (s.kind === 'Wildlife') {
           drawPartyImageOrInitial(bottomCtx, s.sprite, 27, y + 1, 16, 16, s.name.charAt(0), '#3a2a1a');
           drawText(bottomCtx, 'Slot ' + s.slot + '  ' + s.name, 66, y + 2, rowInk);
@@ -9267,7 +9459,7 @@
       var hp = (typeof m.hp === 'number') ? m.hp : 0;
       var maxHp = (typeof m.maxHp === 'number') ? m.maxHp : 1;
       rows.push({
-        id: 'member', index: i,
+        id: 'member', index: i, hp: hp, maxHp: maxHp,
         label: m.name + '  Lv ' + (m.level || 1) + '  HP ' + hp + '/' + maxHp + (hp <= 0 ? '  FAINTED' : '')
       });
     }
@@ -9333,7 +9525,20 @@
           return;
         }
         bagPhase = 'target';
+        /* V147 D5: open on the first member a Potion can actually
+         * help, not a fainted or full member. Same default the
+         * Bondkin bench got in v146. Falls back to the first
+         * non-fainted member, then to the first row. */
         bagTargetSel = 0;
+        var bagTargets = bagTargetItems();
+        var bagFallback = -1;
+        for (var bti = 0; bti < bagTargets.length; bti++) {
+          var bt = bagTargets[bti];
+          if (bt.id !== 'member') { continue; }
+          if (bt.hp > 0 && bagFallback < 0) { bagFallback = bti; }
+          if (bt.hp > 0 && bt.hp < bt.maxHp) { bagTargetSel = bti; bagFallback = -2; break; }
+        }
+        if (bagFallback >= 0) { bagTargetSel = bagFallback; }
       }
     },
     update: function () { textUpdate(); },
@@ -9348,17 +9553,50 @@
       var bagCount = bagKey ? ((state.bag || {})[bagKey] || 0) : 0;
       drawText(topCtx, bagName, 10, 52, '#e8c838', '12px monospace');
       shopDrawWrapped(topCtx, BAG_DESCS[bagSel] || '', 10, 72, '#fff');
-      drawText(topCtx, 'You carry: ' + bagCount + ' / ' + fmtCr(ITEM_MAX), 10, 116, '#ffe98a');
+      if (bagKey) { drawText(topCtx, 'You carry: ' + bagCount + ' / ' + fmtCr(ITEM_MAX), 10, 116, '#ffe98a'); } /* V144: Back row carries nothing. */
       drawText(topCtx, 'Wallet: ' + fmtCr(state.wallet.cr) + ' / ' + fmtCr(state.wallet.cap), 10, 132, '#fff');
-      drawText(topCtx, 'The 1,000,000 Cr bounty is the one reward', 10, 164, '#8888aa');
-      drawText(topCtx, 'that fills the 1,000,000 Cr wallet cap.', 10, 176, '#8888aa');
+      /* V144: 9px so both bounty lines end inside the screen
+       * (42 chars at 10px monospace ran past the right edge). */
+      drawText(topCtx, 'The 1,000,000 Cr bounty is the one reward', 10, 164, '#8888aa', '9px monospace');
+      drawText(topCtx, 'that fills the 1,000,000 Cr wallet cap.', 10, 176, '#8888aa', '9px monospace');
       clearScreen(bottomCtx, '#0a0a1e');
       if (bagPhase === 'target') {
+        /* V144: windowed target cards (max 5 visible) with an HP
+         * bar, a pale heal-preview segment (+20 capped at max HP)
+         * and a status word, Pokemon party-picker style. The label
+         * strings are unchanged, cursor prefix included. */
         var targets = bagTargetItems();
-        var targetLabels = [];
-        for (var ti = 0; ti < targets.length; ti++) { targetLabels.push(targets[ti].label); }
-        if (bagTargetSel >= targetLabels.length) { bagTargetSel = 0; }
-        drawMenuList(bottomCtx, 'USE A POTION ON WHO?', targetLabels, bagTargetSel, 30, false);
+        if (bagTargetSel >= targets.length) { bagTargetSel = 0; }
+        drawText(bottomCtx, 'USE A POTION ON WHO?', 10, 10, '#fff', '12px monospace');
+        var tStart = Math.min(Math.max(0, bagTargetSel - 4), Math.max(0, targets.length - 5));
+        if (tStart > 0) { drawText(bottomCtx, '^', 232, 10, '#e8c838'); }
+        if (tStart + 5 < targets.length) { drawText(bottomCtx, 'v', 244, 10, '#e8c838'); }
+        for (var ti = tStart; ti < Math.min(targets.length, tStart + 5); ti++) {
+          var tg = targets[ti];
+          var ty = 28 + (ti - tStart) * 27;
+          var tSel = (ti === bagTargetSel);
+          bottomCtx.fillStyle = tSel ? '#e8c838' : '#0b0b20';
+          bottomCtx.fillRect(6, ty, W - 12, 25);
+          bottomCtx.strokeStyle = tSel ? '#20242a' : '#3a3a5a';
+          bottomCtx.lineWidth = 1;
+          bottomCtx.strokeRect(6.5, ty + 0.5, W - 13, 24);
+          drawText(bottomCtx, (tSel ? '> ' : '  ') + tg.label, 10, ty + 3, tSel ? '#101030' : '#ffffff', tSel ? 'bold 10px monospace' : '10px monospace');
+          if (tg.id === 'member') {
+            drawHpBar(bottomCtx, 22, ty + 16, 110, tg.hp, tg.maxHp);
+            var heal = (tg.hp <= 0) ? 0 : Math.min(BAG_TONIC_HEAL, tg.maxHp - tg.hp);
+            if (heal > 0) {
+              var curW = Math.round(110 * tg.hp / Math.max(1, tg.maxHp));
+              var prevW = Math.round(110 * (tg.hp + heal) / Math.max(1, tg.maxHp)) - curW;
+              bottomCtx.fillStyle = '#aef29a';
+              bottomCtx.fillRect(22 + curW, ty + 16, Math.max(1, prevW), 6);
+            }
+            var tStatus = (tg.hp <= 0) ? 'Cannot wake' : (heal <= 0 ? 'FULL HP' : '+' + heal + ' HP');
+            var tStatusColor = (tg.hp <= 0) ? (tSel ? '#a01818' : '#ff7d7d') : (tSel ? '#101030' : '#7dff8a');
+            drawText(bottomCtx, tStatus, 140, ty + 15, tStatusColor, '9px monospace');
+          } else {
+            drawText(bottomCtx, 'Back to items.', 22, ty + 15, tSel ? '#101030' : '#c8c8e8', '9px monospace');
+          }
+        }
         drawBottomHint(bottomCtx, 'Up/Down pick  A: use  B: back');
       } else {
         var items = bagMenuItems();
@@ -9611,7 +9849,8 @@
       if (settingsPage === 'controls') { drawControlsPage(); return; }
       if (settingsPage === 'credits') { drawCreditsPage(); return; }
       var id = SETTINGS_ROWS[settingsSel].id;
-      drawTopBanner(topCtx, 'SETTINGS', settingsLabel(id) + ': ' + settingsValue(id) + '. Saved on this device.');
+      var settingsIsAction = (id === 'controls' || id === 'credits' || id === 'reset' || id === 'back');
+      drawTopBanner(topCtx, 'SETTINGS', settingsIsAction ? settingsLabel(id) + '. Saved on this device.' : settingsLabel(id) + ': ' + settingsValue(id) + '. Saved on this device.');
       /* Measure and draw at the same font: drawTopBanner leaves the
        * context at the subtitle fit size, and wrapping at that size
        * while drawing at 10px runs words off the right edge. */
@@ -9634,6 +9873,7 @@
       else if (id === 'reset') { preview = 'A resets every setting now.'; }
       else { preview = 'B returns to where you came from.'; }
       drawText(topCtx, 'PREVIEW', 10, 138, '#8888aa', '9px monospace');
+      topCtx.font = '10px monospace'; /* V144: PREVIEW label leaks 9px into the measure; preview draws at 10px, so wrap at 10px or lines clip. */
       var pwrapped = wrapLines(topCtx, preview, W - 20);
       for (var k = 0; k < pwrapped.length && k < 2; k++) { drawText(topCtx, pwrapped[k], 10, 152 + k * 12, '#e8c838'); }
       if (settingsNote) { drawText(topCtx, settingsNote, 10, 178, '#7dff8a'); }
@@ -9642,7 +9882,7 @@
       for (var m = 0; m < SETTINGS_ROWS.length; m++) {
         var row = SETTINGS_ROWS[m];
         if (row.section) { drawText(bottomCtx, row.section, 10, by, '#8888aa', '9px monospace'); by += 10; }
-        var label = settingsLabel(row.id) + ': ' + settingsValue(row.id);
+        var label = (row.id === 'controls' || row.id === 'credits' || row.id === 'reset' || row.id === 'back') ? settingsLabel(row.id) : settingsLabel(row.id) + ': ' + settingsValue(row.id); /* V144: action rows have no value. */
         if (m === settingsSel) {
           bottomCtx.fillStyle = '#e8c838';
           bottomCtx.fillRect(6, by - 2, W - 12, 14);

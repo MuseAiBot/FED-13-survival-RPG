@@ -111,8 +111,11 @@
    * Diamond and Pearl style. */
   var FOE_PLATE = { x: 7, y: 7, w: 108, h: 32 };
   var FOE_TOKEN = { x: 168, y: 12, d: 76 };
-  var MY_TOKEN = { x: 6, y: 112, d: 68 };
+  var MY_TOKEN = { x: 6, y: 108, d: 76 };
   var MY_PLATE = { x: 141, y: 137, w: 108, h: 48 };
+  /* V147 D2: player token matches foe size (d 76, y 108 so the
+   * bottom stays at 184). At d 68 the near back sprite rendered
+   * smaller than the far foe, inverted DS perspective. */
 
   /* Bottom screen. V23 MENU STRIP: the command menu is a horizontal
    * strip in the bottom band (y 152-190), the same treatment the
@@ -615,7 +618,10 @@
     var rand = 0.85 + Math.random() * 0.15;
     var base = move.power * (attacker.level / 8 + 1);
     var dmg = Math.round((base * stab * eff * rand) / 6);
-    return { damage: Math.max(1, dmg), eff: eff };
+    /* V146 D1: immunity is immunity. Effectiveness 0 deals 0, never
+     * the old Math.max(1, dmg) chip that let a Normal move grind a
+     * Ghost down while the text said it had no effect. */
+    return { damage: eff === 0 ? 0 : Math.max(1, dmg), eff: eff };
   }
 
   function pickFoeMove(foe, player) {
@@ -1848,12 +1854,21 @@
         return;
       }
       if (p === 'evening') {
-        ctx.fillStyle = 'rgba(30,30,80,0.48)';
+        /* V142: evening eased to match the overworld V132 easing
+         * (overworld.js PERIOD_TINTS + dusk stops 0.38/0.26/0.14).
+         * The stale battle stops (flat 0.48 + dusk top 0.62, about
+         * 0.80 dark at the sky top) beat night (flat 0.52 + gradient
+         * 0.22, about 0.63), so the evening sky top read DARKER
+         * than night (V117-TINT-01: evening skyTopCenter 71.6 vs
+         * night 96.8). The eased stops put night darkest at every
+         * stop again: evening flat 0.30 + top 0.38 darkens about
+         * 0.57 at the sky top, night about 0.63. */
+        ctx.fillStyle = 'rgba(72,58,104,0.30)';
         ctx.fillRect(0, 0, W, H);
         var dusk = ctx.createLinearGradient(0, 0, 0, H);
-        dusk.addColorStop(0, 'rgba(16,16,58,0.62)');
-        dusk.addColorStop(0.55, 'rgba(40,26,74,0.45)');
-        dusk.addColorStop(1, 'rgba(255,130,55,0.28)');
+        dusk.addColorStop(0, 'rgba(16,16,58,0.38)');
+        dusk.addColorStop(0.55, 'rgba(40,26,74,0.26)');
+        dusk.addColorStop(1, 'rgba(255,130,55,0.14)');
         ctx.fillStyle = dusk;
         ctx.fillRect(0, 0, W, H);
         return;
@@ -2246,6 +2261,66 @@
       ctx.restore();
     }
 
+    /* V146 D3: foe/player summary card filling the void under the
+     * message box. Foe HP is a bar only, Pokemon style; the player
+     * row carries numbers. Types ride the wide card only. */
+    function drawBattleSummary() {
+      var ctx = bottomCtx;
+      var wide = (b.panel === 'commands' || b.panel === 'hidden');
+      var x = MSG_BOX.x;
+      var y = MSG_BOX.y + MSG_BOX.h + 5;
+      var w = wide ? 242 : 128;
+      var bottom = (b.panel === 'commands' && !b.pressWait && !b.introActive) ? 147 : 185;
+      /* V146 D3 audit: while busy on the command screen the PLEASE
+       * WAIT bar owns the band right under the message box, so the
+       * summary starts below it instead of being overpainted. */
+      if (wide && state.busy && !b.pressWait && !b.introActive && b.panel === 'commands') { y += 20; }
+      var h = bottom - y;
+      if (h < 30) { return; }
+      ctx.save();
+      roundRect(ctx, x, y, w, h, 2);
+      ctx.fillStyle = '#20242a';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#d9a441';
+      ctx.stroke();
+      var rows = [
+        { tag: 'FOE', battler: foe, numbers: false },
+        { tag: 'YOU', battler: active, numbers: true }
+      ];
+      var rowH = Math.min(30, Math.floor((h - 8) / 2));
+      var rowTop = y + Math.floor((h - rowH * 2) / 2);
+      rows.forEach(function (row, i) {
+        var ry = rowTop + 3 + i * rowH;
+        var bt = row.battler;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.font = 'bold 6px monospace';
+        ctx.fillStyle = '#d9a441';
+        ctx.fillText(row.tag, x + 8, ry + 1);
+        ctx.font = 'bold 8px monospace';
+        ctx.fillStyle = '#ffe9a8';
+        var name = bt.displayName + '  Lv ' + bt.level;
+        if (wide && bt.types && bt.types.length) {
+          name += '  ' + bt.types.join('/');
+        }
+        var nameMax = w - 40;
+        while (name.length > 1 && ctx.measureText(name).width > nameMax) {
+          name = name.slice(0, -1);
+        }
+        ctx.fillText(name, x + 32, ry);
+        var barW = row.numbers ? w - 88 : w - 40;
+        if (barW < 24) { barW = 24; }
+        drawMiniBar(ctx, x + 32, ry + 12, barW, 5, bt.hp, bt.maxHp, hpColor(bt.hp, bt.maxHp));
+        if (row.numbers) {
+          ctx.font = '7px monospace';
+          ctx.fillStyle = '#f2f2f2';
+          ctx.fillText(bt.hp + ' / ' + bt.maxHp, x + 36 + barW, ry + 11);
+        }
+      });
+      ctx.restore();
+    }
+
     function drawBottom(now) {
       var ctx = bottomCtx;
       /* V93 M5: deck navy, not the dead grey band. The whole bottom
@@ -2282,7 +2357,9 @@
        * hint band anchored at MSG_BOX.h - 32. */
       var winTitle = !!b.winBannerAt;
       var drawCount = winTitle ? Math.min(msgCount, 7) : msgCount;
-      var targetH = Math.min(140, Math.max(64, 8 + (drawCount + (winTitle ? 1 : 0)) * 13 + 30));
+      /* V146 D5: +4 top inset (12, was 8) so the first line clears
+       * the dialog art top inner border instead of clipping on it. */
+      var targetH = Math.min(140, Math.max(68, 12 + (drawCount + (winTitle ? 1 : 0)) * 13 + 30));
       /* V43 ANIM: the box tweens toward its target height instead
        * of snapping, so a line change glides the box open or closed
        * over a few frames. */
@@ -2314,14 +2391,14 @@
        * clips the first letter of the first line. Start text at +16px
        * and narrow the wrap to match. */
       var lines = msgLines;
-      var lineTop = MSG_BOX.y + 8;
+      var lineTop = MSG_BOX.y + 12;
       if (winTitle) {
         ctx.fillStyle = '#ffe9a8';
         ctx.font = 'bold 11px monospace';
-        ctx.fillText('YOU WIN!', MSG_BOX.x + 16, MSG_BOX.y + 8);
+        ctx.fillText('YOU WIN!', MSG_BOX.x + 16, MSG_BOX.y + 12);
         ctx.fillStyle = '#f2f2f2';
         ctx.font = '9px monospace';
-        lineTop = MSG_BOX.y + 8 + 13;
+        lineTop = MSG_BOX.y + 12 + 13;
       }
       /* V28: lines were wrapped above to size the box; at most 8
        * fit above the hint band (separator at h - 30). V29: with
@@ -2356,14 +2433,17 @@
         /* V93 M2: one line, never two. The full wording fits the
          * wide box at 7px; shrink to 6px, then to the short form,
          * rather than ever wrapping or splitting across lines. */
-        var promptText93 = 'PRESS B OR TAP TO CONTINUE';
+        /* V147 D1: the intro skips on A (confirm/start) or tap,
+         * never B, so its prompt names A. A pressWait line really
+         * advances on B, so that prompt keeps B. */
+        var promptText93 = (b.introActive && !b.pressWait) ? 'PRESS A OR TAP TO SKIP' : 'PRESS B OR TAP TO CONTINUE';
         ctx.font = 'bold 7px monospace';
         var promptAvail93 = MSG_BOX.x + MSG_BOX.w - 16 - (MSG_BOX.x + 16);
         if (ctx.measureText(promptText93).width > promptAvail93) {
           ctx.font = 'bold 6px monospace';
         }
         if (ctx.measureText(promptText93).width > promptAvail93) {
-          promptText93 = 'PRESS B TO CONTINUE';
+          promptText93 = (b.introActive && !b.pressWait) ? 'PRESS A TO SKIP' : 'PRESS B TO CONTINUE';
           ctx.font = 'bold 6px monospace';
         }
         ctx.fillText(promptText93, MSG_BOX.x + 16, MSG_BOX.y + MSG_BOX.h - 21);
@@ -2377,7 +2457,22 @@
       ctx.restore();
       ctx.restore();
       b.hitRects = [];
-      if (b.panel === 'commands') {
+      /* V146 D3: the void under the message box (commands, hidden,
+       * and the left column beside a sub-panel) carries a foe/player
+       * summary card instead of blank navy. It ends at the strip on
+       * the command screen and at the screen foot when the strip is
+       * hidden, so it never overlaps either. */
+      drawBattleSummary();
+      /* V146 D2: while a narration line waits for a press, the
+       * message box prompt is the one signal. The command strip and
+       * the PLEASE WAIT bar stay hidden until input is live again,
+       * so three prompts never fight on one screen. Taps already
+       * resolve the press before hit testing, so no hit rects are
+       * needed while hidden. */
+      /* V147 D1: introActive hides the strip and PLEASE WAIT the
+       * same way pressWait does. The intro prompt in the message
+       * box is the one signal until commands go live. */
+      if (b.panel === 'commands' && !b.pressWait && !b.introActive) {
         drawCommandGrid(now);
         /* V75C F4: while the battle is busy the strip is drawn but
          * input is dead, so arrows pressed after a round look
@@ -2424,7 +2519,7 @@
       /* V12 1v1 POLISH: the 'hidden' panel draws nothing on the
        * right side, so the command grid does not sit behind the
        * victory banner and the XP line. */
-      else if (b.panel !== 'hidden') { drawPanel(now); }
+      else if (b.panel !== 'hidden' && b.panel !== 'commands') { drawPanel(now); }
     }
 
     function drawCommandGrid(now) {
@@ -2559,7 +2654,29 @@
       var x = PANEL_BOX.x;
       var y = PANEL_BOX.y;
       var w = PANEL_BOX.w;
+      /* V146 D3: size the panel to its cards instead of always
+       * standing 140px with a white void under Back. Heights mirror
+       * the per-card ih rules below; capped at the old 140. */
       var h = PANEL_BOX.h;
+      (function () {
+        var mates0 = 0;
+        data.items.forEach(function (it) { if (it.kind === 'mate') { mates0++; } });
+        var total = 20;
+        ctx.font = '7px monospace';
+        if (b.panel === 'bondkin' && mates0 === 0) {
+          total += wrapLines(ctx, 'No Bondkin is ready to battle right now.', w - 16).length * 11 + 8;
+        }
+        data.items.forEach(function (it) {
+          var ih0 = 22;
+          if (it.kind === 'move') {
+            var sl0 = it.sub ? wrapLines(ctx, it.sub, w - 20).slice(0, 3) : null;
+            ih0 = (sl0 && sl0.length >= 3) ? 49 : 40;
+          } else if (it.kind === 'mate') { ih0 = mates0 > 1 ? 45 : 56; }
+          else if (it.kind === 'back') { ih0 = 18; }
+          total += ih0 + 4;
+        });
+        h = Math.min(PANEL_BOX.h, total);
+      })();
       ctx.save();
       /* DS panel: sharp corners, light body, navy border, gold title
        * bar. No command art. */
@@ -2731,6 +2848,19 @@
             ctx.font = subSize + 'px monospace';
             ctx.fillStyle = '#555555';
             var subMax = (item.kind === 'move') ? (x + w - 12) - labelX : (x + w - 8) - labelX;
+            /* V146 D4: a mate sub line stops before the type chip
+             * (and before the FAINTED pill when fainted) instead of
+             * running under it; shrink to 6px before truncating so
+             * the level survives. */
+            if (item.kind === 'mate' && chipColor) {
+              subMax = Math.min(subMax, chipX - 4 - labelX);
+              if (typeof item.hp === 'number' && item.hp <= 0) {
+                subMax = Math.min(subMax, (x + w - 46) - labelX);
+              }
+              if (ctx.measureText(item.sub).width > subMax) {
+                ctx.font = '6px monospace';
+              }
+            }
             if (item.kind === 'move') {
               /* V13: the move description is a complete sentence,
                * wrapped so it reads whole instead of being cut off
@@ -2741,7 +2871,9 @@
                * chip above them. */
               var moveLines = subLines || wrapLines(ctx, item.sub, subMax).slice(0, 3);
               for (var sli = 0; sli < moveLines.length; sli++) {
-                ctx.fillText(moveLines[sli], labelX, iy + 15 + sli * 9);
+                /* V146 D5: 8px pitch (was 9) so the second line
+                 * descenders clear the PP bar below. */
+                ctx.fillText(moveLines[sli], labelX, iy + 15 + sli * 8);
               }
             } else {
               var subText = item.sub;
@@ -2770,7 +2902,7 @@
           if (item.kind === 'move' && typeof item.pp === 'number') {
             /* V94 M14: the PP row drops 1px (was iy + 31 / iy + 40)
              * because the 7px description lines start 2px lower. */
-            var ppY = (subLines && subLines.length >= 3) ? iy + 41 : iy + 32;
+            var ppY = (subLines && subLines.length >= 3) ? iy + 42 : iy + 33;
             drawMiniBar(ctx, labelX, ppY, 34, 5, item.pp, item.maxPp, '#d9a441');
             ctx.font = '7px monospace';
             ctx.fillStyle = '#20242a';
@@ -2790,6 +2922,23 @@
            * bloodline, letter tile if the file is not ready), HP bar
            * and move lines to its right, so nothing overlaps. */
           if (item.kind === 'mate') {
+            /* V146 D4: a fainted mate wears a FAINTED tag at full
+             * strength, not just the disabled alpha wash. */
+            if (typeof item.hp === 'number' && item.hp <= 0) {
+              ctx.save();
+              ctx.globalAlpha = 1;
+              roundRect(ctx, x + w - 46, iy + 14, 38, 9, 2);
+              ctx.fillStyle = '#c0392b';
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.font = 'bold 6px monospace';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('FAINTED', x + w - 27, iy + 18);
+              ctx.restore();
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'top';
+            }
             /* V23: a compressed card (two or more mates) uses a
              * 16 px sprite and tighter rows so everything still
              * fits in 45 px: label iy + 3, sub iy + 13, sprite
@@ -3158,6 +3307,15 @@
     function showBondkin(forced) {
       state.busy = false;
       setPanel('bondkin', !!forced);
+      /* V146 D4: the cursor opens on the first mate that can
+       * actually be sent out, never on a fainted or active mate.
+       * Falls back to Back when nothing is usable and Back is live. */
+      (function () {
+        var items = panelItems().items;
+        for (var i = 0; i < items.length; i++) {
+          if (!items[i].disabled) { b.sel = i; return; }
+        }
+      })();
       var anyUsable = bench.some(function (m) { return m.hp > 0 && m !== active; });
       if (!anyUsable && !forced) {
         say('No Bondkin is ready to battle right now.');
@@ -3240,11 +3398,16 @@
           var fromHp = defender.hp;
           var toHp = clamp(defender.hp - result.damage, 0, defender.maxHp);
           if (state.scriptedLoss && defender === foe) { toHp = Math.max(1, toHp); }
-          showDamageNumber(defender, result.damage, result.eff);
+          /* V146 D1: an immune hit shows no damage number and
+           * drains no HP. Only the no-effect line plays. */
+          if (result.damage > 0) { showDamageNumber(defender, result.damage, result.eff); }
           var effText = '';
           if (result.eff === 0) { effText = ' It had no effect.'; }
           else if (result.eff > 1) { effText = ' It is super effective!'; }
           else if (result.eff < 1) { effText = ' It is not very effective.'; }
+          if (result.damage <= 0) {
+            return effText ? sayPress(effText.trim()) : Promise.resolve();
+          }
           return drainHp(defender, fromHp, toHp).then(function () {
             if (effText) { return sayPress(effText.trim()); }
           });
@@ -3603,7 +3766,8 @@
     function loseBattle() {
       if (state.over) { return; }
       state.busy = true;
-      setPanel('commands', false);
+      /* V146 D2: hide the panel for the defeat line, like the win. */
+      setPanel('hidden', true);
       sfx('lose');
       /* V14 PRESS PROMPTS: the defeat line waits for a press too. */
       return sayPress('You have no Wildlife left able to battle. You lost the battle.')

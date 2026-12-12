@@ -1804,6 +1804,7 @@
       terrain: buildTerrain(themeName),
       mapImg: null,
       message: '',
+      notice: '',       /* V145 D1: refusal line, drawn over menu desc until next input */
       dialogue: null,       /* { lines: [{speaker, text}], i, done } */
       dialogueResolve: null,
       selectedDeploy: null,
@@ -1895,6 +1896,20 @@
     if (b.log.length > 6) { b.log.shift(); }
     b.message = text;
   }
+
+  /* V145 D1: a refusal the player must actually see. log() alone was
+   * invisible in menus: openActionMenu logged over it and the strip
+   * drew the selected item description instead of b.message. The
+   * notice is separate state, drawn ahead of the description in the
+   * log strip, and cleared only by the next meaningful input (menu
+   * move, confirm, cancel, cursor move, tap), never by a later log
+   * line from the menu that reopens under it. */
+  function refuse(b, text) {
+    log(b, text);
+    b.notice = text;
+    gridSfx('cancel');
+  }
+  function clearNotice(b) { if (b) { b.notice = ''; } }
 
   /* Facing math. Returns 1 front, 1.5 side, 2 back. */
   function facingMult(attacker, target) {
@@ -2287,7 +2302,11 @@
   /* Menus. Drawn on the bottom screen, clicked or keyed.               */
   /* ------------------------------------------------------------------ */
 
-  function openMenu(b, title, items) {
+  /* V145 D3: hint is per menu. Menus B can truly leave (Command,
+   * Action, Deployment) keep the B back hint and B now does leave
+   * them. Facing and the asks-to-join choice cannot be backed out
+   * of, so they pass a hint with no B promise. */
+  function openMenu(b, title, items, hint) {
     resetCamPan(b);
     /* V15 MENU STRIP: the command menu no longer sits on the field
      * at all. It is a horizontal strip in the help-strip band at
@@ -2311,6 +2330,7 @@
     for (var i = 0; i < items.length; i++) { if (!items[i].disabled) { sel = i; break; } }
     b.menu = {
       title: title,
+      hint: hint || 'Left/Right pick - Enter select - B back',
       items: items,
       sel: sel,
       x: 0,
@@ -2339,7 +2359,14 @@
     var m = b.menu;
     if (!m || idx < 0 || idx >= m.items.length) { return; }
     var item = m.items[idx];
-    if (item.disabled) { return; }
+    if (item.disabled) {
+      /* V145 D1: tapping or keying a greyed item used to do nothing
+       * silently. Select it and say why it is greyed. */
+      m.sel = idx;
+      refuse(b, item.reason || (item.label + ' is not available now.'));
+      return;
+    }
+    clearNotice(b);
     /* V41 AUDIO: picking a menu item confirms it. */
     gridSfx('confirm');
     closeMenu(b);
@@ -2420,7 +2447,7 @@
       { label: 'Down', run: function () { unit.facing = DIR.DOWN; done(); } },
       { label: 'Left', run: function () { unit.facing = DIR.LEFT; done(); } },
       { label: 'Right', run: function () { unit.facing = DIR.RIGHT; done(); } }
-    ]);
+    ], 'Left/Right pick - Enter select');
   }
 
   function openCommandMenu(b, unit) {
@@ -2433,11 +2460,12 @@
     b.pending = null;
     var canCombo = unit.kind === 'Bondkin' && unit.pathPoints >= COMBO_PP_COST;
     openMenu(b, unit.name + ' - Command', [
-      { label: 'Move', desc: 'Step to a blue tile.', disabled: unit.hasMoved, run: function () { startMove(b, unit); } },
-      { label: 'Action', desc: unit.kind === 'Wildlife' ? 'Attack a foe next to you.' : 'Attack, spells, or heal.', disabled: unit.hasActed, run: function () { openActionMenu(b, unit); } },
+      { label: 'Move', desc: 'Step to a blue tile.', disabled: unit.hasMoved, reason: 'Already moved this turn.', run: function () { startMove(b, unit); } },
+      { label: 'Action', desc: unit.kind === 'Wildlife' ? 'Attack a foe next to you.' : 'Attack, spells, or heal.', disabled: unit.hasActed, reason: 'Already acted this turn.', run: function () { openActionMenu(b, unit); } },
       { label: 'Combo' + (canCombo ? ' (' + COMBO_PP_COST + ' PP)' : ' (Bondkin)'),
         desc: 'Bondkin team attack. Costs 2 PP.',
         disabled: unit.hasActed || !canCombo,
+        reason: unit.hasActed ? 'Already acted this turn.' : (unit.kind !== 'Bondkin' ? 'Combo is Bondkin only.' : 'Combo needs ' + COMBO_PP_COST + ' PP.'),
         run: function () { startCombo(b, unit); } },
       { label: 'Wait', desc: 'End this turn now.', run: function () { endActiveTurn(b, true); } }
     ]);
@@ -2460,13 +2488,13 @@
      * Grimoire: "Beasts: No weapons, no Arts". */
     if (unit.kind !== 'Wildlife') {
       items.push(
-        { label: 'Fire - 8 MP', desc: 'Fire damage, range 3.', disabled: unit.mp < COST_BASIC, run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Fire', cost: COST_BASIC, range: 3, fx: 'fx_fire', power: 14 }); } },
-        { label: 'Fira - 12 MP', desc: 'Strong fire, range 3.', disabled: unit.mp < COST_MID, run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Fira', cost: COST_MID, range: 3, fx: 'fx_fira', power: 20 }); } },
-        { label: 'Cure - 8 MP', desc: 'Heal an ally, range 3.', disabled: unit.mp < COST_BASIC, run: function () { startTargeting(b, unit, { kind: 'cure', name: 'Cure', cost: COST_BASIC, range: 3, fx: 'fx_cure', power: 16 }); } }
+        { label: 'Fire - 8 MP', desc: 'Fire damage, range 3.', disabled: unit.mp < COST_BASIC, reason: 'Not enough MP for Fire.', run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Fire', cost: COST_BASIC, range: 3, fx: 'fx_fire', power: 14 }); } },
+        { label: 'Fira - 12 MP', desc: 'Strong fire, range 3.', disabled: unit.mp < COST_MID, reason: 'Not enough MP for Fira.', run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Fira', cost: COST_MID, range: 3, fx: 'fx_fira', power: 20 }); } },
+        { label: 'Cure - 8 MP', desc: 'Heal an ally, range 3.', disabled: unit.mp < COST_BASIC, reason: 'Not enough MP for Cure.', run: function () { startTargeting(b, unit, { kind: 'cure', name: 'Cure', cost: COST_BASIC, range: 3, fx: 'fx_cure', power: 16 }); } }
       );
     }
     if (unit.kind === 'Bondkin' && String(unit.bloodline || '').toLowerCase() === 'elf') {
-      items.splice(3, 0, { label: 'Leaf Cut - 8 MP', desc: 'Sharp leaf slash, range 3.', disabled: unit.mp < COST_BASIC, run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Leaf Cut', cost: COST_BASIC, range: 3, fx: 'fx_slash', power: 16 }); } });
+      items.splice(3, 0, { label: 'Leaf Cut - 8 MP', desc: 'Sharp leaf slash, range 3.', disabled: unit.mp < COST_BASIC, reason: 'Not enough MP for Leaf Cut.', run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Leaf Cut', cost: COST_BASIC, range: 3, fx: 'fx_slash', power: 16 }); } });
     }
     /* V16 STALE LOG LINE: the strip below the field draws b.message,
      * and this menu never logged, so the strip kept showing the
@@ -2505,10 +2533,10 @@
        * cancel back to the command menu kept it. The menu is
        * the clean state now: phase back to 'turn', pending
        * cleared, same as cancelToMenu does for a real cancel. */
-      log(b, 'No target in range for ' + pending.name + '.');
       b.phase = 'turn';
       b.pending = null;
       openActionMenu(b, unit);
+      refuse(b, 'No target in range for ' + pending.name + '.');
       return;
     }
     log(b, pending.name + ': pick a red tile. B cancels.');
@@ -2519,8 +2547,8 @@
       return manhattan(unit.x, unit.y, f.x, f.y) <= 2;
     });
     if (!foes.length) {
-      log(b, 'Combo needs a foe within 2 tiles.');
       openCommandMenu(b, unit);
+      refuse(b, 'Combo needs a foe within 2 tiles.');
       return;
     }
     b.phase = 'target';
@@ -2870,14 +2898,14 @@
     var ctx = b.topCtx;
     ctx.fillStyle = '#1a2438';
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-    /* ov3 turn order bar art for the y 0-16 strip, text drawn on top. */
-    var turnbar = loadImage('ov3_grid_turnbar.png');
-    if (imageReady(turnbar)) {
-      ctx.drawImage(turnbar, 0, 0, SCREEN_W, 16);
-    } else {
-      ctx.fillStyle = '#28344f';
-      ctx.fillRect(0, 0, SCREEN_W, 16);
-    }
+    /* V148: the ov3 turnbar art (512x32, unrelated vehicle icons)
+     * squashed to 256x16 was unreadable and carried no turn info.
+     * Plain bar instead, with identity-colored turn dots drawn
+     * below once the displayed order is known. */
+    ctx.fillStyle = '#28344f';
+    ctx.fillRect(0, 0, SCREEN_W, 16);
+    ctx.fillStyle = '#e8c838';
+    ctx.fillRect(0, 15, SCREEN_W, 1);
     /* Turn list header sits BELOW the 0-16 icon strip, never on it:
      * the strip art is a row of portraits that covered the text.
      * Rows start at y 38 so the header has clear space above them.
@@ -2914,6 +2942,23 @@
         for (var ai = 0; ai < activeIdx; ai++) { actedIds[b.order[ai].id] = true; }
         list = b.order.slice(activeIdx).concat(b.order.slice(0, activeIdx));
       }
+    }
+    /* V148: turn dots on the plain top bar, one per unit in the
+     * displayed order, colored by identity. The active unit gets
+     * a white ring; units that already acted sit dimmed. */
+    for (var di2 = 0; di2 < list.length && di2 < 16; di2++) {
+      var du = list[di2];
+      var dx = 12 + di2 * 15;
+      ctx.save();
+      if (actedIds[du.id] || !du.alive) { ctx.globalAlpha = 0.35; }
+      ctx.fillStyle = identityUnitColor(du);
+      ctx.beginPath(); ctx.arc(dx, 8, 4, 0, Math.PI * 2); ctx.fill();
+      if (b.active && du.id === b.active.id) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(dx, 8, 6, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
     }
     /* V35 FIX B2: the turn list is bigger and clearer. Rows are
      * 10px at a 17px pitch, five rows shown, with a "+N more" line
@@ -2975,7 +3020,10 @@
           label = mark + labelName + '...';
         }
       }
-      drawText(ctx, label, 6 + slideX, y, u.alive ? '#ffffff' : '#888888', isActive, 10);
+      /* V148 F1: turn rows carry identity colors (gold Mankind,
+       * blue Bondkin, green Wildlife, red Thirteen, white Hidden)
+       * instead of plain white for every unit. */
+      drawText(ctx, label, 6 + slideX, y, u.alive ? identityUnitColor(u) : '#888888', isActive, 10);
       if (u.status) {
         var labelW = ctx.measureText(label).width;
         if (6 + labelW + 4 + ctx.measureText(u.status.toUpperCase()).width < 140) {
@@ -3032,9 +3080,19 @@
        * last line reads whole with clear space below it inside the
        * box instead of crowding the box bottom edge. */
       if (b.phase === 'start') {
+        /* V147 D4: the start instruction lives once, in the overlay
+         * panel on the field screen. This box carries the matchup
+         * instead of echoing the same instruction a second time. */
+        var stP = 0;
+        var stF = 0;
+        for (var si = 0; si < b.units.length; si++) {
+          if (!b.units[si].alive) { continue; }
+          if (b.units[si].side === 'player') { stP++; }
+          else { stF++; }
+        }
         drawCentered(ctx, 'FIRST GRID BATTLE', 128, 134, '#ffe98a', true, 11);
-        drawCentered(ctx, 'Press Enter or Space, or tap', 128, 150, '#ffffff', false, 8);
-        drawCentered(ctx, 'START on the field below.', 128, 162, '#ffffff', false, 8);
+        drawCentered(ctx, stP + ' of yours against ' + stF + (stF === 1 ? ' foe' : ' foes'), 128, 150, '#ffffff', false, 8);
+        drawCentered(ctx, 'Saltquay Harbor', 128, 162, '#a8c8e8', false, 8);
       } else if (b.phase === 'deploy') {
         /* V75C F6: with no active unit yet the status box said
          * nothing useful. During deploy it carries the deploy
@@ -3048,7 +3106,7 @@
         }
         drawCentered(ctx, 'DEPLOY YOUR UNITS', 128, 134, '#ffe98a', true, 11);
         drawCentered(ctx, depP + ' of yours against ' + depF + (depF === 1 ? ' foe' : ' foes'), 128, 150, '#ffffff', false, 8);
-        drawCentered(ctx, 'Tap a unit, then a green tile.', 128, 162, '#ffffff', false, 8);
+        drawCentered(ctx, 'Tap a unit, then a bright tile.', 128, 162, '#ffffff', false, 8);
         drawCentered(ctx, 'Press Start when ready.', 128, 174, '#a8c8e8', false, 8);
       } else {
         drawText(ctx, 'No active unit.', 8, 140, '#a8a8c8', false, 8);
@@ -3065,7 +3123,7 @@
    * text changes; rings stay side-coded and the data colors at
    * grid.js:110-140 are untouched. */
   var IDENTITY_GRID_BONDKIN = ['aelindra', 'pip', 'halden', 'marnie', 'cinder'];
-  var IDENTITY_GRID_WILDLIFE = ['whelp', 'puk', 'mandragora', 'ghoul'];
+  var IDENTITY_GRID_WILDLIFE = ['whelp', 'puk', 'mandragora', 'ghoul', 'slime', 'goblin', 'wisp'];
   function identitySpeakerColor(name) {
     var n = String(name || '').toLowerCase();
     if (n.indexOf('maren') !== -1) { return '#ff6a5a'; }
@@ -3466,14 +3524,39 @@
     }
     drawFieldBorder(ctx, b.mapTheme || 'grass');
     if (b.phase === 'deploy') {
-      /* V11: deploy tiles pulse gently so the green zone is easy to see.
-       * V43: the pulse travels across the zone as a wave, phased by
-       * tile, so the deploy zone shimmers instead of blinking as one. */
+      /* V145 D4: the old rgba(60,200,80,0.26-0.50) wash vanished
+       * into the green grass. Deploy tiles keep the green identity
+       * but go bright lime at high alpha with a thick white outline
+       * and a dark inner diamond, the same outline language as the
+       * blue move and red target tiles, so the zone reads at a
+       * glance on grass, harbor stone, or forest floor. The V43
+       * travelling wave pulse stays, with a wider swing. */
       for (var dx = 0; dx < GRID_N; dx++) {
         for (var dy = 0; dy < GRID_N; dy++) {
           if (dx <= 1) {
-            var deployPulse = 0.38 + 0.12 * Math.sin(now / 220 + dx * 0.7 + dy * 0.5);
-            drawTile(ctx, dx, dy, 'rgba(60,200,80,' + deployPulse.toFixed(2) + ')', null);
+            var deployPulse = 0.68 + 0.20 * Math.sin(now / 220 + dx * 0.7 + dy * 0.5);
+            drawTile(ctx, dx, dy, 'rgba(140,255,70,' + deployPulse.toFixed(2) + ')', null);
+            var dp = tileToScreen(dx, dy);
+            ctx.save();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(dp.x, dp.y);
+            ctx.lineTo(dp.x + TILE_W / 2, dp.y + TILE_H / 2);
+            ctx.lineTo(dp.x, dp.y + TILE_H);
+            ctx.lineTo(dp.x - TILE_W / 2, dp.y + TILE_H / 2);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(20,60,10,0.85)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(dp.x, dp.y + 4);
+            ctx.lineTo(dp.x + TILE_W / 4, dp.y + TILE_H / 2);
+            ctx.lineTo(dp.x, dp.y + TILE_H - 4);
+            ctx.lineTo(dp.x - TILE_W / 4, dp.y + TILE_H / 2);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.restore();
           }
         }
       }
@@ -3919,7 +4002,10 @@
      * the selected command's description, never the stale
      * "pick a blue tile" line. */
     var menuSelItem = (b.menu && b.menu.items && typeof b.menu.sel === 'number') ? b.menu.items[b.menu.sel] : null;
-    var msgText = (menuSelItem && menuSelItem.desc) ? menuSelItem.desc : (b.message || '');
+    /* V145 D1: a live refusal notice outranks the item description
+     * until the next meaningful input clears it. */
+    var msgText = b.notice ? b.notice : ((menuSelItem && menuSelItem.desc) ? menuSelItem.desc : (b.message || ''));
+    var msgColor = b.notice ? '#ffb3a8' : '#ffffff';
     ctx.save();
     ctx.font = '8px monospace';
     ctx.textBaseline = 'top';
@@ -3940,13 +4026,13 @@
         var ro = targetReadout(b);
         ctx.save();
         ctx.font = 'bold 8px monospace';
-        ctx.fillStyle = '#ffe98a';
-        ctx.fillText(ro.info, 4, 12);
+        ctx.fillStyle = b.notice ? '#ffb3a8' : '#ffe98a';
+        ctx.fillText(b.notice ? b.notice : ro.info, 4, 12);
         ctx.restore();
         ctx.font = '8px monospace';
         ctx.fillStyle = '#ffffff';
         ctx.fillText(ro.pred, 4, 20);
-      } else if (b.phase !== 'move') {
+      } else if (b.phase !== 'move' || b.notice) {
         /* V52: at move phase the gold prompt line above already
          * carries the whole instruction, so the log line below it
          * ("Aelindra: pick a blue tile to move to. B cancels.")
@@ -3955,7 +4041,7 @@
          * logs the line for the narration history, it is just not
          * drawn twice. Target phase is untouched: it uses the
          * cursor/target readout branch above, not this one. */
-        ctx.font = '7px monospace';
+        ctx.font = b.notice ? 'bold 7px monospace' : '7px monospace';
         var msgWords = String(msgText).split(' ');
         var msgLine = '';
         var msgY = 12;
@@ -3963,7 +4049,7 @@
         for (var mi = 0; mi < msgWords.length && msgDrawn < 2; mi++) {
           var msgTest = msgLine ? msgLine + ' ' + msgWords[mi] : msgWords[mi];
           if (ctx.measureText(msgTest).width > SCREEN_W - 8 && msgLine) {
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = msgColor;
             ctx.fillText(msgLine, 4, msgY);
             msgLine = msgWords[mi];
             msgY += 8;
@@ -3971,11 +4057,14 @@
           } else { msgLine = msgTest; }
         }
         if (msgLine && msgDrawn < 2) {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = msgColor;
           ctx.fillText(msgLine, 4, msgY);
         }
       }
-    } else {
+    } else if (b.phase !== 'start') {
+      /* V147 D4: during the start overlay the log line only repeats
+       * the panel instruction under the dim veil, so it stays blank
+       * until the battle proper begins. */
       var logWords = String(msgText).split(' ');
       var logLine = '';
       var logY = 4;
@@ -3983,7 +4072,7 @@
       for (var wi = 0; wi < logWords.length && logDrawn < 2; wi++) {
         var logTest = logLine ? logLine + ' ' + logWords[wi] : logWords[wi];
         if (ctx.measureText(logTest).width > SCREEN_W - 8 && logLine) {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = msgColor;
           ctx.fillText(logLine, 4, logY);
           logLine = logWords[wi];
           logY += 11;
@@ -3991,7 +4080,7 @@
         } else { logLine = logTest; }
       }
       if (logLine && logDrawn < 2) {
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = msgColor;
         ctx.fillText(logLine, 4, logY);
       }
     }
@@ -4112,10 +4201,60 @@
     ctx.font = '8px monospace';
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('Arrows/WASD: move cursor  A/Z/Enter: select  B: back', 4, 156);
-    ctx.fillText('X: menu  Start: end deployment  F: speed 1x/2x/4x', 4, 167);
+    /* V145 D2: every line is phase-correct. The old strip said
+     * "Start: end deployment" in every phase and "Tap a tile to
+     * move" on the victory and defeat banners. */
+    var helpPhase = b ? b.phase : '';
+    var helpLine1 = 'Arrows/WASD: move cursor  A/Z/Enter: select';
+    var helpLine2 = 'X: menu  F: speed 1x/2x/4x';
+    var tapLine = '';
+    if (helpPhase === 'deploy') {
+      helpLine1 = 'Arrows/WASD: cursor  A/Z/Enter: pick/place';
+      helpLine2 = 'B: clear pick  X: menu  Start: start battle';
+      tapLine = 'Bright green outlined tiles: deploy zone.';
+    } else if (helpPhase === 'turn') {
+      helpLine1 = 'Arrows/WASD: move cursor  Enter: commands';
+      helpLine2 = 'X: menu  F: speed 1x/2x/4x';
+      tapLine = 'Pick Move, Action, Combo or Wait.';
+    } else if (helpPhase === 'move') {
+      helpLine1 = 'Arrows/WASD: move cursor  A/Z/Enter: move';
+      helpLine2 = 'B: back to commands  F: speed 1x/2x/4x';
+      tapLine = 'Step to a blue tile.';
+    } else if (helpPhase === 'target') {
+      helpLine1 = 'Arrows/WASD: move cursor  A/Z/Enter: confirm';
+      helpLine2 = 'B: back  F: speed 1x/2x/4x';
+      tapLine = (b.pending && b.pending.kind === 'cure') ? 'Pick an ally to heal.' : 'Pick a red tile.';
+    } else if (helpPhase === 'facing') {
+      helpLine1 = 'Left/Right: pick facing  Enter: confirm';
+      helpLine2 = 'F: speed 1x/2x/4x';
+      tapLine = 'Facing sets side and back hit risk.';
+    } else if (helpPhase === 'enemy') {
+      helpLine1 = 'Foe turn. Watch and wait.';
+      helpLine2 = 'F: speed 1x/2x/4x';
+      tapLine = 'Your next unit acts after the foe.';
+    } else if (helpPhase === 'anim') {
+      helpLine1 = 'Watch the action.';
+      helpLine2 = 'F: speed 1x/2x/4x';
+      tapLine = '';
+    } else if (helpPhase === 'won' || helpPhase === 'lost') {
+      helpLine1 = 'Press Enter or tap to continue.';
+      helpLine2 = helpPhase === 'won' ? 'Victory. All foes are knocked out.' : 'Defeat. The party has fallen.';
+      tapLine = 'Battle over in ' + (b.round || 1) + ((b.round || 1) === 1 ? ' round.' : ' rounds.');
+    } else if (helpPhase === 'dialogue' || (b && b.dialogue)) {
+      helpLine1 = 'B or tap: continue';
+      helpLine2 = 'F: speed 1x/2x/4x';
+      tapLine = '';
+    } else if (helpPhase === 'start') {
+      /* V147 D4: the overlay panel carries the one start
+       * instruction (and the B skip line). The help strip under
+       * the dim veil stays blank instead of repeating it. */
+      helpLine1 = '';
+      helpLine2 = '';
+      tapLine = '';
+    }
+    ctx.fillText(helpLine1, 4, 156);
+    ctx.fillText(helpLine2, 4, 167);
     ctx.fillStyle = '#a8c8e8';
-    var tapLine = 'Tap a tile to move. Step to a blue tile.';
     /* V20 U5: the deploy instruction lives once, in the gold header
      * prompt. The help strip used to repeat it word for word, so
      * this line names the deploy zone instead of repeating the
@@ -4136,8 +4275,8 @@
       if (curName.length > 20) { curName = curName.slice(0, 17) + '...'; }
       tapLine = 'Cursor: ' + curName + '  HP ' + Math.max(0, curUnit.hp) + '/' + curUnit.maxHp +
         '  MP ' + curUnit.mp + '/' + curUnit.mpMax;
-    } else if (b && b.phase === 'deploy') { tapLine = 'Green tiles are the deploy zone.'; }
-    else if (b && (b.phase === 'move' || b.phase === 'target') && b.active) {
+    } else if (b && b.phase === 'deploy') { tapLine = 'Bright green outlined tiles: deploy zone.'; }
+    else if (b && (b.phase === 'move' || b.phase === 'target' || b.phase === 'enemy' || b.phase === 'anim' || b.phase === 'facing') && b.active) {
       /* V53: the move/target instruction renders exactly once, in
        * the gold prompt line of the log strip. The old lines here
        * ("Tap a tile to move. Step to a blue tile." at move phase,
@@ -4185,7 +4324,10 @@
       b.guideOpen = false;
       b.guidePage = 0;
       b.guideSeen = readGuideSeen();
-      log(b, 'First grid battle. Press Enter or Space to start.');
+      /* V147 D4: log line carries no instruction. The overlay panel
+       * says how to start, and this line outlives the overlay into
+       * the opening dialogue, where the old wording read stale. */
+      log(b, 'First grid battle at Saltquay Harbor.');
     });
   }
 
@@ -4248,7 +4390,7 @@
     if (b.phase === 'won' || b.phase === 'lost') { return null; }
     if (b.dialogue) { return 'PRESS B OR TAP TO CONTINUE'; }
     switch (b.phase) {
-      case 'deploy': return 'TAP A UNIT, THEN A GREEN TILE';
+      case 'deploy': return 'TAP A UNIT, THEN A BRIGHT GREEN TILE';
       case 'turn': {
         if (!b.menu) { return 'PRESS ENTER TO OPEN COMMANDS'; }
         if (b.menu.title === 'Action') {
@@ -4335,7 +4477,7 @@
   }
 
   var GUIDE_PAGES = [
-    { step: 'STEP 1 - DEPLOY', lines: ['Tap one of your units, then tap', 'a green tile to place it.', 'When both are placed, press', 'START BATTLE.'] },
+    { step: 'STEP 1 - DEPLOY', lines: ['Tap one of your units, then tap', 'a bright green tile to place it.', 'When both are placed, press', 'START BATTLE.'] },
     { step: 'STEP 2 - YOUR TURN', lines: ['Pick Move, Action, Combo or', 'Wait from the menu.', 'Move first, then attack. Or', 'attack first, then move.'] },
     { step: 'STEP 3 - ATTACK', lines: ['Pick Action, then Attack, then', 'tap a red tile.', 'Side hits deal +50%. Back hits', 'deal x2. F changes speed.'] }
   ];
@@ -4395,7 +4537,11 @@
      * y96 to y94, HOW TO PLAY y124 to y120) and the footnote to
      * y141, so its descenders end clear of the border with room to
      * spare, and clear of the HOW TO PLAY button above it. */
-    drawCentered(ctx, 'A, Z, Enter and Space all work. Tap works too.', 128, 141, '#a8a8c8', false, 7);
+    /* V147 D4: footnote carries only what the panel does not
+     * already say. The old line repeated the start keys a third
+     * time; B skipping the guide was the one unique fact, and it
+     * used to sit dimmed in the help strip. */
+    drawCentered(ctx, 'B skips the guide.', 128, 141, '#a8a8c8', false, 7);
     ctx.restore();
   }
 
@@ -4643,7 +4789,7 @@
      * lines here; two-row menus leave it to the log strip, which
      * already shows the selected item's description. */
     var selItem = m.items[m.sel];
-    var hint = 'Left/Right pick - Enter select - B back';
+    var hint = m.hint || 'Left/Right pick - Enter select - B back';
     if (selItem && selItem.desc) {
       var descLines = wrapMenuText(ctx, String(selItem.desc), SCREEN_W - 12);
       if (!twoRows) {
@@ -4761,6 +4907,9 @@
     /* V11: the start overlay, the deploy START BATTLE button and the
      * prompt pill are tappable before any menu or tile handling. */
     if (b.phase === 'start') { handleStartTap(b, px, py); return; }
+    /* V145 D1: a tap is meaningful input, it clears the old refusal.
+     * A tap that is itself refused sets a fresh notice below. */
+    clearNotice(b);
     if (b.phase === 'deploy' && pointIn(b._deployBtn, px, py)) { deployStart(b); return; }
     if ((b.phase === 'move' || b.phase === 'target') && pointIn(b._promptPill, px, py)) {
       b.promptPulse = b.animClock;
@@ -4777,7 +4926,14 @@
       var sel = b.selectedDeploy;
       if (sel) {
         var occupant = unitAt(b, tile.x, tile.y);
-        if (tile.x <= 1 && !occupant) {
+        if (occupant && occupant.id === sel.id) {
+          b.selectedDeploy = null;
+          log(b, sel.name + ' stays put.');
+        } else if (tile.x > 1) {
+          refuse(b, 'Deploy on a bright green outlined tile.');
+        } else if (occupant) {
+          refuse(b, 'That deploy tile is occupied.');
+        } else if (tile.x <= 1 && !occupant) {
           sel.x = tile.x; sel.y = tile.y;
           var p = tileToScreen(tile.x, tile.y);
           sel.px = p.x; sel.py = p.y;
@@ -4792,18 +4948,23 @@
         }
       } else {
         var u = unitAt(b, tile.x, tile.y);
-        if (u && u.side === 'player') { b.selectedDeploy = u; log(b, u.name + ': pick a green tile.'); }
+        if (u && u.side === 'player') { b.selectedDeploy = u; log(b, u.name + ': pick a bright green tile.'); }
+        else { refuse(b, 'Tap one of your units first.'); }
       }
       return;
     }
     if (b.phase === 'move') {
       var ok = b.moveTiles.some(function (t) { return t.x === tile.x && t.y === tile.y; });
       if (ok) { doMove(b, b.active, tile.x, tile.y); }
+      else { refuse(b, 'Step to a blue tile.'); }
       return;
     }
     if (b.phase === 'target') {
       var hit = b.targetTiles.some(function (t) { return t.x === tile.x && t.y === tile.y; });
-      if (!hit) { return; }
+      if (!hit) {
+        refuse(b, (b.pending && b.pending.kind === 'cure') ? 'Pick an ally to heal.' : 'Pick a red tile.');
+        return;
+      }
       var target = unitAt(b, tile.x, tile.y);
       if (!target) { return; }
       var unit = b.active;
@@ -4853,14 +5014,30 @@
       else if (k === 'Escape' || k === 'b' || k === 'B') { gridSfx('cancel'); skipGuide(b); }
       return;
     }
+    /* V145 D1: meaningful keys clear the refusal notice. */
+    if (k === 'Escape' || k === 'b' || k === 'B' || k === 'Enter' || k === ' ' ||
+        k === 'a' || k === 'A' || k === 'z' || k === 'Z' ||
+        k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown' ||
+        (k >= '1' && k <= '9')) { clearNotice(b); }
     if (b.menu && (k >= '1' && k <= '9')) {
       var idx = parseInt(k, 10) - 1;
       runMenuItem(b, idx);
       return;
     }
     if (k === 'Escape' || k === 'b' || k === 'B') {
-      if (b.phase === 'move') { gridSfx('cancel'); b.phase = 'turn'; b.moveTiles = []; openCommandMenu(b, b.active); }
-      else if (b.phase === 'target') { gridSfx('cancel'); b.phase = 'turn'; b.targetTiles = []; openActionMenu(b, b.active); }
+      /* V145 D3: B truly goes back where it safely can, on the
+       * keyboard too (it was a no-op in every menu here). Action
+       * returns to Command; Command closes to the field (Enter, X
+       * or tapping the unit reopens it, same as X already did);
+       * Deployment closes to the deploy field. Facing and the
+       * asks-to-join choice stay final, and their hints no longer
+       * promise B. */
+      if (b.menu) {
+        if (b.menu.title === 'Action' && b.active) { gridSfx('cancel'); openCommandMenu(b, b.active); }
+        else if (b.menu.title === 'Deployment') { gridSfx('cancel'); closeMenu(b); }
+        else if (b.phase === 'turn' && / - Command$/.test(b.menu.title)) { gridSfx('cancel'); closeMenu(b); }
+      }
+      else if (b.phase === 'move' || b.phase === 'target' || b.phase === 'deploy') { gridSfx('cancel'); cancelToMenu(b); }
       return;
     }
     if (k === 'Enter' || k === ' ' || k === 'a' || k === 'A' || k === 'z' || k === 'Z') {
@@ -4963,8 +5140,14 @@
       b.phase = 'turn'; b.moveTiles = []; b.pending = null;
       if (b.active) { openCommandMenu(b, b.active); }
     } else if (b.phase === 'target') {
+      /* V145 D3: Combo is picked from Command, so B returns there;
+       * Attack and Arts are picked from Action, so B returns there. */
+      var wasCombo = !!(b.pending && b.pending.kind === 'combo');
       b.phase = 'turn'; b.targetTiles = []; b.pending = null;
-      if (b.active) { openActionMenu(b, b.active); }
+      if (b.active) { if (wasCombo) { openCommandMenu(b, b.active); } else { openActionMenu(b, b.active); } }
+    } else if (b.phase === 'deploy' && b.selectedDeploy) {
+      b.selectedDeploy = null;
+      log(b, 'Pick cleared. Tap a unit to place it.');
     }
   }
 
@@ -5001,6 +5184,9 @@
       return;
     }
     if (b.phase === 'won' || b.phase === 'lost') { return; }
+    /* V145 D1: any control press is meaningful input and clears the
+     * refusal notice; a press that is itself refused sets a new one. */
+    clearNotice(b);
     if (b.menu) {
       if (action === 'up') { moveMenuSel(b, -1); }
       else if (action === 'down') { moveMenuSel(b, 1); }
@@ -5012,7 +5198,10 @@
         runMenuItem(b, (typeof b.menu.sel === 'number') ? b.menu.sel : 0);
       }
       else if (action === 'cancel') {
+        /* V145 D3: same B-back contract as the keyboard handler. */
         if (b.menu.title === 'Action' && b.active) { gridSfx('cancel'); openCommandMenu(b, b.active); }
+        else if (b.menu.title === 'Deployment') { gridSfx('cancel'); closeMenu(b); }
+        else if (b.phase === 'turn' && / - Command$/.test(b.menu.title)) { gridSfx('cancel'); closeMenu(b); }
       }
       else if (action === 'menu') {
         if (b.menu.title === 'Deployment') { gridSfx('cancel'); closeMenu(b); }
@@ -5312,7 +5501,7 @@
       openMenu(b, k.name + ' asks to join', [
         { label: 'Yes, join us', run: function () { resolve(true); } },
         { label: 'Not yet', run: function () { resolve(false); } }
-      ]);
+      ], 'Left/Right pick - Enter select');
     });
     closeMenu(b);
     b.joined = answer;
@@ -5476,6 +5665,7 @@
      * Clear them the moment the phase flips, so the VICTORY /
      * DEFEAT banner paints over a clean field. */
     b.floats = [];
+    b.notice = '';
     b.moveTiles = [];
     b.targetTiles = [];
     b.pending = null;

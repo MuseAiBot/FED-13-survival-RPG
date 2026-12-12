@@ -2508,6 +2508,15 @@
             scheduleWildRespawn(wild);
             return;
           }
+          // V142 FIXES: never respawn same-row adjacent to another
+          // wild either (same y, |dx| <= 1). A wild that wandered
+          // beside this spawn tile while this one was gone would
+          // otherwise respawn straight into the colliding-labels
+          // framing the wander guard exists to prevent.
+          if (state.wild.some(function (w2) { return w2.y === def.y && Math.abs(w2.x - def.x) <= 1; })) {
+            scheduleWildRespawn(wild);
+            return;
+          }
           state.wild.push(makeWild(def));
         }
       }
@@ -5343,6 +5352,18 @@
             for (var sj = 0; sj < state.wild.length; sj++) {
               if (state.wild[sj] !== w && state.wild[sj].x === sx2 && state.wild[sj].y === sy2) free = false;
             }
+            // V142 FIXES: the step-aside tile must not leave this
+            // wild same-row adjacent to another wild either. Two
+            // wilds one tile apart on the same row put their
+            // ~2-tile-wide nameplates on the same line, and the
+            // V78 B8 hide rule then drops one label entirely
+            // (v142 chain: Whelp Lv6 (14,7) beside Ghoul Lv6
+            // (13,7) in Cragfall hid the Whelp pill). Same-row
+            // means same y and |dx| <= 1, checked against every
+            // other wild including the one this wild is stacked on.
+            for (var sa = 0; sa < state.wild.length; sa++) {
+              if (state.wild[sa] !== w && state.wild[sa].y === sy2 && Math.abs(state.wild[sa].x - sx2) <= 1) free = false;
+            }
             // V65 D3: never step aside onto an NPC's tile either.
             for (var sn = 0; sn < state.npcs.length; sn++) {
               if (state.npcs[sn].x === sx2 && state.npcs[sn].y === sy2) free = false;
@@ -5373,6 +5394,18 @@
     // V43 FIXES: never step onto a tile another wild occupies.
     for (var wi = 0; wi < state.wild.length; wi++) {
       if (state.wild[wi] !== w && state.wild[wi].x === nx && state.wild[wi].y === ny) return;
+    }
+    // V142 FIXES: never step into same-row adjacency with another
+    // wild either (same y, |dx| <= 1). The V43 tile check above
+    // only refused the occupied tile, so a wild could wander to
+    // the tile beside its neighbour and the two nameplates
+    // collided on one line (v142 chain: Whelp Lv6 stepped from
+    // (13,6) to (14,7) beside Ghoul Lv6 (13,7); the V78 B8 hide
+    // rule then dropped the Whelp pill). Every other guard above
+    // is unchanged: walkability, wildBlockedTile, player tile,
+    // NPC tile and the home-range rule all still apply first.
+    for (var wi2 = 0; wi2 < state.wild.length; wi2++) {
+      if (state.wild[wi2] !== w && state.wild[wi2].y === ny && Math.abs(state.wild[wi2].x - nx) <= 1) return;
     }
     // V65 D3: never step onto a tile an NPC currently occupies
     // (current position covers fixed stands, which is where the
@@ -8388,6 +8421,10 @@
           // shadow widens to two tones, and two horizontal cloth
           // seams cross the sail, so it reads as sewn canvas, not
           // a white triangle.
+          // V142: the two mast-side shadow tones were pale
+          // blue-gray #b9c6d8/#9fb0c8 and drove a blue-white read
+          // against the warm canvas. They warm to tan #cbb694 and
+          // #b3a17c, so the whole sail reads as warm canvas now.
           ctx.fillStyle = '#2a2f38';
           ctx.fillRect(sx + 11, sy + 2, 1, 1);
           ctx.fillRect(sx + 9, sy + 3, 1, 2);
@@ -8400,11 +8437,11 @@
           ctx.fillRect(sx + 6, sy + 7, 8, 2);
           ctx.fillStyle = '#c9b183';
           ctx.fillRect(sx + 6, sy + 7, 4, 2);
-          ctx.fillStyle = '#b9c6d8';
+          ctx.fillStyle = '#cbb694';
           ctx.fillRect(sx + 13, sy + 3, 1, 2);
           ctx.fillRect(sx + 12, sy + 5, 1, 2);
           ctx.fillRect(sx + 11, sy + 7, 1, 2);
-          ctx.fillStyle = '#9fb0c8';
+          ctx.fillStyle = '#b3a17c';
           ctx.fillRect(sx + 12, sy + 3, 1, 2);
           ctx.fillRect(sx + 11, sy + 5, 1, 2);
           ctx.fillRect(sx + 10, sy + 7, 1, 2);
@@ -8415,7 +8452,11 @@
           ctx.fillStyle = '#b09a72';
           ctx.fillRect(sx + 8, sy + 5, 6, 1);
           ctx.fillRect(sx + 6, sy + 8, 7, 1);
-          ctx.fillStyle = '#2f6fb8';
+          /* V142: foot band warmed from deep blue #2f6fb8 to rust
+           * #a85a28, so the sail reads as warm canvas, not blue
+           * and white. The band keeps its contrast against the
+           * #d9c69a canvas. */
+          ctx.fillStyle = '#a85a28';
           ctx.fillRect(sx + 6, sy + 9, 8, 2);
         } else {
           // V130 SAIL: jib in the same deeper canvas with a seam
@@ -8426,7 +8467,7 @@
           ctx.fillRect(sx + 2, sy + 9, 6, 1);
           ctx.fillStyle = '#c9b183';
           ctx.fillRect(sx + 2, sy + 9, 3, 1);
-          ctx.fillStyle = '#b9c6d8';
+          ctx.fillStyle = '#cbb694';
           ctx.fillRect(sx + 6, sy + 7, 2, 2);
           ctx.fillRect(sx + 7, sy + 9, 1, 1);
           ctx.fillStyle = '#a89878';
@@ -8434,7 +8475,8 @@
           ctx.fillRect(sx + 5, sy + 8, 1, 1);
           ctx.fillStyle = '#b09a72';
           ctx.fillRect(sx + 2, sy + 7, 4, 1);
-          ctx.fillStyle = '#2f6fb8';
+          /* V142: jib foot band warmed, same as the main sail. */
+          ctx.fillStyle = '#a85a28';
           ctx.fillRect(sx + 2, sy + 10, 6, 1);
         }
       }
@@ -8467,12 +8509,12 @@
         ctx.fillRect(sx + 6, sy + 14, 10, 2);
         ctx.fillStyle = '#c9b183';
         ctx.fillRect(sx + 8, sy + 10, 4, 2);
-        ctx.fillStyle = '#b9c6d8';
+        ctx.fillStyle = '#cbb694';
         ctx.fillRect(sx + 14, sy + 6, 1, 2);
         ctx.fillRect(sx + 13, sy + 8, 1, 2);
         ctx.fillRect(sx + 12, sy + 10, 1, 2);
         ctx.fillRect(sx + 11, sy + 12, 1, 2);
-        ctx.fillStyle = '#9fb0c8';
+        ctx.fillStyle = '#b3a17c';
         ctx.fillRect(sx + 13, sy + 6, 1, 2);
         ctx.fillRect(sx + 12, sy + 8, 1, 2);
         ctx.fillRect(sx + 11, sy + 10, 1, 2);
@@ -10303,7 +10345,16 @@
   }
 
   function drawTextBox(ctx, lines, index, shown) {
-    var boxH = 52;
+    /* V143 EVENING-DIALOG-FIX: match the engine text box geometry
+     * (engine.js DIALOGUE-FIT v9). The ov3_dialog_box art is 512x128
+     * with its cream interior at art y 20-108; drawn 52 high, the
+     * cream ran by+8 to by+44 while text started at by+5 with an
+     * 11px step, so line 1 glyphs were cut by the top frame and
+     * line 4 descenders by the bottom frame (eye-graded v143
+     * evening field dialogue, Fisher + Broker Voss, both
+     * viewports). At 58 high the cream runs by+9 to by+49 and
+     * text at by+9 with a 9px step keeps all 4 lines inside. */
+    var boxH = 58;
     var bx = 4, by = VIEW_H - boxH - 4, bw = VIEW_W - 8;
     var line = lines[index] || '';
     // Speaker portrait, resolved from the "Name: text" prefix.
@@ -10359,7 +10410,7 @@
     ctx.textBaseline = 'top';
     var fit = fitTextBoxLine(line, textW);
     var text = line.slice(0, shown);
-    wrapText(ctx, text, textX, by + 5, textW, 11, fit.fontPx);
+    wrapText(ctx, text, textX, by + 9, textW, 9, fit.fontPx);
     // Continue prompt blinks on the same 400ms beat as the other
     // dialogue screens. ov3_dialog_arrow.png replaces the 'v'/'A'
     // text when it has loaded; the text is the fallback.
@@ -12993,10 +13044,18 @@
        * as the placement guard above. A pill pinned at the viewport
        * clamp with its sprite center inside the pill span is
        * attached, not detached, and draws; anything else still
-       * hides here. */
+       * hides here.
+       * V142 FIXES: the center here used to add PILL_PAD (lr.x +
+       * lr.w / 2 + PILL_PAD), 3px stricter than the placement
+       * guard on right-shifted pills, so a pill placement accepted
+       * (center-off 9..12) was hidden at draw time: the D3
+       * reproduction hid Whelp Lv6 placed at above shift +12
+       * (center-off 11.67) because the draw check read 14.67.
+       * The draw check now uses the same plain center as the
+       * placement guard, as its comment always claimed. */
       var v132DrawPinned = (lr.x <= PILL_LEFT_MIN) || (lr.x >= Math.floor(PILL_RIGHT_MAX - PILL_PAD - lr.w));
       var v132DrawSpriteInPill = (lr.sx + 8 >= lr.x - PILL_PAD) && (lr.sx + 8 <= lr.x + lr.w + PILL_PAD);
-      if (Math.abs((lr.x + lr.w / 2 + PILL_PAD) - (lr.sx + 8)) > 12 && !(v132DrawPinned && v132DrawSpriteInPill)) { lr.hidden = true; return; }
+      if (Math.abs((lr.x + lr.w / 2) - (lr.sx + 8)) > 12 && !(v132DrawPinned && v132DrawSpriteInPill)) { lr.hidden = true; return; }
       if (pillHitsWater(lr.x, lr.top, lr.w) || pillHitsRoof(lr.x, lr.top, lr.w)) { return; }
       /* V116 F-A8: the band leader cap is gone with the band shelf
        * above. No band pills exist any more, so no leader can ever
