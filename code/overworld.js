@@ -2051,11 +2051,11 @@
     harefolk: 'Marnie', drakescale: 'Cinder'
   };
   var BLOODLINE_META = {
-    elf: { num: '001', name: 'Elf', totem: 'Starwarden', trait: 'Balanced, all special jobs.' },
-    puffkin: { num: '002', name: 'Puffkin', totem: 'Brightpom Sovereign', trait: 'Magic, fairy.' },
-    elderkin: { num: '003', name: 'Elderkin', totem: 'Quiet Flame Sage', trait: 'Magic, strong.' },
-    harefolk: { num: '004', name: 'Harefolk', totem: 'Moonhare Matriarch', trait: 'Fighting, fast.' },
-    drakescale: { num: '005', name: 'Drakescale', totem: 'Emberwyrm King', trait: 'Dragon, tough.' }
+    elf: { num: '001', name: 'Elf', totem: 'Starwarden', trait: 'Balanced, all special jobs.', reward: 'Starwarden Oath', desc: 'Forest and starlit. Long eared. Totem Spirit Starwarden.' },
+    puffkin: { num: '002', name: 'Puffkin', totem: 'Brightpom Sovereign', trait: 'Magic, fairy.', reward: 'Brightpom Gear', desc: 'Small, bright, clever. Totem Spirit Brightpom Sovereign.' },
+    elderkin: { num: '003', name: 'Elderkin', totem: 'Quiet Flame Sage', trait: 'Magic, strong.', reward: 'Quiet Flame Tome', desc: 'Old, calm, deep magic. Totem Spirit Quiet Flame Sage.' },
+    harefolk: { num: '004', name: 'Harefolk', totem: 'Moonhare Matriarch', trait: 'Fighting, fast.', reward: 'Moonhare Flute', desc: 'Swift, sharp, moonlit. Totem Spirit Moonhare Matriarch.' },
+    drakescale: { num: '005', name: 'Drakescale', totem: 'Emberwyrm King', trait: 'Dragon, tough.', reward: 'Emberwyrm Horn', desc: 'Scaled, hardy, ember born. Totem Spirit Emberwyrm King.' }
   };
   var STARTER_DEFS = {
     whelp: { name: 'Whelp', codex: '002', type: 'Fire', note: 'A small ember cub. Quick to spark, quick to learn.' },
@@ -2116,7 +2116,11 @@
    * the missing carry-sling line, the split Snare Orb sentence, and
    * the Bondkin desc/reward lines). The local builder below is the
    * fallback when the engine is not loaded; in normal play it never
-   * runs. */
+   * runs. V151 F02: the local fallback copy is aligned
+   * line for line with the engine builder (carry-sling
+   * line, Bondkin desc/trait/reward, canonical Codex,
+   * cutscene replay wording), and the list footer matches
+   * the engine wording, so no copy can drift silently. */
   function buildGrimoireEntries() {
     try {
       if (typeof FED13 !== 'undefined' && FED13 && typeof FED13.grimoireEntries === 'function') {
@@ -2140,12 +2144,13 @@
     entries.push({
       id: 'wildlife',
       title: 'Starter Wildlife: ' + (w ? w.name : wdef.name),
-      sub: 'Codex #' + (w ? (w.codex || wdef.codex) : wdef.codex) + '  ' + wdef.type,
+      sub: 'Codex #' + wdef.codex + '  ' + wdef.type,
       lines: [
-        (w ? w.name : wdef.name) + ', Codex #' + (w ? (w.codex || wdef.codex) : wdef.codex) + ', ' + wdef.type + ' type.',
+        (w ? w.name : wdef.name) + ', Codex #' + wdef.codex + ', ' + wdef.type + ' type.',
         wdef.note,
         'Level ' + ((w && w.level) || 1) + ', HP ' + ((w && w.hp) || 12) + ' / ' + ((w && w.maxHp) || 12) + '.',
         'Hatched from one of the 3 eggs the kind Wisp dropped on the mountain road.',
+        'It travels in a carry sling when young, too young to fight at first.',
         'Wildlife are caught with a Snare Orb. Bondkin are never caught.'
       ]
     });
@@ -2158,7 +2163,8 @@
       sub: 'Bloodline #' + blood.num + ' ' + blood.name + '  Totem Spirit ' + blood.totem,
       lines: [
         arcName + ', arc Bondkin of the ' + blood.name + ' bloodline, #' + blood.num + '.',
-        'Totem Spirit: ' + blood.totem + '. ' + blood.trait,
+        'Totem Spirit: ' + blood.totem + '. ' + blood.desc,
+        'Trait: ' + blood.trait + ' Reward: ' + blood.reward + '.',
         b ? 'Status: Joined your party. Fights beside your Wildlife.' : 'Status: Not yet joined. Meet in Saltquay.',
         'Bondkin ask to join. Trainers never hunt them.',
         'First grid battle: the arc Bondkin lends a hand beside the hatched Wildlife.'
@@ -2210,7 +2216,11 @@
     })();
     entries.push({
       id: 'contacts',
-      title: 'Contacts: ' + contacts.length + ' name' + (contacts.length === 1 ? '' : 's') + ' in the Grimoire.',
+      /* V149: same wording as the engine builder. Contacts are
+       * trainer names only. */
+      title: contacts.length
+        ? 'Contacts: ' + contacts.length + ' trainer name' + (contacts.length === 1 ? '' : 's') + '.'
+        : 'Contacts: no trainer names yet.',
       sub: 'Trainers write names in each other Grimoires for rematches',
       lines: contacts.length ? contacts.map(function (c) { return '- ' + c; }).concat([
         'Write a name in to call that trainer for a rematch.',
@@ -2228,13 +2238,15 @@
      * cannot fit the 192px panel. The entry carries the seen clips
      * so the sub-list never recomputes them. */
     var seenClips = cutsceneEntries();
+    /* No total claimed: branch-exclusive clips make the full
+     * log unattainable in one run. Same as engine. */
     entries.push({
       id: 'cutscenes',
       title: 'Cutscenes: ' + seenClips.length + ' seen',
       sub: seenClips.length ? 'Replays and summaries of the cutscenes you have seen.' : 'No cutscenes seen yet. They are recorded here when you see one.',
       lines: seenClips.length ? ['Cutscenes you have seen:'].concat(seenClips.map(function (c) { return '- ' + c.title; })).concat([
-        'Open a cutscene for its summary. B on the last summary page replays the clip.',
-        'Replays play the clip again, fullscreen, then return here.'
+        'Open a cutscene for its summary. B on the summary replays the clip.',
+        'Replays play the clip again, fullscreen, then return to the field.'
       ]) : [
         'No cutscenes seen yet.',
         'Cutscenes are recorded here when you see one: the cold open, the road down, Saltquay, and the Sky Galleon departure.',
@@ -5716,6 +5728,21 @@
     else if (variant === 5) { dark = '#5a7d2e'; mid = '#7ba23e'; lite = '#b5cf7a'; deep = '#3d5c1e'; }
     else if (variant === 7) { dark = '#5f97cc'; mid = '#7fb0dd'; lite = '#cfe0f2'; deep = '#3f6ea8'; }
     else { dark = '#b85a72'; mid = '#d97b92'; lite = '#f2b8c6'; deep = '#8a3a52'; }
+    // V150 DREAMREST PINES: snow border trees kept the grass-green
+    // variant palettes, so Dreamrest read as green pines on snow
+    // with only the frost variant pale. Every snow variant now
+    // takes a frost-blue family (shade still varies by variant, so
+    // silhouettes and values stay distinct), like a Pokemon snow
+    // route treeline. Blossom pink never reaches snow (Dreamrest
+    // converts it to frost), so variant 6 is left alone.
+    if (snow && variant !== 6) {
+      if (variant === 0) { dark = '#2f5a8a'; mid = '#4a7fb8'; lite = '#a8c8ec'; deep = '#1e3f66'; }
+      else if (variant === 1) { dark = '#3f6ea8'; mid = '#5f97cc'; lite = '#cfe0f2'; deep = '#2a4f7a'; }
+      else if (variant === 2) { dark = '#35648f'; mid = '#5488b5'; lite = '#b8d4ee'; deep = '#244a6e'; }
+      else if (variant === 3) { dark = '#5f97cc'; mid = '#84b4dd'; lite = '#e3effa'; deep = '#3f6ea8'; }
+      else if (variant === 4) { dark = '#4a7fb8'; mid = '#6fa3d4'; lite = '#cfe0f2'; deep = '#2f5a8a'; }
+      else if (variant === 5) { dark = '#7aa8cc'; mid = '#9cc2e0'; lite = '#eef5fc'; deep = '#5488b5'; }
+    }
     ctx.fillStyle = bg;
     ctx.fillRect(sx, sy, TILE, TILE);
     var cx = 8 + jx;
@@ -7121,16 +7148,85 @@
         // prints are irregular: some tiles have one print, some
         // two, one in six has none, with wide sideways jitter and
         // varying heights, so the track reads as walked snow.
-        ctx.fillStyle = ((Math.floor(ty / 2) + tx) % 2 === 0) ? '#e6eef7' : '#dce8f5';
+        /* V151 PATH: packed ice-blue fill, clearly darker than
+         * the near-white snowfield, so the track reads at a
+         * glance like a Pokemon snow route. */
+        ctx.fillStyle = ((Math.floor(ty / 2) + tx) % 2 === 0) ? '#c3d9ef' : '#b2cde9';
         ctx.fillRect(sx, sy, TILE, TILE);
-        var fpShade = 1 + ((tx + ty) % 2);
+        var fpShade = 2 + ((tx + ty) % 2);
         if (isGrassChar(tileAt(m, tx - 1, ty))) {
-          ctx.fillStyle = 'rgba(140,175,210,0.5)';
+          ctx.fillStyle = 'rgba(90,130,180,0.75)';
           ctx.fillRect(sx, sy, fpShade, TILE);
         }
         if (isGrassChar(tileAt(m, tx + 1, ty))) {
-          ctx.fillStyle = 'rgba(140,175,210,0.5)';
+          ctx.fillStyle = 'rgba(90,130,180,0.75)';
           ctx.fillRect(sx + 16 - fpShade, sy, fpShade, TILE);
+        }
+        /* V152 PATH ENDS: the side path strips ended in flat
+         * blue rectangles (v151 freeroam: blank ice slabs).
+         * A path tile facing snow to the north or south now
+         * takes the same edge shade across that end plus
+         * snow bites at the corners, so the track feathers
+         * into the snowfield like a Pokemon snow route
+         * instead of stopping at a ruler edge. A pale crack
+         * sparkle on some tiles breaks the flat fill. */
+        if (isGrassChar(tileAt(m, tx, ty - 1))) {
+          ctx.fillStyle = 'rgba(90,130,180,0.75)';
+          ctx.fillRect(sx, sy, TILE, fpShade);
+          ctx.fillStyle = '#eaf3fc';
+          ctx.fillRect(sx, sy, 3, 2);
+          ctx.fillRect(sx + 13, sy, 3, 2);
+          ctx.fillRect(sx + 6 + ((tx + ty) % 3), sy, 2, 1);
+        }
+        if (isGrassChar(tileAt(m, tx, ty + 1))) {
+          ctx.fillStyle = 'rgba(90,130,180,0.75)';
+          ctx.fillRect(sx, sy + 16 - fpShade, TILE, fpShade);
+          ctx.fillStyle = '#eaf3fc';
+          ctx.fillRect(sx, sy + 14, 3, 2);
+          ctx.fillRect(sx + 13, sy + 14, 3, 2);
+          ctx.fillRect(sx + 5 + ((tx * 2 + ty) % 4), sy + 15, 2, 1);
+        }
+        if ((tx * 5 + ty * 3) % 4 === 1) {
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          ctx.fillRect(sx + 3 + ((tx + ty) % 5), sy + 4 + ((tx * 2 + ty) % 6), 3, 1);
+          ctx.fillRect(sx + 4 + ((tx + ty) % 5), sy + 5 + ((tx * 2 + ty) % 6), 1, 2);
+        }
+        /* V154 SIDE SLABS: the isolated side path tiles (x3, x6,
+         * x13, x16 columns, no path neighbour left or right)
+         * still read as blank pale-blue rectangles against the
+         * snow (v152/v153 freeroam carried observation). The
+         * central track and the row-4 strips have path neighbours
+         * and are untouched. A side slab now takes a deeper ice
+         * wash, edge shade on both snow-facing sides, a dark
+         * crack with a white highlight lip and two sparkles, so
+         * it reads as cracked ice like a Pokemon snow route
+         * stepping stone, not a flat slab. Keyed by tile coords,
+         * never random per frame. */
+        if (tileAt(m, tx - 1, ty) !== '.' && tileAt(m, tx + 1, ty) !== '.') {
+          ctx.fillStyle = 'rgba(105,150,205,0.22)';
+          ctx.fillRect(sx, sy, TILE, TILE);
+          ctx.fillStyle = 'rgba(80,120,175,0.60)';
+          ctx.fillRect(sx, sy, 2, TILE);
+          ctx.fillRect(sx + 14, sy, 2, TILE);
+          ctx.fillStyle = '#eaf3fc';
+          ctx.fillRect(sx, sy, 2, 2);
+          ctx.fillRect(sx + 14, sy + 14, 2, 2);
+          var crk = (tx + ty) % 3;
+          var crx = sx + 3 + crk * 2;
+          ctx.fillStyle = 'rgba(60,95,145,0.80)';
+          ctx.fillRect(crx, sy + 2, 2, 3);
+          ctx.fillRect(crx + 2, sy + 5, 2, 3);
+          ctx.fillRect(crx + 1, sy + 8, 2, 3);
+          ctx.fillRect(crx + 3, sy + 11, 2, 3);
+          ctx.fillRect(crx + 4, sy + 6, 3, 1);
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          ctx.fillRect(crx + 2, sy + 2, 1, 3);
+          ctx.fillRect(crx + 4, sy + 5, 1, 3);
+          ctx.fillRect(crx + 3, sy + 8, 1, 3);
+          ctx.fillRect(sx + 10 - crk, sy + 3, 3, 1);
+          ctx.fillRect(sx + 11 - crk, sy + 2, 1, 3);
+          ctx.fillRect(sx + 4 + crk, sy + 12, 3, 1);
+          ctx.fillRect(sx + 5 + crk, sy + 11, 1, 3);
         }
         var fpH = (tx * 7 + ty * 11) % 6;
         if (fpH !== 0) {
@@ -7138,7 +7234,7 @@
           var fpJ2 = ((tx * 3 + ty * 7) % 5) - 2;
           var fpY1 = 2 + ((tx + ty * 2) % 3);
           var fpY2 = 9 + ((tx * 2 + ty) % 3);
-          ctx.fillStyle = 'rgba(70,95,130,0.6)';
+          ctx.fillStyle = 'rgba(55,80,120,0.85)';
           if ((tx + ty) % 2 === 0) {
             ctx.fillRect(sx + 4 + fpJ, sy + fpY1, 3, 2); ctx.fillRect(sx + 5 + fpJ, sy + fpY1 + 2, 2, 1);
             if (fpH % 2 === 0) {
@@ -7154,7 +7250,7 @@
         // Faint packed-snow patch on some tiles, so the track
         // carries tone variation besides the prints.
         if ((tx * 3 + ty * 5) % 4 === 0) {
-          ctx.fillStyle = 'rgba(213,226,242,0.7)';
+          ctx.fillStyle = 'rgba(140,175,215,0.55)';
           ctx.fillRect(sx + 3 + ((tx + ty) % 3) * 3, sy + 6, 6, 3);
         }
       }
@@ -7644,7 +7740,12 @@
           // 3-row tone runs break the street column into visible
           // patches instead of one vertical band.
           var sqRun = Math.floor(ty / 3) % 3;
-          ctx.fillStyle = sqRun === 0 ? '#7a5230' : sqRun === 1 ? '#b88f5c' : '#96683f';
+          // V150 TRUNK STREET: the dark brown runs plus dark ruts
+          // still read as one vertical trunk band at play scale.
+          // The street fill lightens to sandy trodden earth (the
+          // quay row keeps its darker wet tones), so the column
+          // reads as a sunlit harbor street, not bark.
+          ctx.fillStyle = sqRun === 0 ? '#9a7448' : sqRun === 1 ? '#c8a878' : '#b08a5c';
         }
         ctx.fillRect(sx, sy, TILE, TILE);
         var sqH = tileHash(tx, ty);
@@ -7709,9 +7810,23 @@
           // right column (sx..3), 9px total. Second run is 5px
           // tall so it ends exactly at the tile edge.
           var sqWearX = sqLeft ? 0 : 11, sqWearW = sqLeft ? 4 : 5;
-          ctx.fillStyle = '#d8b878';
+          ctx.fillStyle = '#ecd09a';
           ctx.fillRect(sx + sqWearX, sy + 1 + sqPh, sqWearW, 6);
           ctx.fillRect(sx + sqWearX, sy + 9 + sqPh, sqWearW, 5);
+          // V150 FLAGSTONES: pale stepping slabs laid across the
+          // seam every other row break the vertical band into a
+          // walked street rhythm, the way Pokemon town paths use
+          // light paving to carry the eye along the route. Each
+          // slab half is drawn by its own column tile.
+          if (ty % 2 === 0) {
+            var sqSlabX = sqLeft ? 0 : 4, sqSlabW = sqLeft ? 12 : 12;
+            ctx.fillStyle = '#e3d3ac';
+            ctx.fillRect(sx + sqSlabX, sy + 6, sqSlabW, 4);
+            ctx.fillStyle = '#b89a6a';
+            ctx.fillRect(sx + sqSlabX, sy + 9, sqSlabW, 1);
+            ctx.fillStyle = '#f2e6c4';
+            ctx.fillRect(sx + sqSlabX + 1, sy + 6, sqSlabW - 2, 1);
+          }
         } else if (tileAt(m, tx - 1, ty) === '.' && tileAt(m, tx + 1, ty) === '.') {
           ctx.fillRect(sx, sy + 1 + (tx % 2), TILE, 4);
           ctx.fillRect(sx, sy + 11 - (tx % 2), TILE, 4);
@@ -8395,17 +8510,33 @@
         // a soft reflection (next block) carry it onto row 13.
         // Hull: cream gunwale, brown body, tan stripe, red-brown
         // trim, tapered keel.
-        ctx.fillStyle = '#f5f0dc';
-        ctx.fillRect(sx + (boatL ? 1 : 0), sy + 10, boatL ? 15 : 14, 1);
+        /* V155 BOAT: hull raised and deepened, sail widened to
+         * the full tile, pennant enlarged, so hull, cream sail
+         * and red pennant read from the plaza. Same painted
+         * tiles as before ((9,11) upper sail, (9,12)-(10,12)
+         * hull and lower sails, row 13 reflection); no walkable
+         * tile, NPC or dock interaction is newly covered. */
+        ctx.fillStyle = '#e8d5a8';
+        ctx.fillRect(sx + (boatL ? 0 : 0), sy + 8, boatL ? 16 : 15, 1);
         ctx.fillStyle = '#5d3a1a';
-        ctx.fillRect(sx + (boatL ? 1 : 0), sy + 11, boatL ? 15 : 14, 4);
+        ctx.fillRect(sx + (boatL ? 0 : 0), sy + 9, boatL ? 16 : 15, 6);
         ctx.fillRect(sx + (boatL ? 3 : 1), sy + 15, boatL ? 13 : 12, 1);
         ctx.fillStyle = '#a8763e';
-        ctx.fillRect(sx + (boatL ? 1 : 0), sy + 12, boatL ? 15 : 14, 1);
+        ctx.fillRect(sx + (boatL ? 0 : 0), sy + 11, boatL ? 16 : 15, 1);
         ctx.fillStyle = '#8a4a2a';
-        ctx.fillRect(sx + (boatL ? 1 : 0), sy + 14, boatL ? 15 : 14, 1);
+        ctx.fillRect(sx + (boatL ? 0 : 0), sy + 13, boatL ? 16 : 15, 1);
         ctx.fillStyle = '#3a2410';
         ctx.fillRect(sx + (boatL ? 5 : 2), sy + 15, boatL ? 9 : 10, 1);
+        /* V152 BOAT: bow and stern taper plus a foam wake at
+         * the waterline, so the hull sits in the harbor
+         * instead of reading as a brown bar (v151 freeroam:
+         * boat small, sail hides behind the quay). The wake
+         * is pale foam flecks along both hull ends. */
+        ctx.fillStyle = '#5d3a1a';
+        if (boatL) { ctx.fillRect(sx + 1, sy + 13, 2, 2); } else { ctx.fillRect(sx + 12, sy + 13, 2, 2); }
+        ctx.fillStyle = 'rgba(230,242,252,0.9)';
+        ctx.fillRect(sx + (boatL ? 0 : 11), sy + 15, 4, 1);
+        ctx.fillRect(sx + (boatL ? 3 : 8), sy + 10, 3, 1);
         // Mast on the center seam: 1px from each tile, 2px total.
         ctx.fillStyle = '#4a3018';
         ctx.fillRect(sx + (boatL ? 15 : 0), sy, 1, 11);
@@ -8430,54 +8561,71 @@
           ctx.fillRect(sx + 9, sy + 3, 1, 2);
           ctx.fillRect(sx + 7, sy + 5, 1, 2);
           ctx.fillRect(sx + 5, sy + 7, 1, 4);
-          ctx.fillStyle = '#d9c69a';
-          ctx.fillRect(sx + 12, sy + 2, 2, 1);
-          ctx.fillRect(sx + 10, sy + 3, 4, 2);
-          ctx.fillRect(sx + 8, sy + 5, 6, 2);
-          ctx.fillRect(sx + 6, sy + 7, 8, 2);
-          ctx.fillStyle = '#c9b183';
+          ctx.fillStyle = '#f7ecc8';
+          ctx.fillRect(sx + 11, sy + 1, 3, 2);
+          ctx.fillRect(sx + 9, sy + 3, 5, 2);
+          ctx.fillRect(sx + 6, sy + 5, 8, 2);
+          ctx.fillRect(sx + 3, sy + 7, 11, 2);
+          ctx.fillStyle = '#bf9a5f';
           ctx.fillRect(sx + 6, sy + 7, 4, 2);
-          ctx.fillStyle = '#cbb694';
+          ctx.fillStyle = '#bd9a5e';
           ctx.fillRect(sx + 13, sy + 3, 1, 2);
           ctx.fillRect(sx + 12, sy + 5, 1, 2);
           ctx.fillRect(sx + 11, sy + 7, 1, 2);
-          ctx.fillStyle = '#b3a17c';
+          ctx.fillStyle = '#a37f47';
           ctx.fillRect(sx + 12, sy + 3, 1, 2);
           ctx.fillRect(sx + 11, sy + 5, 1, 2);
           ctx.fillRect(sx + 10, sy + 7, 1, 2);
-          ctx.fillStyle = '#a89878';
+          ctx.fillStyle = '#8f7440';
           ctx.fillRect(sx + 11, sy + 4, 1, 2);
           ctx.fillRect(sx + 9, sy + 6, 1, 2);
           ctx.fillRect(sx + 7, sy + 8, 1, 1);
-          ctx.fillStyle = '#b09a72';
+          ctx.fillStyle = '#96763f';
           ctx.fillRect(sx + 8, sy + 5, 6, 1);
           ctx.fillRect(sx + 6, sy + 8, 7, 1);
-          /* V142: foot band warmed from deep blue #2f6fb8 to rust
+          /* V151 SAIL: canvas deepened again to golden tan
+           * (#cfa96a body, #bd9a5e/#a37f47 shade, #96763f seams)
+           * so the sail reads warm tan at play scale, not
+           * blue-white against the harbor water. V142: foot band warmed from deep blue #2f6fb8 to rust
            * #a85a28, so the sail reads as warm canvas, not blue
            * and white. The band keeps its contrast against the
            * #d9c69a canvas. */
           ctx.fillStyle = '#a85a28';
-          ctx.fillRect(sx + 6, sy + 9, 8, 2);
+          ctx.fillRect(sx + 3, sy + 9, 11, 2);
+          /* V152 SAIL EDGE: dark outline down the mast side
+           * and along the foot, so the golden sail separates
+           * from the pale quay stone behind it. */
+          ctx.fillStyle = '#2a2f38';
+          ctx.fillRect(sx + 14, sy + 1, 1, 10);
+          ctx.fillRect(sx + 3, sy + 11, 11, 1);
+          ctx.fillRect(sx + 2, sy + 7, 1, 4);
+          ctx.fillRect(sx + 5, sy + 5, 1, 2);
         } else {
           // V130 SAIL: jib in the same deeper canvas with a seam
           // and a mid-tone patch, so it matches the main sail.
-          ctx.fillStyle = '#d9c69a';
-          ctx.fillRect(sx + 2, sy + 5, 2, 2);
-          ctx.fillRect(sx + 2, sy + 7, 4, 2);
+          ctx.fillStyle = '#f7ecc8';
+          ctx.fillRect(sx + 2, sy + 3, 2, 2);
+          ctx.fillRect(sx + 2, sy + 5, 4, 2);
+          ctx.fillRect(sx + 2, sy + 7, 6, 2);
           ctx.fillRect(sx + 2, sy + 9, 6, 1);
-          ctx.fillStyle = '#c9b183';
+          ctx.fillStyle = '#bf9a5f';
           ctx.fillRect(sx + 2, sy + 9, 3, 1);
-          ctx.fillStyle = '#cbb694';
+          ctx.fillStyle = '#bd9a5e';
           ctx.fillRect(sx + 6, sy + 7, 2, 2);
           ctx.fillRect(sx + 7, sy + 9, 1, 1);
-          ctx.fillStyle = '#a89878';
+          ctx.fillStyle = '#8f7440';
           ctx.fillRect(sx + 4, sy + 6, 1, 2);
           ctx.fillRect(sx + 5, sy + 8, 1, 1);
-          ctx.fillStyle = '#b09a72';
+          ctx.fillStyle = '#96763f';
           ctx.fillRect(sx + 2, sy + 7, 4, 1);
           /* V142: jib foot band warmed, same as the main sail. */
           ctx.fillStyle = '#a85a28';
           ctx.fillRect(sx + 2, sy + 10, 6, 1);
+          /* V153 JIB EDGE: dark leading edge on the jib. */
+          ctx.fillStyle = '#2a2f38';
+          ctx.fillRect(sx + 4, sy + 5, 1, 1);
+          ctx.fillRect(sx + 6, sy + 7, 1, 2);
+          ctx.fillRect(sx + 8, sy + 9, 1, 2);
         }
       }
       // Main sail, upper half: the tall triangle rising through the
@@ -8489,44 +8637,63 @@
         // mast-side shadow and fold lines as the lower half.
         // V130 SAIL: deeper canvas, two-tone shadow, mid-tone
         // patch and cloth seams, matching the lower half.
+        /* V153 BOAT: pennant bigger and raised to the mast
+         * top, sail body cream #f2e2b6 (was golden tan
+         * #cfa96a, camouflaged against the quay sand from
+         * the north), dark outline on both sail edges, so
+         * mast, sail and flag read from the plaza. Same
+         * tiles, boat unmoved, water still solid. */
+        /* V156 BOAT: pennant widened 7 to 10px inside the same
+         * (9,11) tile, cream stripe and dark edges, so the flag
+         * reads at play scale (v155 play: pennant tiny). Same
+         * tile, mast and sail untouched. */
+        ctx.fillStyle = '#5a1010';
+        ctx.fillRect(sx + 5, sy, 10, 4);
         ctx.fillStyle = '#d83838';
-        ctx.fillRect(sx + 12, sy + 2, 3, 2);
+        ctx.fillRect(sx + 6, sy + 1, 9, 2);
+        ctx.fillStyle = '#f7ecc8';
+        ctx.fillRect(sx + 6, sy + 1, 9, 1);
         ctx.fillStyle = '#4a3018';
         ctx.fillRect(sx + 15, sy + 4, 1, 12);
         ctx.fillStyle = '#2a2f38';
-        ctx.fillRect(sx + 13, sy + 4, 1, 2);
-        ctx.fillRect(sx + 11, sy + 6, 1, 2);
-        ctx.fillRect(sx + 9, sy + 8, 1, 2);
-        ctx.fillRect(sx + 7, sy + 10, 1, 2);
-        ctx.fillRect(sx + 6, sy + 12, 1, 2);
-        ctx.fillRect(sx + 5, sy + 14, 1, 2);
-        ctx.fillStyle = '#d9c69a';
-        ctx.fillRect(sx + 14, sy + 4, 2, 2);
-        ctx.fillRect(sx + 12, sy + 6, 4, 2);
-        ctx.fillRect(sx + 10, sy + 8, 6, 2);
-        ctx.fillRect(sx + 8, sy + 10, 8, 2);
-        ctx.fillRect(sx + 7, sy + 12, 9, 2);
-        ctx.fillRect(sx + 6, sy + 14, 10, 2);
-        ctx.fillStyle = '#c9b183';
+        ctx.fillRect(sx + 12, sy + 4, 1, 2);
+        ctx.fillRect(sx + 10, sy + 6, 1, 2);
+        ctx.fillRect(sx + 7, sy + 8, 1, 2);
+        ctx.fillRect(sx + 4, sy + 10, 1, 2);
+        ctx.fillRect(sx + 2, sy + 12, 1, 2);
+        ctx.fillRect(sx, sy + 14, 1, 2);
+        ctx.fillStyle = '#f7ecc8';
+        ctx.fillRect(sx + 13, sy + 4, 3, 2);
+        ctx.fillRect(sx + 11, sy + 6, 5, 2);
+        ctx.fillRect(sx + 8, sy + 8, 8, 2);
+        ctx.fillRect(sx + 5, sy + 10, 11, 2);
+        ctx.fillRect(sx + 3, sy + 12, 13, 2);
+        ctx.fillRect(sx + 1, sy + 14, 15, 2);
+        ctx.fillStyle = '#bf9a5f';
         ctx.fillRect(sx + 8, sy + 10, 4, 2);
-        ctx.fillStyle = '#cbb694';
+        ctx.fillStyle = '#bd9a5e';
         ctx.fillRect(sx + 14, sy + 6, 1, 2);
         ctx.fillRect(sx + 13, sy + 8, 1, 2);
         ctx.fillRect(sx + 12, sy + 10, 1, 2);
         ctx.fillRect(sx + 11, sy + 12, 1, 2);
-        ctx.fillStyle = '#b3a17c';
+        ctx.fillStyle = '#a37f47';
         ctx.fillRect(sx + 13, sy + 6, 1, 2);
         ctx.fillRect(sx + 12, sy + 8, 1, 2);
         ctx.fillRect(sx + 11, sy + 10, 1, 2);
         ctx.fillRect(sx + 10, sy + 12, 1, 2);
-        ctx.fillStyle = '#a89878';
+        ctx.fillStyle = '#8f7440';
         ctx.fillRect(sx + 12, sy + 7, 1, 2);
         ctx.fillRect(sx + 10, sy + 9, 1, 2);
         ctx.fillRect(sx + 9, sy + 11, 1, 2);
         ctx.fillRect(sx + 8, sy + 13, 1, 2);
-        ctx.fillStyle = '#b09a72';
+        ctx.fillStyle = '#96763f';
         ctx.fillRect(sx + 10, sy + 8, 6, 1);
         ctx.fillRect(sx + 7, sy + 12, 9, 1);
+        /* V153 SAIL EDGE: dark outline down the mast side
+         * of the upper sail, matching the lower half, so
+         * the cream sail separates from the quay sand. */
+        ctx.fillStyle = '#2a2f38';
+        ctx.fillRect(sx + 15, sy + 4, 1, 12);
       }
       if (mapId === 'saltquay' && ch === '.' && ty === 11 && tx === 10) {
         ctx.fillStyle = '#4a3018';
@@ -9309,9 +9476,10 @@
           var ti;
           for (ti = 0; ti < tiers.length; ti++) {
             var tr = tiers[ti];
-            ctx.fillStyle = tr[0] <= 2 ? '#4ca84c' : '#266e2c';
+            // V150: pale frost blue, not grass green (see paintBorderTree).
+            ctx.fillStyle = tr[0] <= 2 ? '#a8c8ec' : '#3f6ea8';
             ctx.fillRect(sx + tr[1] * pu, sy + tr[0] * pu, (8 - tr[1]) * pu, pu);
-            ctx.fillStyle = tr[0] <= 2 ? '#4ca84c' : '#348c38';
+            ctx.fillStyle = tr[0] <= 2 ? '#cfe0f2' : '#5f97cc';
             ctx.fillRect(sx + 8 * pu, sy + tr[0] * pu, (tr[2] - 7) * pu, pu);
           }
           ctx.fillStyle = '#603e1e';
@@ -9334,8 +9502,8 @@
             ctx.fillRect(sx + 4 * pu, sy + 9 * pu, 2 * pu, pu);
           }
         } else if (mapId === 'dreamrest' && t.sheet === TILE_SHEETS.snow &&
-            (t.index === 6 || ((tx === 0 || tx === 19) &&
-              (t.index === 12 || t.index === 15 || t.index === 11 || t.index === 8)))) {
+            (t.index === 6 || t.index === 15 || ((tx === 0 || tx === 19) &&
+              (t.index === 12 || t.index === 11 || t.index === 8)))) {
           // V57 BORDER TREES: the V52 1-2px accents were invisible
           // at play scale, so the pines still read as cloned blobs.
           // Border tiles only (true border coordinates, so the row
@@ -9352,10 +9520,15 @@
           // (side columns only: top and bottom rows keep their
           // NORTH_ROW/SOUTH_ROW low stretches), so every side tile
           // gets one of the four value-distinct variants.
-          if (ty === 0 || ty === 14 || tx === 0 || tx === 19) {
-            paintBorderTree(ctx, sx, sy, treeVariant(), treeJitter(), true);
-            v60Tree = true;
-          }
+          /* V152 GATE PINES: interior Dreamrest pine and
+           * bush cells (the gate flanks at row 13, the row 1
+           * posts) entered this branch but never painted, so
+           * the base snow-sheet art showed as small dark
+           * green pines mixed into the frost treeline (v151
+           * freeroam eye nit). Every pine or bush cell on
+           * the snow map now takes the frost repaint. */
+          paintBorderTree(ctx, sx, sy, treeVariant(), treeJitter(), true);
+          v60Tree = true;
         } else if (mapId !== 'saltquay' && t.sheet === TILE_SHEETS.nature &&
             (t.index === 8 || t.index === 9 || t.index === 10 || t.index === 11)) {
           // V57 BORDER TREES: same full repaint as the snow pines
@@ -10010,24 +10183,42 @@
       if (mapId === 'saltquay' && ch === '#' && ty === 0 && t.index === 4) {
         ctx.fillStyle = (tx % 3 === 0) ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.08)';
         ctx.fillRect(sx, sy, TILE, TILE);
+        // V150 MERLONS: the v127 merlons were 3px of mid grey on
+        // grey stone and never read at play scale. They now stand
+        // 5px tall with a pale cap and a dark shadow line, and the
+        // gaps between them are cut dark, so the north wall reads
+        // as a crenellated town wall. Ivy drops below the caps.
         if (tx % 2 === 0) {
-          ctx.fillStyle = '#8a8f96';
-          ctx.fillRect(sx + 2, sy, 5, 3);
-          ctx.fillRect(sx + 10, sy, 4, 3);
+          ctx.fillStyle = '#2e3138';
+          ctx.fillRect(sx, sy, 2, 5);
+          ctx.fillRect(sx + 7, sy, 3, 5);
+          ctx.fillRect(sx + 14, sy, 2, 5);
+          ctx.fillStyle = '#aab0b8';
+          ctx.fillRect(sx + 2, sy, 5, 5);
+          ctx.fillRect(sx + 10, sy, 4, 5);
+          ctx.fillStyle = '#e8ecf0';
+          ctx.fillRect(sx + 2, sy, 5, 1);
+          ctx.fillRect(sx + 10, sy, 4, 1);
           ctx.fillStyle = '#5d636a';
-          ctx.fillRect(sx + 2, sy + 3, 5, 1);
-          ctx.fillRect(sx + 10, sy + 3, 4, 1);
+          ctx.fillRect(sx + 2, sy + 5, 5, 1);
+          ctx.fillRect(sx + 10, sy + 5, 4, 1);
         } else {
-          ctx.fillStyle = '#3a3d44';
-          ctx.fillRect(sx + 5, sy, 6, 2);
+          ctx.fillStyle = '#2e3138';
+          ctx.fillRect(sx, sy, TILE, 4);
+          ctx.fillStyle = '#aab0b8';
+          ctx.fillRect(sx + 5, sy, 6, 4);
+          ctx.fillStyle = '#e8ecf0';
+          ctx.fillRect(sx + 5, sy, 6, 1);
+          ctx.fillStyle = '#5d636a';
+          ctx.fillRect(sx + 5, sy + 4, 6, 1);
         }
         if (tx % 3 === 1) {
           ctx.fillStyle = '#3f8f3e';
-          ctx.fillRect(sx + 3, sy + 2, 2, 5);
-          ctx.fillRect(sx + 11, sy + 3, 2, 4);
+          ctx.fillRect(sx + 3, sy + 6, 2, 5);
+          ctx.fillRect(sx + 11, sy + 7, 2, 4);
           ctx.fillStyle = '#5cb85c';
-          ctx.fillRect(sx + 3, sy + 2, 1, 3);
-          ctx.fillRect(sx + 11, sy + 3, 1, 2);
+          ctx.fillRect(sx + 3, sy + 6, 1, 3);
+          ctx.fillRect(sx + 11, sy + 7, 1, 2);
         }
         if (tx % 4 === 1) {
           ctx.fillStyle = '#2e7d32';
@@ -10574,6 +10765,29 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
   }
+  /* V149 IDENTITY INK: kind word in its identity color, dark
+   * shades for parchment and the selected gold row. Same helper
+   * as the engine Grimoire. */
+  function drawGrimoireTitle(ctx, title, x, y, ink) {
+    var words = ['Wildlife', 'Bondkin'];
+    var kindColors = { Wildlife: '#145214', Bondkin: '#173a7d' };
+    ctx.fillStyle = ink;
+    for (var wi = 0; wi < words.length; wi++) {
+      var at = String(title).indexOf(words[wi]);
+      if (at >= 0) {
+        var pre = String(title).slice(0, at);
+        var post = String(title).slice(at + words[wi].length);
+        ctx.fillText(pre, x, y);
+        var kx = x + ctx.measureText(pre).width;
+        ctx.fillStyle = kindColors[words[wi]];
+        ctx.fillText(words[wi], kx, y);
+        ctx.fillStyle = ink;
+        ctx.fillText(post, kx + ctx.measureText(words[wi]).width, y);
+        return;
+      }
+    }
+    ctx.fillText(title, x, y);
+  }
   function drawGrimoire(ctx) {
     var entries = buildGrimoireEntries();
     var shown = state.grimoireDetail >= 0 ? entries[state.grimoireDetail] : entries[state.grimoireIndex];
@@ -10596,7 +10810,7 @@
     ctx.fillText('GRIMOIRE', 12, 10);
     ctx.font = '10px monospace';
     ctx.fillStyle = GRIMOIRE_PANEL_TEXT;
-    ctx.fillText(clipListOpen ? ('Cutscenes: ' + cutClips.length + ' seen') : 'Wiki and contact book', 12, 26);
+    ctx.fillText(clipListOpen ? (cutE.entry && cutE.entry.title ? cutE.entry.title : ('Cutscenes: ' + cutClips.length + ' seen')) : 'Wiki and contact book', 12, 26);
     if (clipListOpen) {
       /* V84 E-31: the Cutscenes entry draws a sub-list, not lines.
        * L1 is the clip list (scrolling window of 7 rows). Rows sit
@@ -10657,8 +10871,7 @@
         titlePx--;
         ctx.font = 'bold ' + titlePx + 'px monospace';
       }
-      ctx.fillStyle = GRIMOIRE_INK;
-      ctx.fillText(pageTitle, 62, 48);
+      drawGrimoireTitle(ctx, pageTitle, 62, 48, GRIMOIRE_INK);
       ctx.font = '9px monospace';
       var subLines = wrapLinesFor(ctx, pageSub, VIEW_W - 62 - 14);
       for (var si = 0; si < subLines.length && si < 2; si++) {
@@ -10712,9 +10925,8 @@
           ctx.strokeRect(8.5, yy + 0.5, 239, 14);
         }
         drawGrimoireBookIcon(ctx, 12, yy + 2, 8, 11, eSel ? '#101030' : '#8a6d1f', eSel ? '#f2e8c8' : GRIMOIRE_PARCHMENT);
-        ctx.fillStyle = GRIMOIRE_INK;
         ctx.font = '10px monospace';
-        ctx.fillText(entries[i].title, 26, yy + 3);
+        drawGrimoireTitle(ctx, entries[i].title, 26, yy + 3, GRIMOIRE_INK);
       }
       /* V84 E-31: the seventh entry pushes the old sub slot into
        * the footer, so the list preview is one wrapped line at a
@@ -10728,7 +10940,7 @@
       }
       ctx.font = '10px monospace';
       ctx.fillStyle = GRIMOIRE_PANEL_TEXT;
-      ctx.fillText('A: open  B or X: close', 12, VIEW_H - 16);
+      ctx.fillText('A: open  B or X: back to the menu', 12, VIEW_H - 16);
     }
     ctx.restore();
   }
@@ -10886,6 +11098,31 @@
    * (the cragfall-dunewell road edge overlapped its text by 0.8px;
    * now 2.1px clear, still 1px clear of the reedbridge ring).
    * Checker: verify/v140-nit1/realm-label-check.py, ALL CLEAR. */
+  /* V154 LABELS: Dunewell dy -2 to 8 (plaque y158-170). Centred
+   * on its ring put the plaque across the Saltquay-Dunewell road
+   * line at y150-152, so the road vanished behind the plaque
+   * (v152/v153 freeroam carried minor, legible but overlapping).
+   * Below the road the plaque clears the road by 6px, the ring
+   * bottom (160, plaque ends x182, ring starts x188), the south
+   * lake (right edge 129) and the footer (top 178, gap 8px).
+   * Nodes/roads unmoved.
+   * V153 LABELS: Dunewell dy 2 to -2 (plaque y148-160 now
+   * centred on its ring y144-160; the v152 before shot still
+   * showed the plaque low-left with the ring up-right).
+   * Cragfall dy -3 to -6 (plaque y80-92, gap to Barleyford
+   * plaque y102-114 grows 7px to 10px; the pair still read
+   * stacked in the v152 before shot). Nodes/roads unmoved.
+   * V152 LABELS: Barleyford dy -6 to 0 and gap 24 to 20
+   * (backing gap to Cragfall 1px to 7px, label nearer its
+   * ring); Dunewell dy 9 to 2 and gap 16 to 14 (label sits
+   * beside its ring, backing y152-164 clear of the footer
+   * and the south lake). Nodes and roads unmoved.
+   * V151 LABELS: Reedbridge dy -21 to -26 and Hollowmoot
+   * dy 30 to 33 separate the stacked mid-map labels (9px
+   * between backings, was 1px). Dunewell dy 15 to 9 and
+   * gap 20 to 16 lift it clear of the footer (backing
+   * y159-171, footer top 178) and the south lake (label
+   * x131-180, lake right edge 129). Nodes/roads unmoved. */
   var REALM_PX = 0, REALM_PY = 0, REALM_PW = 256, REALM_PH = 192;
   var REALM_MONTHS = ['Kingmoon', 'Madmoon', 'Sagemoon', 'Huntmoon', 'Bardmoon'];
   var REALM_NODES = {
@@ -10893,17 +11130,17 @@
       desc: 'Gatehollow: home town below the gate.' },
     dreamrest: { x: 210, y: 46, name: 'Dreamrest', type: 'town', map: 'dreamrest', label: 'left', dy: -4, gap: 26,
       desc: 'Dreamrest: snow town, ice and pines.' },
-    cragfall: { x: 128, y: 88, name: 'Cragfall', type: 'mountain', story: true, label: 'left', dy: -3, gap: 20,
+    cragfall: { x: 128, y: 88, name: 'Cragfall', type: 'mountain', story: true, label: 'left', dy: -6, gap: 20,
       desc: 'Cragfall: the Trial road climbs here.' },
     saltquay: { x: 118, y: 150, name: 'Saltquay', type: 'town', map: 'saltquay', label: 'left', dy: -4, gap: 24,
       desc: 'Saltquay: harbor town and guild hall.' },
-    barleyford: { x: 30, y: 104, name: 'Barleyford', type: 'plain', label: 'right', dy: -6, gap: 24,
+    barleyford: { x: 30, y: 104, name: 'Barleyford', type: 'plain', label: 'right', dy: 0, gap: 20,
       desc: 'Barleyford: barley plains, wild roams.' },
-    reedbridge: { x: 216, y: 104, name: 'Reedbridge', type: 'river', label: 'left', dy: -21,
+    reedbridge: { x: 216, y: 104, name: 'Reedbridge', type: 'river', label: 'left', dy: -26,
       desc: 'Reedbridge: river crossing, ferries.' },
-    dunewell: { x: 196, y: 152, name: 'Dunewell', type: 'desert', label: 'left', dy: 10,
+    dunewell: { x: 196, y: 152, name: 'Dunewell', type: 'desert', label: 'left', dy: 8, gap: 14,
       desc: 'Dunewell: dunes and a deep well.' },
-    hollowmoot: { x: 228, y: 66, name: 'Hollowmoot', type: 'forest', label: 'left', dy: 30, gap: 22,
+    hollowmoot: { x: 228, y: 66, name: 'Hollowmoot', type: 'forest', label: 'left', dy: 33, gap: 22,
       desc: 'Hollowmoot: old forest, moot oak.' }
   };
   var REALM_EDGES = [
@@ -11218,17 +11455,46 @@
   function drawRealmIcon(ctx, type, cx, cy) {
     ctx.save();
     if (type === 'town') {
+      /* V158: FFTA town pictogram bolder. Ink-outlined walls and
+       * roofs, chimney, lit windows, ground shadow, all in ring. */
+      ctx.fillStyle = 'rgba(60,40,15,0.25)';
+      ctx.beginPath(); ctx.ellipse(cx, cy + 6, 7, 1.6, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#e8dcc0';
       ctx.fillRect(cx - 6, cy, 5, 5);
       ctx.fillRect(cx + 1, cy - 1, 5, 6);
+      ctx.strokeStyle = 'rgba(90,58,34,0.8)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx - 5.5, cy + 0.5, 4, 4);
+      ctx.strokeRect(cx + 1.5, cy - 0.5, 4, 5);
+      ctx.fillStyle = '#7a6a5a';
+      ctx.fillRect(cx + 4, cy - 6, 2, 3);
       ctx.fillStyle = '#a84a3a';
       ctx.beginPath(); ctx.moveTo(cx - 7, cy + 1); ctx.lineTo(cx - 3.5, cy - 4); ctx.lineTo(cx, cy + 1); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 3.5, cy - 5); ctx.lineTo(cx + 7, cy); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#6e2f22';
+      ctx.beginPath(); ctx.moveTo(cx - 7, cy + 1); ctx.lineTo(cx - 3.5, cy - 4); ctx.lineTo(cx, cy + 1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 3.5, cy - 5); ctx.lineTo(cx + 7, cy); ctx.stroke();
       ctx.fillStyle = '#5a3a22';
       ctx.fillRect(cx + 3, cy + 3, 2, 3);
+      ctx.fillStyle = '#e8c838';
+      ctx.fillRect(cx - 5, cy + 2, 2, 2);
     } else if (type === 'plain') {
+      /* V158: plain reads as FFTA open ground. Low hill line and
+       * sun fleck behind bolder grass tufts. V159: ground shadow
+       * to match town and mountain pictograms. */
+      ctx.fillStyle = 'rgba(60,40,15,0.22)';
+      ctx.beginPath(); ctx.ellipse(cx, cy + 6, 7, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e8b03a';
+      ctx.beginPath(); ctx.arc(cx + 4, cy - 4, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7a9a4a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 7, cy + 5);
+      ctx.quadraticCurveTo(cx - 2, cy + 1, cx + 2, cy + 4);
+      ctx.quadraticCurveTo(cx + 5, cy + 6, cx + 7, cy + 5);
+      ctx.stroke();
       ctx.strokeStyle = '#3a7a2a';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 1.6;
       [-5, 0, 5].forEach(function (dx) {
         ctx.beginPath();
         ctx.moveTo(cx + dx, cy + 4); ctx.lineTo(cx + dx - 2, cy - 2);
@@ -11237,30 +11503,78 @@
         ctx.stroke();
       });
     } else if (type === 'mountain') {
+      /* V158: shaded facets and ink ridge lines, FFTA peak depth. */
+      ctx.fillStyle = 'rgba(60,40,15,0.25)';
+      ctx.beginPath(); ctx.ellipse(cx, cy + 6, 7.5, 1.6, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#8a8a92';
       ctx.beginPath(); ctx.moveTo(cx - 7, cy + 5); ctx.lineTo(cx - 2, cy - 5); ctx.lineTo(cx + 3, cy + 5); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(cx - 2, cy + 5); ctx.lineTo(cx + 3, cy - 6); ctx.lineTo(cx + 8, cy + 5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(70,72,88,0.5)';
+      ctx.beginPath(); ctx.moveTo(cx - 2, cy - 5); ctx.lineTo(cx + 3, cy + 5); ctx.lineTo(cx - 2, cy + 5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx + 3, cy - 6); ctx.lineTo(cx + 8, cy + 5); ctx.lineTo(cx + 3, cy + 5); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,60,74,0.75)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx - 7, cy + 5); ctx.lineTo(cx - 2, cy - 5); ctx.lineTo(cx + 3, cy + 5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - 2, cy + 5); ctx.lineTo(cx + 3, cy - 6); ctx.lineTo(cx + 8, cy + 5); ctx.stroke();
       ctx.fillStyle = '#f4f4f4';
       ctx.beginPath(); ctx.moveTo(cx - 4, cy - 2); ctx.lineTo(cx - 2, cy - 5); ctx.lineTo(cx, cy - 2); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(cx + 1, cy - 3); ctx.lineTo(cx + 3, cy - 6); ctx.lineTo(cx + 5, cy - 3); ctx.closePath(); ctx.fill();
     } else if (type === 'forest') {
+      /* V159: ground shadow under the tree cluster. */
+      ctx.fillStyle = 'rgba(60,40,15,0.25)';
+      ctx.beginPath(); ctx.ellipse(cx, cy + 6, 7.5, 1.6, 0, 0, Math.PI * 2); ctx.fill();
       [-5, 0, 5].forEach(function (dx, i) {
         var top = (i === 1) ? cy - 7 : cy - 5;
         ctx.fillStyle = '#6a4a2a';
         ctx.fillRect(cx + dx - 1, cy + 2, 2, 3);
         ctx.fillStyle = (i === 1) ? '#3a6a2a' : '#4a7a3a';
         ctx.beginPath(); ctx.moveTo(cx + dx - 4, cy + 3); ctx.lineTo(cx + dx, top); ctx.lineTo(cx + dx + 4, cy + 3); ctx.closePath(); ctx.fill();
+        /* V158: layered canopy. Dark lower tier, sunlit left
+         * facet, so the cluster reads as FFTA forest pictogram. */
+        ctx.fillStyle = 'rgba(28,66,28,0.55)';
+        ctx.beginPath(); ctx.moveTo(cx + dx - 4, cy + 3); ctx.lineTo(cx + dx, cy - 1); ctx.lineTo(cx + dx + 4, cy + 3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(140,190,100,0.6)';
+        ctx.beginPath(); ctx.moveTo(cx + dx - 4, cy + 3); ctx.lineTo(cx + dx, top); ctx.lineTo(cx + dx, cy + 3); ctx.closePath(); ctx.fill();
       });
     } else if (type === 'desert') {
+      /* V157: dune curves plus a sun disc; the old two arcs and
+       * dot read like a clock at node size. All inside the ring.
+       * V159: ground shadow under the dunes. */
+      ctx.fillStyle = 'rgba(60,40,15,0.22)';
+      ctx.beginPath(); ctx.ellipse(cx, cy + 7, 7, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e8b03a';
+      ctx.beginPath(); ctx.arc(cx + 3.5, cy - 3.5, 2.4, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#a8842e';
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(cx - 3, cy + 3, 4, Math.PI, 0); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx + 3, cy + 4, 4, Math.PI, 0); ctx.stroke();
-      ctx.fillStyle = '#c8a04a';
-      ctx.fillRect(cx - 1, cy - 4, 2, 2);
+      ctx.beginPath(); ctx.arc(cx + 3.5, cy - 3.5, 2.4, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, cy + 3);
+      ctx.quadraticCurveTo(cx - 2.5, cy - 1.5, cx + 0.5, cy + 2.5);
+      ctx.quadraticCurveTo(cx + 3.5, cy + 5.5, cx + 6, cy + 3.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, cy + 6);
+      ctx.quadraticCurveTo(cx - 1, cy + 2.5, cx + 3, cy + 5.5);
+      ctx.quadraticCurveTo(cx + 4.5, cy + 6.2, cx + 5.5, cy + 5);
+      ctx.stroke();
+      ctx.lineCap = 'butt';
     } else if (type === 'river') {
+      /* V158: bridge with posts and plank ticks over a two-tone
+       * wave, the FFTA river crossing read. V159: ground shadow
+       * under the wave. */
+      ctx.fillStyle = 'rgba(60,40,15,0.22)';
+      ctx.beginPath(); ctx.ellipse(cx, cy + 7, 7, 1.5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#3a6fd8';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, cy + 3);
+      ctx.quadraticCurveTo(cx - 3, cy - 2, cx, cy + 3);
+      ctx.quadraticCurveTo(cx + 3, cy + 7, cx + 6, cy + 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(190,222,250,0.9)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(cx - 6, cy + 2);
       ctx.quadraticCurveTo(cx - 3, cy - 3, cx, cy + 2);
@@ -11268,6 +11582,12 @@
       ctx.stroke();
       ctx.fillStyle = '#8a6a3a';
       ctx.fillRect(cx - 6, cy - 5, 12, 2);
+      ctx.fillRect(cx - 5, cy - 3, 2, 4);
+      ctx.fillRect(cx + 3, cy - 3, 2, 4);
+      ctx.fillStyle = '#5a3a22';
+      ctx.fillRect(cx - 3, cy - 5, 1, 2);
+      ctx.fillRect(cx, cy - 5, 1, 2);
+      ctx.fillRect(cx + 3, cy - 5, 1, 2);
     }
     ctx.restore();
   }
@@ -11294,12 +11614,34 @@
     // clears the rings and lines.
     var tw = ctx.measureText(text).width;
     var bx0 = side === 'left' ? lx - tw - 2 : lx - 2;
-    ctx.fillStyle = '#d9c08d';
+    /* V152 LABELS: the backing is a parchment plaque with a
+     * thin brown edge, so each label reads anchored to its
+     * node ring instead of floating on the landmass. The
+     * outline is four offset dark strikes, not strokeText:
+     * a 3px mitered stroke at 9px threw drip spikes below
+     * every letter (v151 freeroam eye read). Offset strikes
+     * give the clean FFTA label outline with no spikes. */
+    /* V156 LABELS: soft drop shadow under the plaque and a
+     * firmer ink edge, so labels sit on the chart like FFTA
+     * place names. Plaque geometry and text are unchanged. */
+    ctx.fillStyle = 'rgba(60,40,15,0.32)';
+    ctx.fillRect(bx0 + 1, ly, tw + 4, 12);
+    ctx.fillStyle = '#ecd9a8';
     ctx.fillRect(bx0, ly - 2, tw + 4, 12);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#241a10';
-    ctx.strokeText(text, lx, ly);
+    ctx.strokeStyle = 'rgba(100,70,30,0.85)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx0 + 0.5, ly - 1.5, tw + 3, 11);
+    /* V157 LABELS: dark ink text on the plaque like FFTA place
+     * names (visited colour set at the call site); the offset
+     * strikes become a faint pale halo so letters stay crisp
+     * instead of smeared. Plaque and geometry unchanged. */
+    ctx.fillStyle = 'rgba(255,248,225,0.55)';
+    ctx.fillText(text, lx - 1, ly);
+    ctx.fillText(text, lx + 1, ly);
+    ctx.fillText(text, lx, ly - 1);
+    ctx.fillText(text, lx, ly + 1);
     ctx.fillStyle = color;
+    ctx.fillText(text, lx, ly);
     ctx.fillText(text, lx, ly);
     ctx.textAlign = 'left';
   }
@@ -11366,28 +11708,179 @@
     var PX = REALM_PX, PY = REALM_PY, PW = REALM_PW, PH = REALM_PH;
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
-    /* Sea base, full canvas. */
-    ctx.fillStyle = '#5a8ac8';
+    /* V156 REALM MAP (FFTA chart pass, paint only): sea gradient
+     * with wave marks, painted terrain regions clipped to the
+     * landmass (snow north-east, green plains west and centre,
+     * forest east, grey highland centre), parchment speckle,
+     * foam coast and inner coast shading. Node positions, hit
+     * areas, label text and navigation are untouched; terrain
+     * paints before roads, icons and labels, so nothing new can
+     * cover text. Judged against FFTA/FFTA2 world maps: regions
+     * read by colour first, chart texture second. V157: red FFTA
+     * route lines, dark ink labels, stronger region washes with
+     * detail, irregular lakes, winding river, east ridge pulled
+     * onto land, desert pictogram redrawn. Paint only. */
+    var seaGrad = ctx.createLinearGradient(PX, PY, PX, PY + PH);
+    seaGrad.addColorStop(0, '#6f9fd0');
+    seaGrad.addColorStop(0.55, '#5a8ac8');
+    seaGrad.addColorStop(1, '#46709f');
+    ctx.fillStyle = seaGrad;
     ctx.fillRect(PX, PY, PW, PH);
-    /* Landmass: one big parchment blob with a wavy coastline.
-     * Sea shows as a band at the edges, like the references. */
-    ctx.fillStyle = '#d9c08d';
-    ctx.beginPath();
-    ctx.moveTo(PX + 10, PY + 26);
-    ctx.quadraticCurveTo(PX + 60, PY + 12, PX + 120, PY + 16);
-    ctx.quadraticCurveTo(PX + 180, PY + 10, PX + 240, PY + 18);
-    ctx.quadraticCurveTo(PX + 250, PY + 60, PX + 246, PY + 110);
-    ctx.quadraticCurveTo(PX + 250, PY + 160, PX + 210, PY + 178);
-    ctx.quadraticCurveTo(PX + 150, PY + 182, PX + 90, PY + 178);
-    ctx.quadraticCurveTo(PX + 30, PY + 182, PX + 8, PY + 140);
-    ctx.quadraticCurveTo(PX + 12, PY + 90, PX + 6, PY + 50);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#8a6a3a';
+    /* Wave marks across the whole canvas; the landmass paints
+     * over the inland ones, leaving waves only on open sea. */
+    ctx.strokeStyle = 'rgba(230,242,252,0.45)';
     ctx.lineWidth = 1;
+    var wi;
+    for (wi = 0; wi < 46; wi++) {
+      var wx0 = PX + 4 + realmHash(wi, 11) * (PW - 14);
+      var wy0 = PY + 4 + realmHash(wi, 12) * (PH - 10);
+      ctx.beginPath();
+      ctx.arc(wx0, wy0, 3, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.stroke();
+      /* V158: darker trough under each crest, chart wave depth. */
+      ctx.strokeStyle = 'rgba(38,78,128,0.35)';
+      ctx.beginPath();
+      ctx.arc(wx0, wy0 + 2, 3, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(230,242,252,0.45)';
+    }
+    /* V161 SEA: a few larger hand-drawn wave crests in the open
+     * water corners, the FFTA chart sea read at play scale. The
+     * landmass paints over any overlap, so crests only ever show
+     * on water. */
+    ctx.strokeStyle = 'rgba(238,248,255,0.65)';
+    ctx.lineWidth = 1.2;
+    [[16, 182], [34, 186], [240, 184], [14, 8], [246, 10]].forEach(function (wv) {
+      ctx.beginPath();
+      ctx.arc(PX + wv[0], PY + wv[1], 4.5, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(PX + wv[0] + 7, PY + wv[1] + 2, 3, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+    });
+    ctx.lineWidth = 1;
+    /* Landmass: one big parchment blob with a wavy coastline.
+     * Sea shows as a band at the edges, like the references.
+     * The path is a helper so fill, terrain clip, foam and the
+     * coastline stroke all trace the identical shore. */
+    function landPath() {
+      ctx.beginPath();
+      ctx.moveTo(PX + 10, PY + 26);
+      ctx.quadraticCurveTo(PX + 60, PY + 12, PX + 120, PY + 16);
+      ctx.quadraticCurveTo(PX + 180, PY + 10, PX + 240, PY + 18);
+      ctx.quadraticCurveTo(PX + 250, PY + 60, PX + 246, PY + 110);
+      ctx.quadraticCurveTo(PX + 250, PY + 160, PX + 210, PY + 178);
+      ctx.quadraticCurveTo(PX + 150, PY + 182, PX + 90, PY + 178);
+      ctx.quadraticCurveTo(PX + 30, PY + 182, PX + 8, PY + 140);
+      ctx.quadraticCurveTo(PX + 12, PY + 90, PX + 6, PY + 50);
+      ctx.closePath();
+    }
+    /* V158 SEA DEPTH: pale shallows bands hugging the coast,
+     * FFTA chart water. Wide translucent strokes centred on the
+     * shore; the land fill below covers the inner half, leaving
+     * graded bands in the sea only. Silhouette unmoved. */
+    landPath();
+    ctx.strokeStyle = 'rgba(168,204,236,0.35)';
+    ctx.lineWidth = 17;
     ctx.stroke();
-    /* Faint grid lines, the FFTA map-paper feel. */
-    ctx.strokeStyle = 'rgba(120,90,40,0.10)';
+    landPath();
+    ctx.strokeStyle = 'rgba(190,220,244,0.45)';
+    ctx.lineWidth = 9;
+    ctx.stroke();
+    landPath();
+    ctx.strokeStyle = 'rgba(220,238,252,0.55)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    /* V159 SEA DEPTH: hand-drawn depth contour dashes over the
+     * smooth shallows halo, the FFTA chart bathymetry read.
+     * Two dashed strokes centred on the shore; the land fill
+     * below covers the inner half, so only broken contour arcs
+     * show in the sea. Silhouette unmoved. */
+    ctx.lineCap = 'round';
+    landPath();
+    ctx.strokeStyle = 'rgba(62,110,168,0.40)';
+    ctx.lineWidth = 13;
+    ctx.setLineDash([6, 5]);
+    ctx.stroke();
+    landPath();
+    ctx.strokeStyle = 'rgba(52,96,152,0.30)';
+    ctx.lineWidth = 21;
+    ctx.setLineDash([3, 8]);
+    ctx.lineDashOffset = 4;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+    /* V161 SHALLOWS: break the smooth halo so it reads hand
+     * painted, not airbrushed. Irregular sea-blue bites chew
+     * chunks out of the pale bands at uneven spacing, a pale
+     * stipple contour dots the outer edge, and one more broken
+     * contour sits further out with wider gaps. The land fill
+     * below still covers the inner half of every stroke, so
+     * only the sea side shows. Silhouette unmoved. */
+    ctx.lineCap = 'round';
+    landPath();
+    ctx.strokeStyle = 'rgba(84,128,184,0.34)';
+    ctx.lineWidth = 15;
+    ctx.setLineDash([4, 13, 9, 7]);
+    ctx.lineDashOffset = 6;
+    ctx.stroke();
+    landPath();
+    ctx.strokeStyle = 'rgba(226,242,252,0.50)';
+    ctx.lineWidth = 10;
+    ctx.setLineDash([0.1, 8]);
+    ctx.lineDashOffset = 2;
+    ctx.stroke();
+    landPath();
+    ctx.strokeStyle = 'rgba(52,96,152,0.22)';
+    ctx.lineWidth = 27;
+    ctx.setLineDash([2, 14, 6, 10]);
+    ctx.lineDashOffset = 9;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = '#d9c08d';
+    landPath();
+    ctx.fill();
+    ctx.save();
+    landPath();
+    ctx.clip();
+    /* Painted terrain regions, soft edges, FFTA style. */
+    function region(rx, ry, rw, rh, rgb, alpha) {
+      /* Radial gradient wash, scaled to an ellipse, so region
+       * edges melt into the parchment with no hard rim. */
+      ctx.save();
+      ctx.translate(PX + rx, PY + ry);
+      ctx.scale(1, rh / rw);
+      var rg = ctx.createRadialGradient(0, 0, rw * 0.15, 0, 0, rw);
+      rg.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')');
+      rg.addColorStop(1, 'rgba(' + rgb + ',0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(0, 0, rw, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    /* V157 REGIONS: deeper washes so regions read by colour
+     * first (snow north-east, green plains west and centre,
+     * dark forest east, grey highland centre, warm desert
+     * south-east). Still clipped to land, still painted before
+     * roads, icons and labels. */
+    region(212, 40, 56, 28, '240,246,252', 0.78);
+    region(52, 108, 62, 50, '112,158,76', 0.64);
+    region(122, 124, 56, 42, '128,168,84', 0.56);
+    region(228, 88, 40, 54, '54,98,50', 0.64);
+    region(128, 80, 48, 30, '134,134,150', 0.60);
+    region(96, 44, 66, 26, '196,178,116', 0.50);
+    region(158, 168, 70, 24, '228,196,128', 0.62);
+    /* Parchment speckle and fibre flecks, deterministic. */
+    var si;
+    for (si = 0; si < 240; si++) {
+      var sx0 = PX + 6 + realmHash(si, 21) * (PW - 12);
+      var sy0 = PY + 10 + realmHash(si, 22) * (PH - 20);
+      ctx.fillStyle = (si % 3) ? 'rgba(122,90,42,0.13)' : 'rgba(250,240,210,0.16)';
+      ctx.fillRect(sx0, sy0, (si % 5 === 0) ? 2 : 1, 1);
+    }
+    /* Faint grid lines on the land only, the FFTA map-paper feel. */
+    ctx.strokeStyle = 'rgba(120,90,40,0.08)';
     ctx.lineWidth = 1;
     var gi;
     for (gi = 16; gi < PW; gi += 16) {
@@ -11396,6 +11889,42 @@
     for (gi = 16; gi < PH; gi += 16) {
       ctx.beginPath(); ctx.moveTo(PX, PY + gi); ctx.lineTo(PX + PW, PY + gi); ctx.stroke();
     }
+    /* Inner coast shading: a soft brown band inside the shore. */
+    landPath();
+    ctx.strokeStyle = 'rgba(138,106,58,0.28)';
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.restore();
+    /* Foam line on the sea side, then the inked coastline. */
+    landPath();
+    ctx.strokeStyle = 'rgba(232,244,252,0.55)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    /* V159 COAST: irregular foam scallops, a dotted round-cap
+     * stroke centred on the shore so white foam beads break up
+     * the smooth foam line, FFTA hand-inked coast. */
+    landPath();
+    ctx.strokeStyle = 'rgba(248,252,255,0.80)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([0.1, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineCap = 'butt';
+    landPath();
+    ctx.strokeStyle = '#6a4a26';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    /* V158 COAST: pale sand rim just inside the ink line,
+     * clipped to land so it never bleeds into the sea. */
+    ctx.save();
+    landPath();
+    ctx.clip();
+    landPath();
+    ctx.strokeStyle = 'rgba(246,230,188,0.75)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
     /* Plains variation: soft tan blobs, deterministic by hash.
      * A blob is skipped when its center falls inside any label
      * box (expanded 4px) or within 14px of a node, so labels
@@ -11433,20 +11962,142 @@
       ctx.fillStyle = (bi % 2) ? 'rgba(201,177,131,0.5)' : 'rgba(226,203,150,0.5)';
       ctx.beginPath(); ctx.ellipse(PX + bx, PY + by, br, br * 0.6, 0, 0, Math.PI * 2); ctx.fill();
     }
+    /* V157 REGION DETAIL: deterministic grass tufts on the
+     * plains and snow flecks near Dreamrest, painted with the
+     * terrain (before roads, icons and labels). Every mark is
+     * kept out of the label boxes and 13px clear of nodes, the
+     * same keep-out the plains blobs use, so detail never sits
+     * under a label plaque. */
+    function detailClear(x, y) {
+      var ok = true;
+      Object.keys(REALM_NODES).forEach(function (id) {
+        var lb = labelBox(id);
+        if (x >= lb[0] - 3 && x <= lb[2] + 3 && y >= lb[1] - 3 && y <= lb[3] + 3) ok = false;
+        var n = REALM_NODES[id];
+        var dx = x - n.x, dy = y - n.y;
+        if (dx * dx + dy * dy < 13 * 13) ok = false;
+      });
+      return ok;
+    }
+    var ti2;
+    ctx.strokeStyle = 'rgba(52,102,40,0.75)';
+    ctx.lineWidth = 1;
+    for (ti2 = 0; ti2 < 34; ti2++) {
+      var gx = 16 + realmHash(ti2, 31) * 132;
+      var gy = 62 + realmHash(ti2, 32) * 104;
+      if (!detailClear(gx, gy)) continue;
+      ctx.beginPath();
+      ctx.moveTo(PX + gx, PY + gy); ctx.lineTo(PX + gx - 2, PY + gy - 4);
+      ctx.moveTo(PX + gx, PY + gy); ctx.lineTo(PX + gx, PY + gy - 5);
+      ctx.moveTo(PX + gx, PY + gy); ctx.lineTo(PX + gx + 2, PY + gy - 4);
+      ctx.stroke();
+    }
+    /* V159 TERRAIN TEXTURE: a second, finer grass-stroke pass
+     * and dark forest stipple in the east wash, same label and
+     * node keep-out as the v157 detail, so the plains and the
+     * Hollowmoot woods read textured like FFTA region fill
+     * instead of flat wash. Painted before roads and labels. */
+    ctx.strokeStyle = 'rgba(74,124,52,0.55)';
+    ctx.lineWidth = 1;
+    for (ti2 = 0; ti2 < 46; ti2++) {
+      var hx = 14 + realmHash(ti2, 51) * 150;
+      var hy = 58 + realmHash(ti2, 52) * 112;
+      if (!detailClear(hx, hy)) continue;
+      ctx.beginPath();
+      ctx.moveTo(PX + hx, PY + hy); ctx.lineTo(PX + hx - 1, PY + hy - 3);
+      ctx.moveTo(PX + hx + 2, PY + hy); ctx.lineTo(PX + hx + 3, PY + hy - 3);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(30,70,32,0.55)';
+    for (ti2 = 0; ti2 < 40; ti2++) {
+      var fx = 196 + realmHash(ti2, 61) * 42;
+      var fy = 58 + realmHash(ti2, 62) * 76;
+      if (!detailClear(fx, fy)) continue;
+      ctx.fillRect(PX + fx, PY + fy, 2, 1);
+      ctx.fillRect(PX + fx + 0.5, PY + fy - 1, 1, 1);
+    }
+    /* Snow flecks: fixed safe spots north-east, clear of the
+     * Dreamrest label and node, the river and the title chip. */
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    [[188, 26], [197, 33], [226, 25], [237, 35], [191, 59], [240, 56], [220, 31], [240, 48],
+     [182, 38], [204, 22], [214, 44], [233, 64], [186, 50]].forEach(function (sp) {
+      if (!detailClear(sp[0], sp[1])) return;
+      ctx.fillRect(PX + sp[0] - 1, PY + sp[1], 3, 1);
+      ctx.fillRect(PX + sp[0], PY + sp[1] - 1, 1, 3);
+    });
     /* Desert patch around Dunewell, bottom right. */
-    ctx.fillStyle = 'rgba(230,212,154,0.7)';
+    ctx.fillStyle = 'rgba(232,208,146,0.82)';
     ctx.beginPath(); ctx.ellipse(PX + 202, PY + 158, 42, 20, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#c8a04a';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(PX + 182, PY + 164, 8, Math.PI, 0); ctx.stroke();
     ctx.beginPath(); ctx.arc(PX + 216, PY + 166, 9, Math.PI, 0); ctx.stroke();
+    /* V157 DESERT DETAIL: stipple and dune arcs inside the
+     * Dunewell patch, clear of its label plaque and node. */
+    ctx.fillStyle = 'rgba(168,132,46,0.65)';
+    var di2;
+    for (di2 = 0; di2 < 30; di2++) {
+      var ddx = 166 + realmHash(di2, 41) * 66;
+      var ddy = 140 + realmHash(di2, 42) * 34;
+      if (ddy > 166 && ddx > 222) continue;
+      if (!detailClear(ddx, ddy)) continue;
+      ctx.fillRect(PX + ddx, PY + ddy, 1, 1);
+    }
+    ctx.strokeStyle = 'rgba(168,132,46,0.8)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(PX + 214, PY + 168, 7, Math.PI, 0); ctx.stroke();
+    ctx.beginPath(); ctx.arc(PX + 230, PY + 160, 6, Math.PI, 0); ctx.stroke();
+    ctx.beginPath(); ctx.arc(PX + 204, PY + 176, 6, Math.PI, 0); ctx.stroke();
+    /* V159 DESERT: two more dune crest arcs with pale lee
+     * highlights, FFTA desert region texture. */
+    ctx.beginPath(); ctx.arc(PX + 188, PY + 152, 7, Math.PI, 0); ctx.stroke();
+    ctx.beginPath(); ctx.arc(PX + 222, PY + 146, 6, Math.PI, 0); ctx.stroke();
+    ctx.strokeStyle = 'rgba(250,238,200,0.7)';
+    ctx.beginPath(); ctx.arc(PX + 188, PY + 151, 7, Math.PI * 1.1, Math.PI * 1.7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(PX + 222, PY + 145, 6, Math.PI * 1.1, Math.PI * 1.7); ctx.stroke();
     /* Lakes: south-center and north-west. */
+    /* V157 LAKES: irregular hand-drawn shores (quadratic curves
+     * through offset points) instead of perfect ovals, same
+     * footprint and position. South lake clears the Dunewell
+     * and Saltquay labels and the footer; north lake clears
+     * the title chip, compass N and Gatehollow label. */
+    function lakePath(cx, cy, pts, s) {
+      var n = pts.length;
+      ctx.beginPath();
+      ctx.moveTo(PX + cx + (pts[n - 1][0] + pts[0][0]) / 2 * s, PY + cy + (pts[n - 1][1] + pts[0][1]) / 2 * s);
+      for (var li2 = 0; li2 < n; li2++) {
+        var p0 = pts[li2], p1 = pts[(li2 + 1) % n];
+        ctx.quadraticCurveTo(PX + cx + p0[0] * s, PY + cy + p0[1] * s,
+          PX + cx + (p0[0] + p1[0]) / 2 * s, PY + cy + (p0[1] + p1[1]) / 2 * s);
+      }
+      ctx.closePath();
+    }
+    var southLake = [[-23, -1], [-15, -7], [-1, -7], [13, -6], [23, -2], [17, 4], [1, 6], [-13, 5], [-22, 3]];
+    var northLake = [[-17, -1], [-11, -6], [2, -6], [14, -5], [17, 0], [10, 5], [-4, 6], [-14, 4]];
     ctx.fillStyle = '#5a8ac8';
-    ctx.beginPath(); ctx.ellipse(PX + 105, PY + 171, 24, 8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(PX + 58, PY + 28, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
+    lakePath(105, 171, southLake, 1); ctx.fill();
+    lakePath(58, 28, northLake, 1); ctx.fill();
     ctx.fillStyle = '#7aa8d8';
-    ctx.beginPath(); ctx.ellipse(PX + 105, PY + 171, 20, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(PX + 58, PY + 28, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+    lakePath(105, 171, southLake, 0.78); ctx.fill();
+    lakePath(58, 28, northLake, 0.78); ctx.fill();
+    /* Pale shore ring and a sparkle fleck on each lake. */
+    ctx.strokeStyle = 'rgba(232,244,252,0.65)';
+    ctx.lineWidth = 1;
+    lakePath(105, 171, southLake, 1); ctx.stroke();
+    lakePath(58, 28, northLake, 1); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillRect(PX + 96, PY + 169, 5, 1);
+    ctx.fillRect(PX + 50, PY + 27, 4, 1);
+    /* V159 LAKES: reflection streaks and a darker south shore
+     * shade inside each lake, so the water reads glossy FFTA
+     * chart blue instead of a flat fill. Same footprint. */
+    ctx.fillStyle = 'rgba(220,240,255,0.55)';
+    ctx.fillRect(PX + 104, PY + 172, 7, 1);
+    ctx.fillRect(PX + 92, PY + 173, 4, 1);
+    ctx.fillRect(PX + 58, PY + 30, 6, 1);
+    ctx.fillStyle = 'rgba(46,92,150,0.45)';
+    ctx.fillRect(PX + 96, PY + 175, 16, 1);
+    ctx.fillRect(PX + 50, PY + 32, 14, 1);
     /* Forest patches: west, north, Hollowmoot surround, south.
      * Kept clear of nodes and labels by the design table. */
     function drawTreePatch(x0, y0, cols, rows) {
@@ -11454,8 +12105,20 @@
         var tx = x0 + (ti % cols) * 8, ty = y0 + Math.floor(ti / cols) * 8;
         ctx.fillStyle = '#6a4a2a';
         ctx.fillRect(tx - 1, ty + 2, 2, 3);
+        /* V158: ground shadow under each pine. */
+        ctx.fillStyle = 'rgba(60,40,15,0.22)';
+        ctx.beginPath(); ctx.ellipse(tx + 1, ty + 4, 4, 1.4, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = (ti % 2) ? '#3a6a2a' : '#4a7a3a';
         ctx.beginPath(); ctx.moveTo(tx - 4, ty + 3); ctx.lineTo(tx, ty - 6); ctx.lineTo(tx + 4, ty + 3); ctx.closePath(); ctx.fill();
+        /* V158: dark lower canopy tier for cluster depth. */
+        ctx.fillStyle = 'rgba(28,66,28,0.5)';
+        ctx.beginPath(); ctx.moveTo(tx - 4, ty + 3); ctx.lineTo(tx, ty - 1); ctx.lineTo(tx + 4, ty + 3); ctx.closePath(); ctx.fill();
+        /* V156: sunlit left facet so each pine reads painted. */
+        ctx.fillStyle = 'rgba(140,190,100,0.55)';
+        ctx.beginPath(); ctx.moveTo(tx - 4, ty + 3); ctx.lineTo(tx, ty - 6); ctx.lineTo(tx, ty + 3); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(30,60,26,0.6)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(tx - 4, ty + 3); ctx.lineTo(tx, ty - 6); ctx.lineTo(tx + 4, ty + 3); ctx.stroke();
       }
     }
     drawTreePatch(12, 124, 3, 3);
@@ -11465,29 +12128,81 @@
     /* Mountain ridges: east edge, north, and two peaks flanking
      * Cragfall. */
     function drawPeak(mx, my) {
+      /* V158: base shadow and ink ridge for peak depth. */
+      ctx.fillStyle = 'rgba(60,40,15,0.22)';
+      ctx.beginPath(); ctx.ellipse(mx + 1, my + 6, 6, 1.5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#9a9aa2';
       ctx.beginPath(); ctx.moveTo(mx - 6, my + 5); ctx.lineTo(mx, my - 5); ctx.lineTo(mx + 6, my + 5); ctx.closePath(); ctx.fill();
+      /* V156: shaded right facet, FFTA peak modelling. */
+      ctx.fillStyle = 'rgba(70,72,88,0.45)';
+      ctx.beginPath(); ctx.moveTo(mx, my - 5); ctx.lineTo(mx + 6, my + 5); ctx.lineTo(mx, my + 5); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#f4f4f4';
       ctx.beginPath(); ctx.moveTo(mx - 2, my - 2); ctx.lineTo(mx, my - 5); ctx.lineTo(mx + 2, my - 2); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(70,72,88,0.7)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(mx - 6, my + 5); ctx.lineTo(mx, my - 5); ctx.lineTo(mx + 6, my + 5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx, my - 5); ctx.lineTo(mx, my + 5); ctx.stroke();
+      /* V161 PEAKS: short ink hatch strokes down the shaded
+       * facet, hand-engraved chart mountains instead of flat
+       * grey triangles. Same peak footprint. */
+      ctx.strokeStyle = 'rgba(52,54,70,0.55)';
+      ctx.beginPath();
+      ctx.moveTo(mx + 1.5, my - 1); ctx.lineTo(mx + 3.5, my + 1);
+      ctx.moveTo(mx + 1, my + 1.5); ctx.lineTo(mx + 4, my + 3.5);
+      ctx.moveTo(mx + 0.5, my + 3.5); ctx.lineTo(mx + 3, my + 5);
+      ctx.stroke();
     }
-    drawPeak(244, 96); drawPeak(244, 112); drawPeak(244, 128); drawPeak(244, 144);
+    /* V157: east ridge pulled west onto the land; at x244 the
+     * peaks hung half over the sea. x236 clears the Reedbridge
+     * and Dunewell labels, the river and the Hollowmoot node. */
+    drawPeak(236, 96); drawPeak(236, 112); drawPeak(236, 128); drawPeak(236, 144);
     drawPeak(126, 30); drawPeak(142, 28); drawPeak(158, 30);
     drawPeak(108, 72); drawPeak(148, 70);
     /* River: blue band from the top edge, through Reedbridge, to
      * the bottom edge. Drawn before the roads, under the icons. */
     var riverPts = [[204, 0], [212, 40], [218, 70], [216, 104], [212, 130], [202, 160], [196, 192]];
+    /* V157 RIVER: quadratic curves through the same points, so
+     * the course through Reedbridge is unchanged but the river
+     * winds instead of bending like a pipe. Sandy bank, blue
+     * body and flow dashes kept, round joins throughout. */
+    function riverPath() {
+      ctx.beginPath();
+      ctx.moveTo(PX + riverPts[0][0], PY + riverPts[0][1]);
+      for (var rp = 1; rp < riverPts.length - 1; rp++) {
+        ctx.quadraticCurveTo(PX + riverPts[rp][0], PY + riverPts[rp][1],
+          PX + (riverPts[rp][0] + riverPts[rp + 1][0]) / 2, PY + (riverPts[rp][1] + riverPts[rp + 1][1]) / 2);
+      }
+      ctx.lineTo(PX + riverPts[riverPts.length - 1][0], PY + riverPts[riverPts.length - 1][1]);
+    }
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(168,132,78,0.55)';
+    ctx.lineWidth = 8;
+    riverPath(); ctx.stroke();
+    /* V159 RIVER: deep bank edge under the body and a second
+     * offset flow highlight, so the river reads banked and
+     * moving. Course through Reedbridge unchanged. */
+    ctx.strokeStyle = 'rgba(46,92,150,0.65)';
+    ctx.lineWidth = 6;
+    riverPath(); ctx.stroke();
     ctx.strokeStyle = '#5a8ac8';
     ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(PX + riverPts[0][0], PY + riverPts[0][1]);
-    for (var ri = 1; ri < riverPts.length; ri++) { ctx.lineTo(PX + riverPts[ri][0], PY + riverPts[ri][1]); }
-    ctx.stroke();
+    riverPath(); ctx.stroke();
     ctx.strokeStyle = '#7aa8d8';
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(PX + riverPts[0][0], PY + riverPts[0][1]);
-    for (var rj = 1; rj < riverPts.length; rj++) { ctx.lineTo(PX + riverPts[rj][0], PY + riverPts[rj][1]); }
-    ctx.stroke();
+    riverPath(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 6]);
+    riverPath(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(190,222,250,0.5)';
+    ctx.setLineDash([2, 7]);
+    ctx.lineDashOffset = 5;
+    riverPath(); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
     /* Compass rose, top left, fully inside the parchment. V122:
      * the old rose was a 12px circle at (20,34) with a 6px 'N'
      * that straddled the coastline and sat half over the blue sea
@@ -11498,11 +12213,26 @@
      * between the ring top (38) and the coastline (about 24 at
      * this x), fully on parchment. */
     var cx0 = PX + 18, cy0 = PY + 48;
+    /* V158 COMPASS: double ring, diagonal ticks, split north
+     * point (red west half, ink east half), FFTA chart rose. */
+    ctx.fillStyle = 'rgba(246,232,196,0.5)';
+    ctx.beginPath(); ctx.arc(cx0, cy0, 10, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#5a3a22';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(cx0, cy0, 10, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(90,58,34,0.55)';
+    ctx.beginPath(); ctx.arc(cx0, cy0, 7.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#5a3a22';
+    [[7, -7], [7, 7], [-7, 7], [-7, -7]].forEach(function (tk) {
+      ctx.beginPath();
+      ctx.moveTo(cx0 + tk[0] * 0.72, cy0 + tk[1] * 0.72);
+      ctx.lineTo(cx0 + tk[0], cy0 + tk[1]);
+      ctx.stroke();
+    });
     ctx.fillStyle = '#a83a2a';
-    ctx.beginPath(); ctx.moveTo(cx0, cy0 - 9); ctx.lineTo(cx0 - 3, cy0); ctx.lineTo(cx0 + 3, cy0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx0, cy0 - 9); ctx.lineTo(cx0 - 3, cy0); ctx.lineTo(cx0, cy0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5a3a22';
+    ctx.beginPath(); ctx.moveTo(cx0, cy0 - 9); ctx.lineTo(cx0, cy0); ctx.lineTo(cx0 + 3, cy0); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#5a3a22';
     ctx.beginPath(); ctx.moveTo(cx0, cy0 + 9); ctx.lineTo(cx0 - 2, cy0); ctx.lineTo(cx0 + 2, cy0); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(cx0 + 9, cy0); ctx.lineTo(cx0, cy0 - 2); ctx.lineTo(cx0, cy0 + 2); ctx.closePath(); ctx.fill();
@@ -11511,24 +12241,108 @@
     ctx.font = 'bold 8px monospace';
     ctx.fillStyle = '#5a3a22';
     ctx.fillText('N', cx0 - 3, cy0 - 20);
+    /* V158 PARCHMENT: edge vignette and worn chart frame.
+     * Painted over terrain and sea, under roads, icons and
+     * labels, so nothing readable is dimmed. Frame is a double
+     * ink rule with corner ticks, the FFTA chart border. */
+    var vg = ctx.createRadialGradient(PX + PW / 2, PY + PH / 2, PH * 0.42, PX + PW / 2, PY + PH / 2, PW * 0.62);
+    vg.addColorStop(0, 'rgba(90,60,20,0)');
+    vg.addColorStop(1, 'rgba(90,60,20,0.20)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(PX, PY, PW, PH);
+    /* V159 PARCHMENT: faint fold lines, one vertical and one
+     * horizontal, each a soft brown crease with a pale edge,
+     * the folded FFTA chart paper read. Painted over terrain
+     * and sea, under roads, icons and labels. */
+    ctx.fillStyle = 'rgba(120,90,40,0.10)';
+    ctx.fillRect(PX + PW / 2, PY + 4, 1, PH - 8);
+    ctx.fillRect(PX + 4, PY + PH / 2, PW - 8, 1);
+    ctx.fillStyle = 'rgba(255,248,225,0.13)';
+    ctx.fillRect(PX + PW / 2 + 1, PY + 4, 1, PH - 8);
+    ctx.fillRect(PX + 4, PY + PH / 2 + 1, PW - 8, 1);
+    ctx.strokeStyle = 'rgba(74,50,24,0.85)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(PX + 1, PY + 1, PW - 2, PH - 2);
+    ctx.strokeStyle = 'rgba(217,164,65,0.55)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(PX + 3.5, PY + 3.5, PW - 7, PH - 7);
+    ctx.strokeStyle = 'rgba(74,50,24,0.9)';
+    [[PX + 1, PY + 1, 1, 1], [PX + PW - 1, PY + 1, -1, 1], [PX + 1, PY + PH - 1, 1, -1], [PX + PW - 1, PY + PH - 1, -1, -1]].forEach(function (cn) {
+      ctx.beginPath();
+      ctx.moveTo(cn[0] + cn[2] * 9, cn[1]);
+      ctx.lineTo(cn[0], cn[1]);
+      ctx.lineTo(cn[0], cn[1] + cn[3] * 9);
+      ctx.stroke();
+    });
     /* Red-brown roads under the icons, the travel graph. */
     function nodeXY(id) { return { x: PX + REALM_NODES[id].x, y: PY + REALM_NODES[id].y }; }
+    /* V157 ROADS: FFTA red route lines on the same straight
+     * geometry. A thin pale parchment casing under a red-brown
+     * route line, round caps and joins. The thick tan chart
+     * bars are gone, so roads stop dominating the terrain and
+     * never swallow labels. */
+    /* V161 ROADS: routes bow gently like hand-drawn FFTA chart
+     * roads instead of ruler-straight lines. Each edge paints
+     * as one quadratic curve whose control point sits off the
+     * midpoint by a subtle deterministic bow (10 percent of
+     * the edge length, clamped 3 to 9px, so the painted road
+     * deviates at most about 4px). The sign per edge is fixed
+     * in the table below, chosen so every curve bows away
+     * from the nearest label plaque. Endpoints stay exactly
+     * at the node rings; REALM_EDGES, node positions, hit
+     * areas, navigation and walker travel are unchanged,
+     * paint geometry only. */
+    var ROAD_BOW = [-1, 1, 1, -1, -1, 1, 1, 1, 1, 1, -1];
     var ei;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     for (ei = 0; ei < REALM_EDGES.length; ei++) {
       var a = nodeXY(REALM_EDGES[ei][0]), b = nodeXY(REALM_EDGES[ei][1]);
-      ctx.strokeStyle = '#7a3b22';
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      ctx.strokeStyle = '#a8623c';
+      var rdx = b.x - a.x, rdy = b.y - a.y;
+      var rlen = Math.sqrt(rdx * rdx + rdy * rdy);
+      var bow = Math.max(3, Math.min(9, rlen * 0.10)) * (ROAD_BOW[ei] || 1);
+      var rcx = (a.x + b.x) / 2 - rdy / rlen * bow;
+      var rcy = (a.y + b.y) / 2 + rdx / rlen * bow;
+      ctx.strokeStyle = 'rgba(246,236,204,0.55)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
+      ctx.strokeStyle = '#a83a2a';
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
+      /* V159 ROADS, V161 curve: FFTA route waypoint dots,
+       * cream beads with a dark rim every 16px, kept clear of
+       * both node rings, now sampled on the bowed curve so
+       * the beads sit on the painted road. */
+      for (var rd2 = 16; rd2 < rlen - 12; rd2 += 16) {
+        var rt = rd2 / rlen, ru = 1 - rt;
+        var rpx = ru * ru * a.x + 2 * ru * rt * rcx + rt * rt * b.x;
+        var rpy = ru * ru * a.y + 2 * ru * rt * rcy + rt * rt * b.y;
+        var rda = Math.sqrt((rpx - a.x) * (rpx - a.x) + (rpy - a.y) * (rpy - a.y));
+        var rdb = Math.sqrt((rpx - b.x) * (rpx - b.x) + (rpy - b.y) * (rpy - b.y));
+        if (rda < 13 || rdb < 13) continue;
+        ctx.fillStyle = '#f6e8c2';
+        ctx.beginPath(); ctx.arc(rpx, rpy, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(110,40,26,0.85)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.arc(rpx, rpy, 1.6, 0, Math.PI * 2); ctx.stroke();
+      }
     }
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
     /* Title chips: REALM MAP left, FFTA date and wallet right.
      * Dark chips with gold text, like the reference corner boxes. */
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(20,16,8,0.78)';
+    /* V158 CHIPS: drop shadow and inner bevel on both chips. */
+    ctx.fillStyle = 'rgba(40,26,8,0.35)';
+    ctx.fillRect(PX + 6, PY + 6, 71, 14);
+    ctx.fillStyle = 'rgba(20,16,8,0.82)';
     ctx.fillRect(PX + 4, PY + 4, 71, 14);
+    ctx.strokeStyle = 'rgba(217,164,65,0.9)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(PX + 4.5, PY + 4.5, 70, 13);
+    ctx.strokeStyle = 'rgba(255,233,168,0.35)';
+    ctx.strokeRect(PX + 6.5, PY + 6.5, 66, 9);
     ctx.font = 'bold 11px monospace';
     ctx.fillStyle = '#e8c838';
     ctx.fillText('REALM MAP', PX + 10, PY + 7);
@@ -11536,8 +12350,15 @@
     ctx.font = '8px monospace';
     var dateText = rd.month + ' ' + rd.day + '  Cr ' + formatCr(walletCr());
     var dateW = ctx.measureText(dateText).width;
-    ctx.fillStyle = 'rgba(20,16,8,0.78)';
+    ctx.fillStyle = 'rgba(40,26,8,0.35)';
+    ctx.fillRect(PX + PW - 2 - dateW - 12, PY + 6, dateW + 12, 14);
+    ctx.fillStyle = 'rgba(20,16,8,0.82)';
     ctx.fillRect(PX + PW - 4 - dateW - 12, PY + 4, dateW + 12, 14);
+    ctx.strokeStyle = 'rgba(217,164,65,0.9)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(PX + PW - 3.5 - dateW - 12, PY + 4.5, dateW + 11, 13);
+    ctx.strokeStyle = 'rgba(255,233,168,0.35)';
+    ctx.strokeRect(PX + PW - 1.5 - dateW - 12, PY + 6.5, dateW + 7, 9);
     ctx.fillStyle = '#ffe9a8';
     ctx.textAlign = 'right';
     ctx.fillText(dateText, PX + PW - 10, PY + 7);
@@ -11559,23 +12380,61 @@
       var n = REALM_NODES[id];
       var p = nodeXY(id);
       var ring = n.story ? '#d83a2a' : (n.type === 'town' ? '#3a6fd8' : '#3a9a4a');
+      /* V156 NODES: a pale parchment disc with a soft shadow
+       * inside every ring, so the pictogram reads on any terrain
+       * colour and the node reads as an FFTA ring marker, not a
+       * bare circle over paint. Ring radius and position are
+       * unchanged; unvisited nodes keep no pictogram, only a
+       * dashed inner ring on the disc. */
+      ctx.fillStyle = 'rgba(60,40,15,0.30)';
+      ctx.beginPath(); ctx.arc(p.x + 1, p.y + 2, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = visited[id] ? '#f6e8c2' : '#e4d2a4';
+      ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.fill();
+      /* V158 NODES: top light arc on the disc and a darker
+       * under-ring on visited nodes, ring depth without moving
+       * the ring, hit area or pictogram. */
+      ctx.strokeStyle = 'rgba(255,252,238,0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 6.8, Math.PI * 1.15, Math.PI * 1.75); ctx.stroke();
+      if (visited[id]) {
+        ctx.strokeStyle = 'rgba(74,50,24,0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 9, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      }
       if (visited[id]) {
         ctx.strokeStyle = ring;
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(90,58,34,0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.stroke();
         drawRealmIcon(ctx, n.type, p.x, p.y);
-        drawRealmLabel(ctx, n.name, p.x, p.y, n.label, n.dy, '#e8c838', n.gap);
+        drawRealmLabel(ctx, n.name, p.x, p.y, n.label, n.dy, '#2a1c0e', n.gap);
       } else {
         ctx.strokeStyle = '#8a8a9a';
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke();
-        drawRealmLabel(ctx, n.name, p.x, p.y, n.label, n.dy, '#8a7a5a', n.gap);
+        ctx.strokeStyle = 'rgba(120,110,90,0.7)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath(); ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        drawRealmLabel(ctx, n.name, p.x, p.y, n.label, n.dy, '#6e5c3e', n.gap);
       }
     });
     /* Roaming rival clans sit on their nodes, over the icons. */
     (state.realmRoamers || []).forEach(function (r) {
       if (!REALM_NODES[r.node]) return;
       var rp = nodeXY(r.node);
+      /* V159 ROAMER, V161 contact: two-layer ground shadow
+       * under the rival sprite, a soft outer pool and a dark
+       * core right at the feet, so it reads standing on the
+       * node disc, not pasted over the pictogram. Shadow
+       * only; sprite position untouched. */
+      ctx.fillStyle = 'rgba(40,26,8,0.22)';
+      ctx.beginPath(); ctx.ellipse(rp.x, rp.y + 11.5, 9, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(32,20,6,0.52)';
+      ctx.beginPath(); ctx.ellipse(rp.x, rp.y + 11, 5.5, 1.7, 0, 0, Math.PI * 2); ctx.fill();
       drawRealmRoamer(ctx, rp.x, rp.y);
     });
     /* The walker: pulsing gold ring plus the player sprite,
@@ -11592,6 +12451,13 @@
         wy = PY + from.y + (to.y - from.y) * ae;
       }
     }
+    /* V159 WALKER, V161 contact: two-layer ground shadow
+     * under the player sprite, same standing-on-the-chart
+     * read as the roamer. Shadow only; position untouched. */
+    ctx.fillStyle = 'rgba(40,26,8,0.22)';
+    ctx.beginPath(); ctx.ellipse(wx, wy + 11.5, 9, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(32,20,6,0.52)';
+    ctx.beginPath(); ctx.ellipse(wx, wy + 11, 5.5, 1.7, 0, 0, Math.PI * 2); ctx.fill();
     drawRealmWalker(ctx, wx, wy);
     /* Footer strip: legend and keys in gold on dark, readable.
      * The legend draws the actual dot colors with short words,
@@ -11599,6 +12465,11 @@
      * When a place info line is set, the strip shows it instead. */
     ctx.fillStyle = 'rgba(20,16,8,0.78)';
     ctx.fillRect(PX, PY + PH - 14, PW, 14);
+    ctx.fillStyle = 'rgba(217,164,65,0.9)';
+    ctx.fillRect(PX, PY + PH - 14, PW, 1);
+    /* V158 FOOTER: second faint gold rule under the first. */
+    ctx.fillStyle = 'rgba(217,164,65,0.4)';
+    ctx.fillRect(PX, PY + PH - 12, PW, 1);
     ctx.font = '8px monospace';
     if (state.realmInfo) {
       var info = state.realmInfo;
@@ -11620,7 +12491,7 @@
       }
       ctx.fillStyle = '#ffe9a8';
       ctx.textAlign = 'right';
-      ctx.fillText('R: info  B/X: menu', PX + PW - 8, PY + PH - 11);
+      ctx.fillText('R/tap: info  B/X: menu', PX + PW - 8, PY + PH - 11);
       ctx.textAlign = 'left';
     }
     /* Engagement box, modal over the map. */

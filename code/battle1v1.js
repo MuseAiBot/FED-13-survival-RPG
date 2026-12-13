@@ -1510,7 +1510,31 @@
      * bar color. The ghost draws as a white segment behind the live
      * bar, the classic damage trail, and a red plate throbs gently
      * instead of sitting flat. Pass ghostHp null to skip the trail. */
-    function drawPlate(ctx, rect, name, level, hp, maxHp, showNumbers, xp, xpNext, ghostHp, barColorHex) {
+    /* V149 IDENTITY INK: same code as engine dialogue tags and grid
+     * labels (gold Mankind, blue Bondkin, green Wildlife, red
+     * Thirteen, white angel and Hidden), read off the battler.
+     * Name overrides first: Maren is Thirteen whatever her species
+     * record says, the cold-open Defender is Mankind, and the five
+     * Bondkin bloodlines read blue even by species name alone. */
+    function identityBattlerColor(bt) {
+      var nm = String((bt && (bt.displayName || bt.name)) || '').toLowerCase();
+      var sp = String((bt && bt.species) || '').toLowerCase();
+      if (nm.indexOf('maren') !== -1 || sp === 'maren') { return '#ff6a5a'; }
+      if (nm.indexOf('angel') !== -1 || nm.indexOf('hidden') !== -1) { return '#ffffff'; }
+      if (sp === 'defender') { return '#ffe98a'; }
+      var blood = ['elf', 'harefolk', 'drakescale', 'puffkin', 'elderkin',
+        'aelindra', 'pip', 'halden', 'marnie', 'cinder'];
+      for (var bi = 0; bi < blood.length; bi++) {
+        if (sp === blood[bi] || nm === blood[bi]) { return '#8ab4f8'; }
+      }
+      var kind = String((bt && bt.kind) || '').toLowerCase();
+      if (kind === 'bondkin') { return '#8ab4f8'; }
+      if (kind === 'wildlife') { return '#9ad86a'; }
+      if (kind === 'thirteen') { return '#ff6a5a'; }
+      if (kind === 'hidden') { return '#ffffff'; }
+      return '#ffe98a';
+    }
+    function drawPlate(ctx, rect, name, level, hp, maxHp, showNumbers, xp, xpNext, ghostHp, barColorHex, nameInk) {
       ctx.save();
       /* V93 D3: pause-menu chrome. Navy body, gold border, gold
        * rules top and bottom, cream text, so the plates match the
@@ -1556,7 +1580,9 @@
        * the rule struck through GHOUL, WHELP, Lv 5 and Lv 6. The
        * name row now starts at rect.y + 8, below the rule. The HP
        * bar at rect.y + 16 is untouched. */
+      ctx.fillStyle = nameInk || '#ffe9a8';
       ctx.fillText(nameText, rect.x + 6, rect.y + 8);
+      ctx.fillStyle = '#ffe9a8';
       ctx.fillText(lvText, rect.x + rect.w - 6 - lvWidth, rect.y + 8);
       /* HP bar. */
       var barX = rect.x + 6;
@@ -1909,7 +1935,7 @@
       /* V43 ANIM: bar colors ease toward their band each frame. */
       b.foeBarColor = stepBarColor(b.foeBarColor, b.foeShownHp, foe.maxHp);
       b.myBarColor = stepBarColor(b.myBarColor, b.myShownHp, active.maxHp);
-      drawPlate(ctx, FOE_PLATE, foe.displayName, foe.level, b.foeShownHp, foe.maxHp, false, 0, 0, b.foeGhostHp, b.foeBarColor);
+      drawPlate(ctx, FOE_PLATE, foe.displayName, foe.level, b.foeShownHp, foe.maxHp, false, 0, 0, b.foeGhostHp, b.foeBarColor, identityBattlerColor(foe));
       drawToken(ctx, foe, now);
       drawToken(ctx, active, now);
       /* V43 ANIM: the catch wobble has a visible subject. While the
@@ -1940,7 +1966,7 @@
         ctx.fillRect(-1.5, -9, 3, 3);
         ctx.restore();
       }
-      drawPlate(ctx, MY_PLATE, active.displayName, active.level, b.myShownHp, active.maxHp, true, active.xp, active.xpNext, b.myGhostHp, b.myBarColor);
+      drawPlate(ctx, MY_PLATE, active.displayName, active.level, b.myShownHp, active.maxHp, true, active.xp, active.xpNext, b.myGhostHp, b.myBarColor, identityBattlerColor(active));
       /* Effects. FAST FORWARD: effect and damage number lifetimes run
        * on scaled elapsed time, so they clear 2x / 4x faster. */
       b.fxList = b.fxList.filter(function (e) { return (now - e.started) * currentSpeed < e.dur; });
@@ -2299,7 +2325,6 @@
         ctx.fillStyle = '#d9a441';
         ctx.fillText(row.tag, x + 8, ry + 1);
         ctx.font = 'bold 8px monospace';
-        ctx.fillStyle = '#ffe9a8';
         var name = bt.displayName + '  Lv ' + bt.level;
         if (wide && bt.types && bt.types.length) {
           name += '  ' + bt.types.join('/');
@@ -2308,7 +2333,16 @@
         while (name.length > 1 && ctx.measureText(name).width > nameMax) {
           name = name.slice(0, -1);
         }
-        ctx.fillText(name, x + 32, ry);
+        /* V149 IDENTITY INK: the battler name carries its identity
+         * color, the level and type suffix stays cream. */
+        var namePart = name.slice(0, bt.displayName.length);
+        var suffixPart = name.slice(bt.displayName.length);
+        ctx.fillStyle = identityBattlerColor(bt);
+        ctx.fillText(namePart, x + 32, ry);
+        if (suffixPart) {
+          ctx.fillStyle = '#ffe9a8';
+          ctx.fillText(suffixPart, x + 32 + ctx.measureText(namePart).width, ry);
+        }
         var barW = row.numbers ? w - 88 : w - 40;
         if (barW < 24) { barW = 24; }
         drawMiniBar(ctx, x + 32, ry + 12, barW, 5, bt.hp, bt.maxHp, hpColor(bt.hp, bt.maxHp));
@@ -2927,14 +2961,18 @@
             if (typeof item.hp === 'number' && item.hp <= 0) {
               ctx.save();
               ctx.globalAlpha = 1;
-              roundRect(ctx, x + w - 46, iy + 14, 38, 9, 2);
+              /* V152 FAINTED TAG: the pill touched the type
+               * chip above and the HP numbers below (v151
+               * battles eye read). It now sits 1px clear of
+               * both: top iy + 15, height 7. */
+              roundRect(ctx, x + w - 46, iy + 15, 38, 7, 2);
               ctx.fillStyle = '#c0392b';
               ctx.fill();
               ctx.fillStyle = '#ffffff';
               ctx.font = 'bold 6px monospace';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText('FAINTED', x + w - 27, iy + 18);
+              ctx.fillText('FAINTED', x + w - 27, iy + 18.5);
               ctx.restore();
               ctx.textAlign = 'left';
               ctx.textBaseline = 'top';

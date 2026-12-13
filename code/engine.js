@@ -27,7 +27,7 @@
   var SCALE = 1.75;
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v148';
+  var BUILD_ITERATION = 'v161';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -434,10 +434,23 @@
       /* BANNER-FIX v8: long subs (deploy, sell) ran off the right
        * edge at 10px. Measure first; shrink to 8px when the sub
        * would not fit, so every sub reads in full. Wording unchanged. */
-      var subFont = '10px monospace';
+      /* V151 BANNER: bold sub text. At plain 10px monospace
+       * the thin letter stems antialias to grey on the black
+       * strip (Party "1 member" read as a grey block behind
+       * "memb"); bold stems render white at play scale.
+       * V152 BANNER: bold 10px still read grey on the dense
+       * "member" stems in the v151 play hour (freeroam eye
+       * nit, same grey block). The sub now sets at bold 11px
+       * (10px, then 8px, only when it would not fit) and
+       * draws twice in place: the second strike saturates
+       * the antialiased stem edges to white, the way a
+       * Pokemon menu header stays solid at small size. */
+      var subFont = 'bold 11px monospace';
       ctx.font = subFont;
-      if (ctx.measureText(sub).width > W - 20) { subFont = '8px monospace'; }
-      drawText(ctx, sub, 10, 34, '#ffffff', subFont);
+      if (ctx.measureText(sub).width > W - 20) { subFont = 'bold 10px monospace'; ctx.font = subFont; }
+      if (ctx.measureText(sub).width > W - 20) { subFont = 'bold 8px monospace'; }
+      drawText(ctx, sub, 10, 33, '#ffffff', subFont);
+      drawText(ctx, sub, 10, 33, '#ffffff', subFont);
     }
   }
   function drawOv3Panel(ctx, x, y, w, h, fill, border) {
@@ -914,7 +927,8 @@
    * not named here is a person of the towns, so Mankind gold is the
    * default. Grid dialogue has its own copy in grid.js. Data colors
    * and grid rings are untouched. */
-  var IDENTITY_BONDKIN_NAMES = ['aelindra', 'pip', 'halden', 'marnie', 'cinder'];
+  var IDENTITY_BONDKIN_NAMES = ['aelindra', 'pip', 'halden', 'marnie', 'cinder',
+    'elf', 'harefolk', 'drakescale', 'puffkin', 'elderkin']; /* V149: the five Bondkin bloodline names read blue too, not Mankind gold. */
   var IDENTITY_WILDLIFE_NAMES = ['whelp', 'puk', 'mandragora', 'ghoul', 'slime', 'goblin', 'wisp'];
   function identityTagColors(speakerName) {
     var n = String(speakerName || '').toLowerCase();
@@ -3410,7 +3424,12 @@
    * false when both files are missing so the caller can fall back. */
   function drawCoverOrNull(ctx, t) {
     var img = loadImage('assets/cover_figure.png');
-    if (!img.complete || img.naturalWidth === 0 || img._missing) {
+    /* V160 INTRO FIX: fall back to ov3_title_bg.png only when the
+     * cover file actually failed. The old check also fired while
+     * the cover was still downloading, so every cold start fetched
+     * both big title images at once and the intro panel sat dark
+     * with orbiting dots until one of them landed. */
+    if (img._missing) {
       img = loadImage('assets/ov3_title_bg.png');
     }
     if (!img.complete || img.naturalWidth === 0 || img._missing) { return false; }
@@ -3432,7 +3451,18 @@
      * file cover_figure.png is the figure. */
     var ok = drawCoverOrNull(ctx, t);
     if (!ok) {
-      /* Dark void with a slow blue glow behind the cover figure. */
+      /* V160 INTRO FIX: the cover art is still downloading (or both
+       * art files failed). Draw a real intro panel, never an empty
+       * dark screen: night sky, moon, mountain silhouettes, snow
+       * ground, the story hook, and a loading bar that fills as the
+       * four title art files land. The old dark void plus orbiting
+       * gold dots read as a stuck spinner with nothing there. */
+      var sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#1a2450');
+      sky.addColorStop(0.55, '#101638');
+      sky.addColorStop(1, '#05050f');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
       var g = ctx.createRadialGradient(128, 92, 8, 128, 92, 110);
       g.addColorStop(0, 'rgba(80,120,255,' + (0.35 + 0.3 * pulse) + ')');
       g.addColorStop(0.6, 'rgba(40,40,120,0.25)');
@@ -3440,6 +3470,88 @@
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
       drawTitleStars(ctx, t, 1, 1);
+      /* Moon with a soft halo, upper right. */
+      var moonGlow = ctx.createRadialGradient(206, 34, 4, 206, 34, 34);
+      moonGlow.addColorStop(0, 'rgba(240,240,255,0.5)');
+      moonGlow.addColorStop(1, 'rgba(240,240,255,0)');
+      ctx.fillStyle = moonGlow;
+      ctx.fillRect(168, 0, 76, 72);
+      ctx.fillStyle = '#e8ecff';
+      ctx.beginPath(); ctx.arc(206, 34, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c9d2f2';
+      ctx.beginPath(); ctx.arc(201, 30, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(211, 39, 2, 0, Math.PI * 2); ctx.fill();
+      /* Far peaks, then near peaks, then the snow ground. */
+      ctx.fillStyle = '#232c5c';
+      ctx.beginPath();
+      ctx.moveTo(0, 128); ctx.lineTo(38, 84); ctx.lineTo(70, 116);
+      ctx.lineTo(108, 72); ctx.lineTo(146, 112); ctx.lineTo(184, 80);
+      ctx.lineTo(220, 114); ctx.lineTo(256, 88); ctx.lineTo(256, 192);
+      ctx.lineTo(0, 192); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#141b40';
+      ctx.beginPath();
+      ctx.moveTo(0, 150); ctx.lineTo(46, 106); ctx.lineTo(88, 140);
+      ctx.lineTo(130, 100); ctx.lineTo(172, 138); ctx.lineTo(214, 108);
+      ctx.lineTo(256, 142); ctx.lineTo(256, 192); ctx.lineTo(0, 192);
+      ctx.closePath(); ctx.fill();
+      /* Snow caps on the near peaks. */
+      ctx.fillStyle = 'rgba(232,238,255,0.85)';
+      ctx.beginPath();
+      ctx.moveTo(38, 114); ctx.lineTo(46, 106); ctx.lineTo(54, 114);
+      ctx.lineTo(49, 112); ctx.lineTo(46, 116); ctx.lineTo(43, 112);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(122, 108); ctx.lineTo(130, 100); ctx.lineTo(138, 108);
+      ctx.lineTo(133, 106); ctx.lineTo(130, 110); ctx.lineTo(127, 106);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(206, 116); ctx.lineTo(214, 108); ctx.lineTo(222, 116);
+      ctx.lineTo(217, 114); ctx.lineTo(214, 118); ctx.lineTo(211, 114);
+      ctx.closePath(); ctx.fill();
+      var snow = ctx.createLinearGradient(0, 158, 0, H);
+      snow.addColorStop(0, '#aebbe0');
+      snow.addColorStop(1, '#5d6b9e');
+      ctx.fillStyle = snow;
+      ctx.fillRect(0, 164, W, H - 164);
+      /* Story hook, top left, clear of the moon. */
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.font = 'bold 11px monospace';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#101030';
+      ctx.strokeText('Bond with Bondkin.', 14, 14);
+      ctx.fillStyle = '#ffe9a8';
+      ctx.fillText('Bond with Bondkin.', 14, 14);
+      ctx.strokeText('Face the Blood & Ice.', 14, 30);
+      ctx.fillText('Face the Blood & Ice.', 14, 30);
+      ctx.restore();
+      /* Loading bar: one quarter per title art file landed. A file
+       * that failed counts as settled, so the bar never sticks. */
+      var artPaths = ['assets/cover_figure.png', 'assets/ov3_title_logo.png',
+        'assets/ov3_title_frame.png', 'assets/ov3_press_start.png'];
+      var settled = 0;
+      for (var api = 0; api < artPaths.length; api++) {
+        var aimg = loadImage(artPaths[api]);
+        if (aimg._missing || (aimg.complete && aimg.naturalWidth > 0)) { settled++; }
+      }
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.font = 'bold 9px monospace';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#101030';
+      ctx.strokeText('LOADING INTRO ART', 128, 64);
+      ctx.fillStyle = '#e8e8f8';
+      ctx.fillText('LOADING INTRO ART', 128, 64);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(5,5,15,0.8)';
+      ctx.fillRect(58, 78, 140, 10);
+      ctx.strokeStyle = '#d9a441';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(58.5, 78.5, 139, 9);
+      ctx.fillStyle = '#e8c838';
+      ctx.fillRect(60, 80, Math.floor(136 * settled / artPaths.length), 6);
     }
     /* Bottom shade so the logo stays readable over the art. */
     var shade = ctx.createLinearGradient(0, 140, 0, H);
@@ -3473,13 +3585,10 @@
       ctx.fillText('FED XIV', 128, 156);
       ctx.restore();
     }
-    for (var lsi = 0; lsi < 5; lsi++) {
-      var la = t / 2600 + lsi * 1.26;
-      var lx = 128 + Math.cos(la) * 92, ly = 138 + Math.sin(la) * 26;
-      var ltw = 0.5 + 0.5 * Math.sin(t / 400 + lsi * 2);
-      ctx.fillStyle = 'rgba(255,230,140,' + (0.3 + 0.5 * ltw).toFixed(3) + ')';
-      ctx.fillRect(Math.floor(lx), Math.floor(ly), 2, 2);
-    }
+    /* V160 INTRO FIX: the five gold dots that orbited the logo are
+     * gone. On a slow connection they were the only moving thing on
+     * a dark panel and read as a stuck loading spinner. The stars,
+     * cover pan, and logo glow carry the motion now. */
     drawTitleFrame(ctx);
     /* Subtitle ribbon on a gold tab over the frame bottom ornament
      * band, dark text on gold so it reads as a DS title ribbon. */
@@ -3587,19 +3696,31 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(6.5, 66.5, W - 13, 51);
     drawMenuList(ctx, '', titleItems(), titleSel, 68, false);
+    /* V160 INTRO FIX: control hint in the empty band under the menu
+     * panel, so the second screen never reads as a blank panel with
+     * two words on it. Centred 8px, clear of the frame sides. */
+    ctx.font = '8px monospace';
+    var hintText = 'D-pad choose · A confirm · START menu';
+    var hintW = ctx.measureText(hintText).width;
+    drawText(ctx, hintText, 128 - Math.floor(hintW / 2), 120, '#9a9ac8', '8px monospace');
     /* V20 U16: version line in the old dead gap, centred, dim grey. */
     ctx.font = '8px monospace';
     var verText = 'Version ' + VERSION + ' · ' + BUILD_ITERATION;
     var verW = ctx.measureText(verText).width;
     drawText(ctx, verText, 128 - Math.floor(verW / 2), 130, '#c8c8e8', '8px monospace');
     ctx.fillStyle = '#d9a441';
-    ctx.fillRect(32, 142, W - 64, 1);
+    ctx.fillRect(32, 140, W - 64, 1);
     /* Tagline inset to x 42: the frame art covers the left 20 px,
      * and its bottom corner ornament reaches further right still,
      * so the old x 32 start lost the left stroke of the "w" of
-     * "watches" behind it. */
-    drawText(ctx, 'The Gilded Voice', 42, 150, '#c8c8e8');
-    drawText(ctx, 'watches from the Crownspire.', 42, 162, '#c8c8e8');
+     * "watches" behind it.
+     * V156 TITLE: both tagline lines lift 6px (rule 142 to 140,
+     * lines 150/162 to 144/156). The second line descenders sat
+     * on the right panel bottom gold border (v155 play hour);
+     * at y156 the descenders end near y168, clear of the frame
+     * band and the y175 footer strip. Same text, same size. */
+    drawText(ctx, 'The Gilded Voice', 42, 144, '#c8c8e8');
+    drawText(ctx, 'watches from the Crownspire.', 42, 156, '#c8c8e8');
     /* V84 E-32: copyright drawn AFTER the frame, on a dark strip so
      * the frame bottom ornament band cannot cross the glyphs. */
     drawTitleFrame(ctx);
@@ -5806,13 +5927,13 @@
     },
     update: function () {
       textUpdate();
+      /* V149: the next-tick line lives on the top screen once.
+       * The field pill under the screens repeated it, so it is
+       * cleared while this screen is open. */
       try {
-        var pill = worldTickPillText();
-        if (pill !== worldTickHintShown) {
-          worldTickHintShown = pill;
-          var el = document.getElementById('fed13-field-hint');
-          if (el) { el.textContent = pill; }
-        }
+        worldTickHintShown = '';
+        var el = document.getElementById('fed13-field-hint');
+        if (el && el.textContent) { el.textContent = ''; }
       } catch (err) {}
     },
     draw: function (t) {
@@ -5821,13 +5942,32 @@
       var day = tick.worldDay || 1;
       var sub = 'Day ' + day + '  ' + (state.trainer.name || 'Trainer') + '  Cr ' + fmtCr(state.wallet.cr); /* V55: tick header wallet grouped (1,000,000), same as the trial bounty and the bank. The v52 low, still raw on v54. */
       drawTopBanner(topCtx, 'WORLD TICK', sub);
-      var y = 48;
-      var conn = (tk && tk.connected) ? 'Connected to the world tick.' : 'Not connected to the world tick.'; /* V144: tick time stated once, in the pill line below. */
-      drawText(topCtx, conn, 10, y, '#c8c8e8'); y += 13;
-      drawText(topCtx, worldTickPillText(), 10, y, '#c8c8e8'); y += 13;
+      /* V149: the YOUR ORDERS card leads the top screen. Connection
+       * state is one quiet status line under it, the next-tick time
+       * is stated once here (the field pill under the screens was
+       * the duplicate, so update() no longer sets it on this
+       * screen), the day is in the banner only, and the A/B hint
+       * lives on the bottom screen only. All values are the same
+       * real state as before, reordered and deduplicated. */
+      var tickParty = (state.party || []).length;
+      var tickDeploy = (state.monsterBank && state.monsterBank.deployedIds) ? state.monsterBank.deployedIds.length : tickParty;
+      var tickOrders = (tick.submitted || []).length;
+      var tickReport = (tick.lastReport && tick.lastReport.length) ? 'ready to read' : 'none yet';
+      topCtx.fillStyle = '#101826';
+      topCtx.fillRect(6, 48, W - 12, 46);
+      topCtx.strokeStyle = '#5a7ab8';
+      topCtx.lineWidth = 1;
+      topCtx.strokeRect(6.5, 48.5, W - 13, 45);
+      drawText(topCtx, 'YOUR ORDERS', 12, 52, '#e8c838', '9px monospace');
+      drawText(topCtx, 'Party: ' + tickParty + (tickParty === 1 ? ' partner' : ' partners') + '. Deploy team: ' + tickDeploy + '.', 12, 64, '#ffffff', '9px monospace');
+      drawText(topCtx, 'Orders sent: ' + tickOrders + '. Report: ' + tickReport + '.', 12, 76, '#c8c8e8', '9px monospace');
+      var y = 102;
+      var conn = (tk && tk.connected) ? 'Connected to the world tick.' : 'Not connected to the world tick.';
+      drawText(topCtx, conn, 10, y, '#8a8ab0', '8px monospace'); y += 12;
+      drawText(topCtx, worldTickPillText(), 10, y, '#c8c8e8', '9px monospace'); y += 13;
       var w = tk ? tk.cachedWorld : null;
       if (w) {
-        drawText(topCtx, 'Market x' + (w.economy ? w.economy.priceIndex.toFixed(2) : '1.00') + '. Day ' + w.worldDay + '.', 10, y, '#c8c8e8'); y += 13;
+        drawText(topCtx, 'Market x' + (w.economy ? w.economy.priceIndex.toFixed(2) : '1.00') + '.', 10, y, '#c8c8e8', '9px monospace'); y += 13;
         var terrLine = 'Holds: ';
         var first = true;
         var terrs = ['SALTQUAY', 'HIGHLAND_ROAD', 'CRAGFALL', 'SNOWFIELD'];
@@ -5837,33 +5977,11 @@
           terrLine += (first ? '' : ', ') + terrs[i].slice(0, 4) + ':' + name;
           first = false;
         }
-        drawText(topCtx, terrLine.slice(0, 42), 10, y, '#c8c8e8'); y += 13;
+        drawText(topCtx, terrLine.slice(0, 42), 10, y, '#c8c8e8', '9px monospace'); y += 13;
       } else {
-        drawText(topCtx, 'World day ' + day + '. No tick report yet.', 10, y, '#c8c8e8'); y += 13;
+        drawText(topCtx, 'No tick report yet.', 10, y, '#c8c8e8', '9px monospace'); y += 13;
       }
-      if (tick.lastTickAt) { drawText(topCtx, 'Last tick ' + String(tick.lastTickAt).slice(0, 16) + '.', 10, y, '#c8c8e8'); y += 13; }
-      /* V148 F3: status card from real state only (party size,
-       * deploy team size, orders already sent, report on file),
-       * so the top screen reads as a working orders desk instead
-       * of sparse placeholder text. No new feature is promised. */
-      var tickParty = (state.party || []).length;
-      var tickDeploy = (state.monsterBank && state.monsterBank.deployedIds) ? state.monsterBank.deployedIds.length : tickParty;
-      var tickOrders = (tick.submitted || []).length;
-      var tickReport = (tick.lastReport && tick.lastReport.length) ? 'ready to read' : 'none yet';
-      topCtx.fillStyle = '#101826';
-      topCtx.fillRect(6, 116, W - 12, 46);
-      topCtx.strokeStyle = '#5a7ab8';
-      topCtx.lineWidth = 1;
-      topCtx.strokeRect(6.5, 116.5, W - 13, 45);
-      drawText(topCtx, 'YOUR ORDERS', 12, 120, '#e8c838', '9px monospace');
-      drawText(topCtx, 'Party: ' + tickParty + (tickParty === 1 ? ' partner' : ' partners') + '. Deploy team: ' + tickDeploy + '.', 12, 132, '#ffffff', '9px monospace');
-      drawText(topCtx, 'Orders sent: ' + tickOrders + '. Report: ' + tickReport + '.', 12, 144, '#c8c8e8', '9px monospace');
-      /* V142: the back line used to exist only in the done phase,
-       * so a player opening the screen saw only "A: pick B: back"
-       * and no "back to the list" line. The status screen IS the
-       * list, so the same wording stands here as its footer, clear
-       * of the status block above (status text ends near y113). */
-      if (worldTickPhase === 'status') { drawText(topCtx, 'A: pick  B: back', 10, 170, '#c8c8e8'); } /* V144: status IS the list, so A picks. */
+      if (tick.lastTickAt) { drawText(topCtx, 'Last tick ' + String(tick.lastTickAt).slice(0, 16) + '.', 10, y, '#c8c8e8', '9px monospace'); y += 13; }
       drawScreenBg(bottomCtx, 'assets/ov3_menu_panel.png');
       if (worldTickPhase === 'confirm' && worldTickConfirm) {
         drawConfirmPanel(bottomCtx, 'SEND THIS ORDER?', [worldTickConfirm.label, 'One order of each kind per day.', 'The tick runs at 03:00 Eastern.'], worldTickConfirmSel);
@@ -6538,8 +6656,11 @@
     var opts = creationOptions();
     var cardH = (step === 'sex') ? 72 : 78;
     var cards = {
-      girl: { title: 'GIRL', lines: ['Sets how you look.', 'Seen in every town.'] },
-      boy: { title: 'BOY', lines: ['Sets how you look.', 'Seen in every town.'] },
+      /* V149: distinct card copy from existing game facts only.
+       * A girl trainer's rival is Theo, the male neighbor; a boy
+       * trainer's rival is Sera (story.js family_rival). */
+      girl: { title: 'GIRL', lines: ['Sets how you look.', 'Rival: Theo nearby.'] },
+      boy: { title: 'BOY', lines: ['Sets how you look.', 'Rival: Sera nearby.'] },
       Rebel: { title: 'REBEL', icon: 'Rogue', lines: ['Walk your own road.', 'Answer to your call.'] },
       Peacekeeper: { title: 'PEACEKEEPER', icon: 'Keeper', lines: ['Keep the peace.', 'Guard the road.'] },
       Hunter: { title: 'HUNTER', icon: 'Hunter', lines: ['Track what moves.', 'Read the wild signs.'] },
@@ -6601,7 +6722,7 @@
     if (step === 'sex') {
       ctx.fillStyle = 'rgba(5,5,15,0.88)';
       ctx.fillRect(0, H - 30, W, 30);
-      drawText(ctx, 'Left/Right pick. A confirms.', 10, H - 28, '#c8c8e8');
+      drawText(ctx, 'Up/Down pick. A confirms.', 10, H - 28, '#c8c8e8');
     } else {
       ctx.fillStyle = 'rgba(5,5,15,0.88)';
       ctx.fillRect(0, H - 16, W, 16);
@@ -6763,7 +6884,7 @@
     if (step === 'sex') {
       ctx.fillStyle = 'rgba(5,5,15,0.62)';
       ctx.fillRect(0, H - 30, W, 30);
-      drawText(ctx, 'Left/Right pick. A confirms.', 10, H - 28, '#8888aa');
+      drawText(ctx, 'Up/Down pick. A confirms.', 10, H - 28, '#8888aa');
     } else if (step === 'race') {
       /* Race caption on a solid navy panel with a gold rule. */
       ctx.fillStyle = '#0b0b20';
@@ -8193,7 +8314,13 @@
     })();
     entries.push({
       id: 'contacts',
-      title: 'Contacts: ' + contacts.length + ' name' + (contacts.length === 1 ? '' : 's') + ' in the Grimoire.',
+      /* V149: contacts are trainer names only, so the count says
+       * so. The guide and the arc Bondkin listed on other pages are
+       * not contacts and never made this number wrong, it just read
+       * that way beside their names. */
+      title: contacts.length
+        ? 'Contacts: ' + contacts.length + ' trainer name' + (contacts.length === 1 ? '' : 's') + '.'
+        : 'Contacts: no trainer names yet.',
       sub: 'Trainers write names in each other Grimoires for rematches',
       lines: contacts.length ? contacts.map(function (c) { return '- ' + c; }).concat([
         'Write a name in to call that trainer for a rematch.',
@@ -8241,6 +8368,8 @@
           seenClips = window.FED13.story.seenCutscenes(state) || [];
         }
       } catch (e) { seenClips = []; }
+      /* No total claimed: branch-exclusive clips make the full
+       * log unattainable in one run. */
       entries.push({
         id: 'cutscenes',
         title: 'Cutscenes: ' + seenClips.length + ' seen',
@@ -8299,9 +8428,11 @@
         drawText(topCtx, 'Bondkin to fill this slot.', 76, 104, '#c8c8e8');
       } else if (sel.kind === 'Wildlife') {
         drawPartyImageOrInitial(topCtx, sel.sprite, 12, 52, 56, 56, sel.name.charAt(0), '#3a2a1a');
-        drawText(topCtx, sel.name, 76, 54, '#ffffff', '12px monospace');
+        /* V149 IDENTITY INK: party name and kind line carry the
+         * identity color (Wildlife green here, Bondkin blue below). */
+        drawText(topCtx, sel.name, 76, 54, '#9ad86a', 'bold 12px monospace');
         drawText(topCtx, 'Lv ' + sel.level + '  ' + sel.type, 76, 72, '#e8c838');
-        drawText(topCtx, 'Wildlife  Codex ' + sel.codex, 76, 88, '#c8c8e8');
+        drawText(topCtx, 'Wildlife  Codex ' + sel.codex, 76, 88, '#9ad86a');
         drawText(topCtx, 'HP ' + sel.hp + ' / ' + sel.maxHp, 76, 104, '#ffffff', '9px monospace');
         drawHpBar(topCtx, 76, 118, 120, sel.hp, sel.maxHp);
         /* V47 FAINTED: a 0 HP member used to show only an empty grey
@@ -8318,9 +8449,9 @@
         drawText(topCtx, 'Hatched from an egg. Your first partner.', 12, 150, '#8888aa', '9px monospace');
       } else {
         drawPartyImageOrInitial(topCtx, sel.portrait, 12, 52, 56, 56, sel.name.charAt(0), '#1a2a3a');
-        drawText(topCtx, sel.name, 76, 54, '#ffffff', '12px monospace');
+        drawText(topCtx, sel.name, 76, 54, '#8ab4f8', 'bold 12px monospace');
         drawText(topCtx, sel.bloodline + '  ' + sel.job, 76, 72, '#e8c838');
-        drawText(topCtx, 'Bondkin  Lv ' + sel.level, 76, 88, '#c8c8e8');
+        drawText(topCtx, 'Bondkin  Lv ' + sel.level, 76, 88, '#8ab4f8');
         drawText(topCtx, 'Totem: ' + sel.totem, 76, 104, '#c8c8e8', '9px monospace');
         drawText(topCtx, 'HP ' + sel.hp + ' / ' + sel.maxHp, 12, 120, '#ffffff', '9px monospace');
         drawHpBar(topCtx, 76, 118, 120, sel.hp, sel.maxHp);
@@ -8373,9 +8504,14 @@
          * instead of gold for both kinds. On the selected row the
          * gold field needs a dark shade of the same color so it
          * still reads. Names and HP keep their selection colors. */
+        /* V149: darker identity shades on the selected gold row
+         * (the old green on gold read low contrast), full identity
+         * ink on the dark rows, and the member name itself carries
+         * the same color in both states. */
         var rowKind = (s.kind === 'Wildlife')
-          ? (i === partySel ? '#1e5e1e' : '#7ec850')
-          : (i === partySel ? '#1e3a6e' : '#6a9ae8');
+          ? (i === partySel ? '#0d3d12' : '#9ad86a')
+          : (i === partySel ? '#0d2a5e' : '#8ab4f8');
+        var rowNameInk = rowKind;
         /* BUBBLE-FIX: slot rows are drawn procedurally now, no slot
          * art with its circular portrait well at the left. Sharp DS
          * rows: dark navy field, gold border on the selected row,
@@ -8415,7 +8551,9 @@
           drawText(bottomCtx, 'Open for a new partner.', 66, y + 13, i === partySel ? '#101030' : '#5a5a7a', '9px monospace');
         } else if (s.kind === 'Wildlife') {
           drawPartyImageOrInitial(bottomCtx, s.sprite, 27, y + 1, 16, 16, s.name.charAt(0), '#3a2a1a');
-          drawText(bottomCtx, 'Slot ' + s.slot + '  ' + s.name, 66, y + 2, rowInk);
+          drawText(bottomCtx, 'Slot ' + s.slot + '  ', 66, y + 2, rowInk);
+          bottomCtx.font = '10px monospace';
+          drawText(bottomCtx, s.name, 66 + bottomCtx.measureText('Slot ' + s.slot + '  ').width, y + 2, rowNameInk, 'bold 10px monospace');
           drawText(bottomCtx, 'Lv ' + s.level, 196, y + 2, rowInk, '9px monospace');
           /* PARTY-FIX 3 (v10, v20 U1): a long type ran into the HP label at
            * x196. Puk is canonically "Flying and Dragon", so its row
@@ -8437,14 +8575,16 @@
             bottomCtx.font = wKindPx + 'px monospace';
           }
           if (rowFainted) { drawText(bottomCtx, 'FAINTED', 66, y + 13, (i === partySel) ? '#a82820' : '#ff5a4a', 'bold 9px monospace'); }
-          else { drawText(bottomCtx, wKind, 66, y + 13, rowKind, wKindPx + 'px monospace'); }
+          else { drawText(bottomCtx, wKind, 66, y + 13, rowKind, ((i === partySel) ? 'bold ' : '') + wKindPx + 'px monospace'); }
           drawText(bottomCtx, 'HP ' + s.hp + '/' + s.maxHp, 196, y + 13, rowGold, '9px monospace');
         } else {
           drawPartyImageOrInitial(bottomCtx, s.portrait, 27, y + 1, 16, 16, s.name.charAt(0), '#1a2a3a');
-          drawText(bottomCtx, 'Slot ' + s.slot + '  ' + s.name, 66, y + 2, rowInk);
+          drawText(bottomCtx, 'Slot ' + s.slot + '  ', 66, y + 2, rowInk);
+          bottomCtx.font = '10px monospace';
+          drawText(bottomCtx, s.name, 66 + bottomCtx.measureText('Slot ' + s.slot + '  ').width, y + 2, rowNameInk, 'bold 10px monospace');
           drawText(bottomCtx, 'Lv ' + s.level, 196, y + 2, rowInk, '9px monospace');
           if (rowFainted) { drawText(bottomCtx, 'FAINTED', 66, y + 13, (i === partySel) ? '#a82820' : '#ff5a4a', 'bold 9px monospace'); }
-          else { drawText(bottomCtx, 'Bondkin  ' + s.bloodline, 66, y + 13, rowKind, '9px monospace'); }
+          else { drawText(bottomCtx, 'Bondkin  ' + s.bloodline, 66, y + 13, rowKind, ((i === partySel) ? 'bold ' : '') + '9px monospace'); }
           drawText(bottomCtx, 'HP ' + s.hp + '/' + s.maxHp, 196, y + 13, rowGold, '9px monospace');
         }
       }
@@ -9228,7 +9368,7 @@
     var rows = [];
     for (var i = 0; i < SHOP_ITEMS.length; i++) {
       var it = SHOP_ITEMS[i];
-      rows.push(it.name + ' - ' + shopPriceOf(it) + ' Cr (x' + (b[it.bagKey] || 0) + ')');
+      rows.push(it.name + ' - ' + shopPriceOf(it) + ' Cr, carry ' + (b[it.bagKey] || 0)); /* V149: say the count is what you carry. */
     }
     rows.push('Leave');
     return rows;
@@ -9388,7 +9528,7 @@
         drawText(topCtx, selItem.name, 10, 52, '#e8c838', '12px monospace');
         var dy = shopDrawWrapped(topCtx, selItem.desc, 10, 72, '#fff');
         drawText(topCtx, 'Price: ' + shopPriceOf(selItem) + ' Cr   You carry: ' + ((state.bag || {})[selItem.bagKey] || 0), 10, dy + 6, '#ffe98a');
-        drawText(topCtx, 'Wallet: ' + fmtCr(state.wallet.cr) + ' / ' + fmtCr(state.wallet.cap), 10, dy + 22, '#fff');
+        drawText(topCtx, 'Wallet: ' + fmtCr(state.wallet.cr) + ' Cr (cap ' + fmtCr(state.wallet.cap) + ')', 10, dy + 22, '#fff');
         drawText(topCtx, 'Wallet after buying: ' + fmtCr(state.wallet.cr - shopPriceOf(selItem)) + ' Cr', 10, dy + 38, '#fff');
         shopDrawWrapped(topCtx, shopTaxLifted() ? 'Stalls of food, rope, lanterns, and Snare Orbs. Harbor tax lifted, prices down 20%.' : 'Stalls of food, rope, lanterns, and Snare Orbs.', 10, dy + 58, '#8888aa');
       } else {
@@ -9444,9 +9584,11 @@
   function bagMenuItems() {
     var b = state.bag || {};
     return [
-      { id: 'potion', label: 'Potion x' + (b.potions || 0) + ' / 1,098 - Heal 20 HP' },
-      { id: 'snare', label: 'Snare Orb x' + (b.snareOrbs || 0) + ' / 1,098 - Catch foes' },
-      { id: 'lure', label: 'Lurefruit x' + (b.lurefruit || 0) + ' / 1,098 - Calm foes' },
+      /* V149: count only on the row. The 1,098 cap is stated once
+       * on the top screen, not as a fraction on every row. */
+      { id: 'potion', label: 'Potion x' + (b.potions || 0) + ' - Heal 20 HP' },
+      { id: 'snare', label: 'Snare Orb x' + (b.snareOrbs || 0) + ' - Catch foes' },
+      { id: 'lure', label: 'Lurefruit x' + (b.lurefruit || 0) + ' - Calm foes' },
       { id: 'back', label: 'Back' }
     ];
   }
@@ -9553,8 +9695,9 @@
       var bagCount = bagKey ? ((state.bag || {})[bagKey] || 0) : 0;
       drawText(topCtx, bagName, 10, 52, '#e8c838', '12px monospace');
       shopDrawWrapped(topCtx, BAG_DESCS[bagSel] || '', 10, 72, '#fff');
-      if (bagKey) { drawText(topCtx, 'You carry: ' + bagCount + ' / ' + fmtCr(ITEM_MAX), 10, 116, '#ffe98a'); } /* V144: Back row carries nothing. */
-      drawText(topCtx, 'Wallet: ' + fmtCr(state.wallet.cr) + ' / ' + fmtCr(state.wallet.cap), 10, 132, '#fff');
+      if (bagKey) { drawText(topCtx, 'You carry: ' + bagCount, 10, 116, '#ffe98a'); } /* V144: Back row carries nothing. */
+      drawText(topCtx, 'Wallet: ' + fmtCr(state.wallet.cr) + ' Cr (cap ' + fmtCr(state.wallet.cap) + ')', 10, 132, '#fff');
+      drawText(topCtx, 'Bag holds ' + fmtCr(ITEM_MAX) + ' of each item.', 10, 148, '#8888aa', '9px monospace');
       /* V144: 9px so both bounty lines end inside the screen
        * (42 chars at 10px monospace ran past the right edge). */
       drawText(topCtx, 'The 1,000,000 Cr bounty is the one reward', 10, 164, '#8888aa', '9px monospace');
@@ -9975,6 +10118,29 @@
     }
     drawPortraitFrame(ctx, x, y, size, size);
   }
+  /* V149 IDENTITY INK: the kind word in a Grimoire title reads in
+   * its identity color, dark shades so it holds on parchment and
+   * on the selected gold row (Wildlife green, Bondkin blue). The
+   * rest of the title keeps the row ink. */
+  function drawGrimoireTitle(ctx, title, x, y, ink, font) {
+    var words = ['Wildlife', 'Bondkin'];
+    var kindColors = { Wildlife: '#145214', Bondkin: '#173a7d' };
+    for (var wi = 0; wi < words.length; wi++) {
+      var at = String(title).indexOf(words[wi]);
+      if (at >= 0) {
+        var pre = String(title).slice(0, at);
+        var post = String(title).slice(at + words[wi].length);
+        ctx.font = font;
+        drawText(ctx, pre, x, y, ink, font);
+        var kx = x + ctx.measureText(pre).width;
+        drawText(ctx, words[wi], kx, y, kindColors[words[wi]], font);
+        ctx.font = font;
+        drawText(ctx, post, kx + ctx.measureText(words[wi]).width, y, ink, font);
+        return;
+      }
+    }
+    drawText(ctx, title, x, y, ink, font);
+  }
   function drawGrimoireCard(ctx, x, y, w, h) {
     ctx.fillStyle = GRIMOIRE_PARCHMENT;
     ctx.fillRect(x, y, w, h);
@@ -10118,7 +10284,7 @@
         titlePx--;
         topCtx.font = 'bold ' + titlePx + 'px monospace';
       }
-      drawText(topCtx, pageTitle, 62, 52, '#101030', 'bold ' + titlePx + 'px monospace');
+      drawGrimoireTitle(topCtx, pageTitle, 62, 52, '#101030', 'bold ' + titlePx + 'px monospace');
       topCtx.font = '9px monospace';
       var subLines = wrapLines(topCtx, pageSub, W - 62 - 14);
       for (var si = 0; si < subLines.length && si < 2; si++) {
@@ -10172,7 +10338,7 @@
             bottomCtx.strokeRect(6.5, ey + 0.5, W - 13, 18);
           }
           drawGrimoireBookIcon(bottomCtx, 11, ey + 4, 10, 12, eSel ? '#101030' : '#8a6d1f', eSel ? '#f2e8c8' : GRIMOIRE_PARCHMENT);
-          drawText(bottomCtx, entries[j2].title, 26, ey + 5, eSel ? '#101030' : GRIMOIRE_INK, '10px monospace');
+          drawGrimoireTitle(bottomCtx, entries[j2].title, 26, ey + 5, eSel ? '#101030' : GRIMOIRE_INK, '10px monospace');
         }
       }
       var hint;
@@ -10469,7 +10635,15 @@
     loadGame();
     adoptRememberedBattleSpeed();
     applySettings();
-    loadImage('assets/ov3_title_bg.png'); /* start the title art loading early so the title rarely shows the fallback */
+    /* V160 INTRO FIX: preload the real title art first, in draw
+     * order, before the creation portraits. The old line preloaded
+     * only the fallback background, so the cover, logo, frame, and
+     * press-start art all started late and competed with each
+     * other while the intro panel sat dark. */
+    loadImage('assets/cover_figure.png');
+    loadImage('assets/ov3_title_logo.png');
+    loadImage('assets/ov3_title_frame.png');
+    loadImage('assets/ov3_press_start.png');
     loadImage('assets/ov4_portrait_trainer_girl_solar.png');
     loadImage('assets/ov4_portrait_trainer_boy_solar.png');
     loadImage('assets/ov4_portrait_trainer_girl_polar.png');

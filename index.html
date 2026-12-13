@@ -4,7 +4,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preload" as="image" href="assets/ov3_title_bg.png?v=4">
+<!-- V160 INTRO FIX: preload the exact title art URLs the engine
+     requests, at high priority, so the intro page is never an empty
+     dark panel on a slow phone connection. The old preload pointed
+     at ov3_title_bg.png?v=4, a URL the engine never asks for, so it
+     downloaded a third copy of the fallback art and helped nothing. -->
+<link rel="preload" as="image" href="assets/cover_figure.png" fetchpriority="high">
+<link rel="preload" as="image" href="assets/ov3_title_logo.png" fetchpriority="high">
+<link rel="preload" as="image" href="assets/ov3_title_frame.png" fetchpriority="high">
+<link rel="preload" as="image" href="assets/ov3_press_start.png" fetchpriority="high">
 <title>FED XIV: Blood &amp; Ice</title>
 <style>
   html, body { margin: 0; padding: 0; background: #07070f; background: radial-gradient(ellipse at center, #141a3a 0%, #07070f 70%); }
@@ -87,6 +95,7 @@
    * bars, never overlaid on the playfield, so no tile row is covered.
    * The location bar keeps the DS HUD pill look. The field hint bar
    * keeps a fixed height so the control bar below never jumps. */
+  #fed13-location:empty { visibility: hidden; }
   #fed13-location { display: inline-block; background: #0b0b20; color: #ffe9a8; border: 1px solid #d9a441; font-size: 12px; padding: 1px 10px; margin: 1px 0 2px; min-height: 16px; vertical-align: top; }
   /* V58: the field hint is a centered pill chip, same element, same
    * text, same 6s-on-entry behavior. Empty it keeps its height (the
@@ -182,7 +191,7 @@
 <body>
 <div id="fed13-ds">
   <h1>FED XIV: Blood &amp; Ice</h1>
-  <div id="fed13-location">FED XIV: Blood &amp; Ice</div><br>
+  <div id="fed13-location"></div><br>
   <div id="fed13-screens">
     <canvas id="topScreen" width="256" height="192"></canvas>
     <canvas id="bottomScreen" width="256" height="192"></canvas>
@@ -218,7 +227,7 @@
       <button type="button" class="btn-x" data-fed13-action="menu">X</button>
     </div>
   </div>
-  <div id="fed13-hint"><span class="hint-kb"><kbd>&#8592;&#8593;&#8595;&#8594; / WASD</kbd> move &middot; <kbd>Z / &#9166;</kbd> confirm &middot; <kbd>B</kbd> cancel &middot; <kbd>X / Space</kbd> menu &middot; <kbd>M</kbd> mute</span><span class="hint-touch">D-pad walks &middot; A confirms &middot; B cancels &middot; X / START menu</span></div>
+  <div id="fed13-hint"><span class="hint-kb"><kbd>&#8592;&#8593;&#8595;&#8594; / WASD</kbd> move &middot; <kbd>Z / &#9166;</kbd> confirm &middot; <kbd>B</kbd> cancel &middot; <kbd>X / Space</kbd> menu &middot; <kbd>M</kbd> mute</span> <span class="hint-touch">D-pad walks &middot; A confirms &middot; B cancels &middot; X / START menu</span></div>
 </div>
 <script src="code/engine.js"></script>
 <script src="code/tick.js"></script>

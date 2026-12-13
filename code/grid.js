@@ -877,57 +877,46 @@
      * The base is now sy+18, the step is 13px and the clash
      * threshold is 12, so stacked labels keep a clear gap and no
      * label sits on a sprite. */
+    /* V155 LABEL DE-COLLISION: the old vertical-only shifts ran
+     * out in a dense cluster (long Saltwake names on adjacent iso
+     * tiles, baseline cap 146 killing the down steps), so two
+     * labels fell back onto one line and the target crosshair,
+     * drawn after labels, sat on top of a name. The label now
+     * searches a small candidate grid (vertical steps x sideways
+     * slides), scoring overlap against every placed label and
+     * every seeded target-marker box, and takes the clearest
+     * spot nearest its unit. Baseline cap 146 and the pinned
+     * alphabetic baseline are unchanged. A dark pill behind the
+     * text (FFTA style) keeps clustered names readable; the
+     * pill width is what de-collision measures. Paint only. */
     var dy = 0;
     var lxFinal = lx;
+    var halfW = labelW / 2 + 3;
     if (placed) {
-      var shifts = [0, 13, 26, 39, -13, -26];
-      var bestShift = 0, bestSep = -1, cleared = false;
-      for (var si = 0; si < shifts.length; si++) {
-        var tryY = sy + 18 + shifts[si];
-        if (tryY > 146) { continue; }
-        var clash = false, minSep = 999;
-        for (var pi = 0; pi < placed.length; pi++) {
-          var p = placed[pi];
-          if (lx - labelW / 2 < p.x1 && lx + labelW / 2 > p.x0) {
-            var sep = Math.abs(tryY - p.y);
-            if (sep < minSep) { minSep = sep; }
-            if (sep < 12) { clash = true; }
+      var dys = [0, 13, 26, 39, -13, -26, -39];
+      var dxs = [0, -16, 16, -32, 32, -48, 48, -64, 64];
+      var bestScore = null;
+      for (var yi = 0; yi < dys.length; yi++) {
+        var tryY = sy + 18 + dys[yi];
+        if (tryY > 146 || tryY < 12) { continue; }
+        for (var xi = 0; xi < dxs.length; xi++) {
+          var tryX = lx + dxs[xi];
+          if (tryX - halfW < 2) { tryX = 2 + halfW; }
+          if (tryX + halfW > SCREEN_W - 2) { tryX = SCREEN_W - 2 - halfW; }
+          var score = Math.abs(dys[yi]) * 1.2 + Math.abs(tryX - lx) * 0.6 +
+            (dys[yi] < 0 ? 6 : 0);
+          for (var pi = 0; pi < placed.length; pi++) {
+            var q = placed[pi];
+            var xo = Math.min(tryX + halfW, q.x1) - Math.max(tryX - halfW, q.x0);
+            var yo = 12 - Math.abs(tryY - q.y);
+            if (xo > 0 && yo > 0) { score += xo * yo * 10; }
+          }
+          if (bestScore === null || score < bestScore) {
+            bestScore = score; dy = dys[yi]; lxFinal = tryX;
           }
         }
-        if (!clash) { dy = shifts[si]; cleared = true; break; }
-        if (minSep > bestSep) { bestSep = minSep; bestShift = shifts[si]; }
       }
-      /* V114 F-114-04: when no vertical shift clears, the old code
-       * left dy at 0, so the label printed on top of the label it
-       * clashed with. Dense clusters exhaust all six shifts: the
-       * 146 cap kills the down steps when the base sits deep, and
-       * the up steps clash with labels stacked above (reproduced
-       * live: Cutthroat and Lookout both fell back to the same
-       * baseline in a four-unit cluster). Take the best shift
-       * instead, then slide the label sideways past every label
-       * it still sits on, so two names can never share one line.
-       * The slide clears the widest blocker edge and re-clamps
-       * into the field; if neither side fits, the best vertical
-       * shift stands on its own. */
-      if (!cleared) {
-        dy = bestShift;
-        var slideY = sy + 18 + dy;
-        var rightEdge = -1, leftEdge = SCREEN_W + 1;
-        for (var qi = 0; qi < placed.length; qi++) {
-          var q = placed[qi];
-          if (Math.abs(slideY - q.y) < 12) {
-            if (q.x1 > rightEdge) { rightEdge = q.x1; }
-            if (q.x0 < leftEdge) { leftEdge = q.x0; }
-          }
-        }
-        if (rightEdge >= 0) {
-          var rightX = rightEdge + 2 + labelW / 2;
-          var leftX = leftEdge - 2 - labelW / 2;
-          if (rightX + labelW / 2 <= SCREEN_W - 2) { lxFinal = rightX; }
-          else if (leftX - labelW / 2 >= 2) { lxFinal = leftX; }
-        }
-      }
-      placed.push({ x0: lxFinal - labelW / 2, x1: lxFinal + labelW / 2, y: sy + 18 + dy });
+      placed.push({ x0: lxFinal - halfW, x1: lxFinal + halfW, y: sy + 18 + dy });
     }
     /* F1 FIX (v79): the baseline is alphabetic now, so clamp the
      * final baseline to 146 so a bottom-row label can never slide
@@ -938,6 +927,11 @@
       baseY = 146;
       if (placed && placed.length) { placed[placed.length - 1].y = baseY; }
     }
+    /* V155: dark pill backing so clustered labels separate. */
+    ctx.fillStyle = 'rgba(8,10,18,0.62)';
+    ctx.fillRect(lxFinal - halfW, baseY - 9, halfW * 2, 11);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(lxFinal - halfW, baseY - 9, halfW * 2, 1);
     ctx.strokeText(label, lxFinal, baseY);
     /* V131 FIX 3: the name label carries the unit's category identity
      * color now (Bondkin blue, Wildlife green, Mankind gold,
@@ -3122,7 +3116,8 @@
    * Wildlife, red Thirteen, white angel and 7 Hidden). Only the name
    * text changes; rings stay side-coded and the data colors at
    * grid.js:110-140 are untouched. */
-  var IDENTITY_GRID_BONDKIN = ['aelindra', 'pip', 'halden', 'marnie', 'cinder'];
+  var IDENTITY_GRID_BONDKIN = ['aelindra', 'pip', 'halden', 'marnie', 'cinder',
+    'elf', 'harefolk', 'drakescale', 'puffkin', 'elderkin']; /* V149: the five Bondkin bloodline names read blue too, not Mankind gold. */
   var IDENTITY_GRID_WILDLIFE = ['whelp', 'puk', 'mandragora', 'ghoul', 'slime', 'goblin', 'wisp'];
   function identitySpeakerColor(name) {
     var n = String(name || '').toLowerCase();
@@ -3772,6 +3767,14 @@
      * and starter units get the same label token units had. The
      * placed list lets drawUnitLabel shift stacked labels apart. */
     var placedLabels = [];
+    /* V155: seed the placed list with target-marker boxes so a
+     * label never settles under the red crosshair drawn after
+     * the label pass. Box center matches the crosshair center
+     * (tile top vertex + 8) widened to the cross arms. */
+    b.targetTiles.forEach(function (t) {
+      var mp = tileToScreen(t.x, t.y);
+      placedLabels.push({ x0: mp.x - 11, x1: mp.x + 11, y: mp.y + 11 });
+    });
     drawList.forEach(function (u) {
       drawUnitLabel(ctx, u, u.px, u.py + 8, placedLabels);
     });
