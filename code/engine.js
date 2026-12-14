@@ -27,7 +27,7 @@
   var SCALE = 1.75;
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v173';
+  var BUILD_ITERATION = 'v177';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [

@@ -7461,7 +7461,7 @@
         if (mapId === 'saltquay_cottage') {
           var rPi = (rOx + 2 * rOy + (rOy % 2)) % 3;
           if (rPi === 1) { rugField = '#4a6a3a'; rugWeft = '#38512c'; rugLight = '#5a8a4a'; }
-          else if (rPi === 2) { rugField = '#8a4a2a'; rugWeft = '#6e3a20'; rugLight = '#a85a34'; }
+          else if (rPi === 2) { rugField = '#2a5a52'; rugWeft = '#1e423c'; rugLight = '#387065'; } /* V175 part05 R7: brown mat read as tabletop */
           else { rugField = '#2f6a72'; rugWeft = '#24565e'; rugLight = '#3d7d86'; }
           rMedal = rPi;
         } else {
@@ -7517,7 +7517,39 @@
         // diamond, square or cross. A block narrower than 2x2
         // (the cottage door runner) carries no medallion, so no
         // half motif paints on a 1-row mat.
-        if (rBw >= 2 && rBh >= 2) {
+        /* V175 part05 R7: medallion only on a truly rectangular
+         * block, else border and weft only, no stray arrows. */
+        var rRect = true;
+        for (var rRy = 0; rRy < rBh && rRect; rRy++) {
+          for (var rRx = 0; rRx < rBw; rRx++) {
+            if (tileAt(m, rOx + rRx, rOy + rRy) !== 'R') { rRect = false; break; }
+          }
+        }
+        /* V177 RUG: rRect only proves this tile pseudo-box is
+         * solid. A rectangular lobe of an irregular rug passes
+         * it and mirror tiles derive a different origin, so
+         * half a medallion painted (Harbor runner, Home east
+         * rug). Require the whole connected rug rectangle:
+         * flood fill count equals bbox area. Paint only. */
+        var rSeen = {}, rStack = [[tx, ty]], rCount = 0;
+        var rMinX = tx, rMaxX = tx, rMinY = ty, rMaxY = ty;
+        rSeen[tx + ',' + ty] = true;
+        while (rStack.length) {
+          var rCur = rStack.pop(), rPX = rCur[0], rPY = rCur[1];
+          rCount++;
+          if (rPX < rMinX) rMinX = rPX; if (rPX > rMaxX) rMaxX = rPX;
+          if (rPY < rMinY) rMinY = rPY; if (rPY > rMaxY) rMaxY = rPY;
+          var rDirs = [[1,0],[-1,0],[0,1],[0,-1]], rDi;
+          for (rDi = 0; rDi < 4; rDi++) {
+            var rNX = rPX + rDirs[rDi][0], rNY = rPY + rDirs[rDi][1];
+            if (!rSeen[rNX + ',' + rNY] && tileAt(m, rNX, rNY) === 'R') {
+              rSeen[rNX + ',' + rNY] = true;
+              rStack.push([rNX, rNY]);
+            }
+          }
+        }
+        var rCompRect = rCount === (rMaxX - rMinX + 1) * (rMaxY - rMinY + 1);
+        if (rRect && rCompRect && rBw >= 2 && rBh >= 2) {
         var rCx = rOx + Math.floor(rBw / 2) - 1;
         var rCy = rOy + Math.floor(rBh / 2) - 1;
         if (tx >= rCx && tx <= rCx + 1 && ty >= rCy && ty <= rCy + 1) {
@@ -11060,6 +11092,607 @@
           ctx.fillRect(sx, sy + 14, TILE, 1);
         }
       }
+      /* ================= V175 MAP GRAPHICS PASS =================
+       * Audit parts 03-05 deeper items, paint only, keyed by
+       * mapId + char + coords, last in the tile pass under
+       * sprites. No map rows, SOLID, spawns, exits, NPCs or
+       * navigation touched. */
+      var v175Hash = (tx * 37 + ty * 19) % 11;
+      /* DREAMREST part03 #1 remainder: side path columns were
+       * cracked-ice slabs, walkable tiles that looked solid.
+       * Repaint isolated side '.' as packed snow with footprint
+       * pairs, and connect them to the centre track with prints
+       * on the intervening snow. Ponds stay the only deep blue. */
+      if (mapId === 'dreamrest' && ch === '.' &&
+          tileAt(m, tx - 1, ty) !== '.' && tileAt(m, tx + 1, ty) !== '.') {
+        ctx.fillStyle = ((tx + ty) % 2 === 0) ? '#e9f0f7' : '#e0eaf3';
+        ctx.fillRect(sx, sy, TILE, TILE);
+        ctx.fillStyle = 'rgba(130,160,195,0.35)';
+        ctx.fillRect(sx, sy, 1, TILE); ctx.fillRect(sx + 15, sy, 1, TILE);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(sx + 1, sy + 2, 3, 2); ctx.fillRect(sx + 12, sy + 11, 3, 2);
+        ctx.fillStyle = 'rgba(55,80,120,0.55)';
+        ctx.fillRect(sx + 5, sy + 3, 2, 3); ctx.fillRect(sx + 9, sy + 7, 2, 3);
+        ctx.fillRect(sx + 5, sy + 11, 2, 3);
+        ctx.fillStyle = 'rgba(55,80,120,0.45)';
+        ctx.fillRect(sx + 9, sy + 1, 2, 2); ctx.fillRect(sx + 9, sy + 13, 2, 2);
+      }
+      if (mapId === 'dreamrest' && ch === ',' && (ty === 6 || ty === 7 || ty === 11) &&
+          (tx === 4 || tx === 5 || tx === 7 || tx === 8 || tx === 11 || tx === 12 || tx === 14 || tx === 15)) {
+        ctx.fillStyle = 'rgba(55,80,120,0.45)';
+        ctx.fillRect(sx + 3 + (tx % 3) * 3, sy + 6, 2, 3);
+        ctx.fillRect(sx + 8 + (tx % 2) * 3, sy + 10, 2, 3);
+      }
+      /* DREAMREST part03 #8/#2: north and south tagged pines
+       * were frost-blue triangles; interior post (8,1) was a
+       * flat pale slab. Dark teal pines with snow caps, wider
+       * tiers, contact shadow. '#' stays solid. */
+      if (mapId === 'dreamrest' && ch === '#' &&
+          (ty === 0 || ty === 14 || (tx === 8 && ty === 1))) {
+        ctx.fillStyle = '#dfeaf4';
+        ctx.fillRect(sx, sy, TILE, TILE);
+        ctx.fillStyle = 'rgba(90,125,170,0.45)';
+        ctx.beginPath(); ctx.ellipse(sx + 8, sy + 15, 7, 2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#4a3520';
+        ctx.fillRect(sx + 7, sy + 12, 2, 4);
+        ctx.fillStyle = '#1f4a3a';
+        ctx.fillRect(sx + 1, sy + 11, 14, 3);
+        ctx.fillRect(sx + 3, sy + 8, 10, 3);
+        ctx.fillRect(sx + 5, sy + 5, 6, 3);
+        ctx.fillRect(sx + 7, sy + 2, 2, 3);
+        ctx.fillStyle = '#2a5c46';
+        ctx.fillRect(sx + 8, sy + 11, 7, 3);
+        ctx.fillRect(sx + 8, sy + 8, 5, 3);
+        ctx.fillRect(sx + 8, sy + 5, 3, 3);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx + 2, sy + 11, 5, 1); ctx.fillRect(sx + 9, sy + 8, 4, 1);
+        ctx.fillRect(sx + 6, sy + 5, 4, 1); ctx.fillRect(sx + 7, sy + 2, 2, 1);
+      }
+      /* DREAMREST part03 #9/#10: frost tufts in mid blue-grey
+       * with scalloped top; lamps get a real lantern head and
+       * halo; signs get snow cap and ground shadow. */
+      if (mapId === 'dreamrest' && ch === 'g') {
+        ctx.fillStyle = 'rgba(110,145,185,0.35)';
+        ctx.fillRect(sx, sy + 9, TILE, 7);
+        ctx.fillStyle = '#9dbbd6';
+        for (var dg = 0; dg < 5; dg++) {
+          var dgx = sx + 1 + dg * 3, dgh = 7 + ((tx + dg * 2) % 4);
+          ctx.fillRect(dgx, sy + 16 - dgh, 2, dgh);
+        }
+        ctx.fillStyle = '#eaf3fc';
+        ctx.fillRect(sx + 2, sy + 5, 2, 2); ctx.fillRect(sx + 8, sy + 4, 2, 2);
+        ctx.fillRect(sx + 13, sy + 6, 2, 2);
+      }
+      if (mapId === 'dreamrest' && ch === 'L') {
+        ctx.fillStyle = 'rgba(255,220,140,0.28)';
+        ctx.beginPath(); ctx.arc(sx + 8, sy + 6, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#2a2e36';
+        ctx.fillRect(sx + 4, sy + 2, 8, 2); ctx.fillRect(sx + 7, sy + 10, 2, 6);
+        ctx.fillRect(sx + 5, sy + 15, 6, 1);
+        ctx.fillStyle = '#ffd76a';
+        ctx.fillRect(sx + 5, sy + 4, 6, 6);
+        ctx.fillStyle = '#fff3c4';
+        ctx.fillRect(sx + 7, sy + 5, 2, 3);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx + 4, sy + 1, 8, 1);
+      }
+      if (mapId === 'dreamrest' && ch === 'S') {
+        ctx.fillStyle = 'rgba(90,125,170,0.40)';
+        ctx.beginPath(); ctx.ellipse(sx + 8, sy + 15, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx + 2, sy + 3, 12, 2);
+      }
+      /* DREAMREST part03 #4: snow patches on the pond ice so
+       * ponds stop reading as bare angular slabs. */
+      if (mapId === 'dreamrest' && ch === '~' && v175Hash % 3 === 0) {
+        ctx.fillStyle = 'rgba(240,248,255,0.85)';
+        ctx.beginPath(); ctx.ellipse(sx + 5 + (tx % 4), sy + 6 + (ty % 3) * 3, 4, 2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(sx + 11, sy + 12, 3, 1, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      /* GATEHOLLOW part03 #6: street was a dark mud blob with
+       * horizontal bands. Pale packed dirt, global tone, grass
+       * verge bites and a stone-dash edge where path meets
+       * grass, continuous ruts. Tiles stay walkable. */
+      if (mapId === 'gatehollow' && ch === '.') {
+        ctx.fillStyle = (v175Hash % 3 === 0) ? '#b08d5e' : '#a8845a';
+        ctx.fillRect(sx, sy, TILE, TILE);
+        ctx.fillStyle = 'rgba(255,240,205,0.30)';
+        ctx.fillRect(sx + 2 + (v175Hash % 7), sy + 3, 4, 1);
+        ctx.fillRect(sx + 4 + ((tx + ty) % 6), sy + 11, 4, 1);
+        ctx.fillStyle = 'rgba(120,90,55,0.45)';
+        if ((ty + tx) % 2 === 0) ctx.fillRect(sx + 4, sy + 2, 1, 9);
+        if ((ty + tx) % 2 === 1) ctx.fillRect(sx + 11, sy + 5, 1, 9);
+        ctx.fillStyle = '#4c9a4c';
+        if (tileAt(m, tx - 1, ty) === ',' || tileAt(m, tx - 1, ty) === 'g') {
+          ctx.fillRect(sx, sy + 1 + ((ty * 3) % 9), 3, 5);
+          ctx.fillRect(sx, sy + 10 + ((ty * 5) % 4), 2, 4);
+        }
+        if (tileAt(m, tx + 1, ty) === ',' || tileAt(m, tx + 1, ty) === 'g') {
+          ctx.fillRect(sx + 13, sy + 2 + ((ty * 5) % 8), 3, 5);
+          ctx.fillRect(sx + 14, sy + 11 + ((ty * 3) % 3), 2, 4);
+        }
+        if (tileAt(m, tx, ty - 1) === ',' || tileAt(m, tx, ty - 1) === 'g') {
+          ctx.fillRect(sx + 2 + ((tx * 3) % 8), sy, 5, 2);
+        }
+        if (tileAt(m, tx, ty + 1) === ',' || tileAt(m, tx, ty + 1) === 'g') {
+          ctx.fillRect(sx + 3 + ((tx * 5) % 7), sy + 14, 5, 2);
+        }
+        ctx.fillStyle = '#8a8f96';
+        if (tileAt(m, tx - 1, ty) === ',') { ctx.fillRect(sx + 3, sy + 4, 2, 2); ctx.fillRect(sx + 3, sy + 11, 2, 2); }
+        if (tileAt(m, tx + 1, ty) === ',') { ctx.fillRect(sx + 11, sy + 6, 2, 2); ctx.fillRect(sx + 11, sy + 13, 2, 2); }
+      }
+      /* GATEHOLLOW part03 #5/#9: desaturate the flat green,
+       * mow stripes in front of the houses, tall grass loses
+       * its rectangle outline with scalloped top and cut
+       * corners in meadow green. */
+      if (mapId === 'gatehollow' && ch === ',') {
+        ctx.fillStyle = 'rgba(150,190,120,0.20)';
+        ctx.fillRect(sx, sy, TILE, TILE);
+        if (ty >= 4 && ty <= 5 && ((tx >= 2 && tx <= 5) || (tx >= 11 && tx <= 14))) {
+          ctx.fillStyle = (tx % 2 === 0) ? 'rgba(255,255,220,0.16)' : 'rgba(30,90,40,0.16)';
+          ctx.fillRect(sx, sy, TILE, TILE);
+        }
+      }
+      if (mapId === 'gatehollow' && ch === 'g') {
+        ctx.fillStyle = 'rgba(24,92,44,0.55)';
+        ctx.fillRect(sx, sy + 7, TILE, 9);
+        ctx.fillStyle = '#1e6b34';
+        for (var gg = 0; gg < 5; gg++) {
+          var ggx = sx + 1 + gg * 3 + ((tx + gg) % 2);
+          var ggh = 8 + ((tx * 3 + ty + gg * 2) % 5);
+          ctx.fillRect(ggx, sy + 16 - ggh, 2, ggh);
+        }
+        ctx.fillStyle = '#8fd07a';
+        ctx.fillRect(sx + 3, sy + 5, 1, 7); ctx.fillRect(sx + 9, sy + 4, 1, 8);
+        ctx.fillStyle = '#e8d98a';
+        ctx.fillRect(sx + 2 + (tx % 3), sy + 3, 2, 2);
+        ctx.fillRect(sx + 10, sy + 2 + (ty % 3), 2, 2);
+        if (tileAt(m, tx - 1, ty) !== 'g') {
+          ctx.fillStyle = '#63ac58';
+          ctx.fillRect(sx, sy + 7, 2, 3); ctx.fillRect(sx, sy + 13, 1, 3);
+        }
+        if (tileAt(m, tx + 1, ty) !== 'g') {
+          ctx.fillStyle = '#63ac58';
+          ctx.fillRect(sx + 14, sy + 8, 2, 3); ctx.fillRect(sx + 15, sy + 13, 1, 3);
+        }
+      }
+      /* CRAGFALL part04 #3: cliff face on the north row and
+       * east column, boulder cluster on the interior blocks.
+       * West and south stay trees: a town cut into a crag. */
+      if (mapId === 'cragfall' && ch === '#' &&
+          (ty === 0 || tx === 17 || (ty >= 5 && ty <= 6 && tx >= 7 && tx <= 9))) {
+        var cfOff = (tx * 3 + ty * 5) % 4;
+        ctx.fillStyle = '#6b5d4f';
+        ctx.fillRect(sx, sy, TILE, TILE);
+        ctx.fillStyle = '#7d6c58';
+        ctx.fillRect(sx, sy + 2, TILE, 4 + cfOff);
+        ctx.fillStyle = '#57493c';
+        ctx.fillRect(sx, sy + 10 + cfOff, TILE, 6 - cfOff);
+        ctx.fillStyle = '#a08b6d';
+        ctx.fillRect(sx, sy, TILE, 2);
+        ctx.fillStyle = '#3e342a';
+        ctx.fillRect(sx, sy + 15, TILE, 1);
+        ctx.fillRect(sx + 3 + cfOff * 2, sy + 6, 1, 5);
+        ctx.fillRect(sx + 10 - cfOff, sy + 9, 1, 4);
+        ctx.fillStyle = '#8d7c64';
+        ctx.fillRect(sx + 2 + (v175Hash % 6), sy + 13, 2, 1);
+        ctx.fillRect(sx + 9 + (v175Hash % 4), sy + 14, 2, 1);
+        if (ty === 0 && v175Hash % 4 === 0) {
+          ctx.fillStyle = '#4c7a44';
+          ctx.fillRect(sx + 4, sy + 2, 3, 1); ctx.fillRect(sx + 11, sy + 3, 2, 1);
+        }
+      }
+      /* CRAGFALL part04 #10 half: east alley worn path under
+       * the cliff, shadow strip and stepping stones. */
+      if (mapId === 'cragfall' && tx === 18 && ty >= 2 && ty <= 10 && ch === ',') {
+        ctx.fillStyle = 'rgba(40,32,24,0.35)';
+        ctx.fillRect(sx, sy, 4, TILE);
+        if (ty % 2 === 0) {
+          ctx.fillStyle = '#9a8d76';
+          ctx.beginPath(); ctx.ellipse(sx + 10, sy + 8, 4, 3, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#7d6f58';
+          ctx.fillRect(sx + 7, sy + 10, 6, 1);
+        }
+      }
+      /* CRAGFALL part04 #2: rock-cut gates. Threshold dirt on
+       * both exits, stone posts and lintel, red banners, no
+       * gold line. Street finally ends at a gate. */
+      if (mapId === 'cragfall' && ch === 'E') {
+        ctx.fillStyle = '#b09a78';
+        ctx.fillRect(sx, sy, TILE, TILE);
+        ctx.fillStyle = '#6b5d4f';
+        ctx.fillRect(sx + 1, sy - 6, 4, 22);
+        ctx.fillRect(sx + 11, sy - 6, 4, 22);
+        ctx.fillStyle = '#57493c';
+        ctx.fillRect(sx, sy - 6, TILE, 5);
+        ctx.fillStyle = '#a08b6d';
+        ctx.fillRect(sx, sy - 6, TILE, 1);
+        ctx.fillRect(sx + 1, sy - 6, 4, 1); ctx.fillRect(sx + 11, sy - 6, 4, 1);
+        ctx.fillStyle = '#8a2f2f';
+        ctx.fillRect(sx + 5, sy - 1, 2, 5); ctx.fillRect(sx + 9, sy - 1, 2, 5);
+        ctx.fillStyle = '#20242a';
+        ctx.fillRect(sx + 5, sy + 4, 6, 12);
+        ctx.fillStyle = '#ffd76a';
+        ctx.fillRect(sx + 2, sy + 2, 2, 2); ctx.fillRect(sx + 12, sy + 2, 2, 2);
+      }
+      /* CRAGFALL part04 #1 remainder: street de-checkered with
+       * hash tone and broken grout, west door spur painted,
+       * plaza corners bitten by grass. */
+      if (mapId === 'cragfall' && ch === ',' &&
+          ((tx >= 8 && tx <= 10 && ty >= 1 && ty <= 13) ||
+           (tx >= 6 && tx <= 11 && ty >= 8 && ty <= 11) ||
+           (tx === 7 && ty >= 4 && ty <= 7))) {
+        ctx.fillStyle = (v175Hash % 3 === 0) ? '#b5a07e' : (v175Hash % 3 === 1 ? '#ab9672' : '#a38c68');
+        ctx.fillRect(sx, sy, TILE, TILE);
+        ctx.fillStyle = 'rgba(90,70,44,0.45)';
+        ctx.fillRect(sx + 1 + (v175Hash % 4), sy + 7, 6, 1);
+        ctx.fillRect(sx + 9 - (v175Hash % 3), sy + 7, 5, 1);
+        ctx.fillRect(sx + ((ty % 2) ? 7 : 3), sy + 1, 1, 5);
+        ctx.fillStyle = 'rgba(255,244,214,0.30)';
+        ctx.fillRect(sx + 2 + (v175Hash % 8), sy + 3, 3, 1);
+        if ((tx === 6 && ty === 8) || (tx === 11 && ty === 8) ||
+            (tx === 6 && ty === 11) || (tx === 11 && ty === 11)) {
+          ctx.fillStyle = '#4c9a4c';
+          ctx.fillRect(tx === 6 ? sx : sx + 12, ty === 8 ? sy : sy + 12, 4, 4);
+        }
+      }
+      /* CRAGFALL + GATEHOLLOW + DREAMREST part04 #7 / part03
+       * #7: buildings stop being clones. Foundation course on
+       * every wall row, side shading, then per-building paint
+       * keyed by block origin. Door and window columns stay. */
+      if (!INTERIOR_MAPS[mapId] && (ch === 'H' || ch === 'G' || ch === 'M')) {
+        var v175bp = buildingBlockPos(m, ch, tx, ty);
+        if (v175bp.row === 1) {
+          ctx.fillStyle = '#8d8272';
+          ctx.fillRect(sx, sy + 13, TILE, 3);
+          ctx.fillStyle = '#6e6455';
+          ctx.fillRect(sx, sy + 15, TILE, 1);
+          ctx.fillRect(sx + 5, sy + 13, 1, 3); ctx.fillRect(sx + 11, sy + 13, 1, 3);
+          if (v175bp.col === 0) { ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.fillRect(sx, sy, 2, 13); }
+          if (v175bp.col === 3) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(sx + 14, sy, 2, 13); }
+        }
+        if (mapId === 'cragfall' && ch === 'H' && v175bp.ox === 2) {
+          if (v175bp.row === 0 && v175bp.col === 3) {
+            ctx.fillStyle = '#8a4a3a';
+            ctx.fillRect(sx + 9, sy - 6, 5, 8);
+            ctx.fillStyle = '#6e382c';
+            ctx.fillRect(sx + 8, sy - 7, 7, 2);
+            ctx.fillStyle = 'rgba(240,240,240,0.75)';
+            ctx.beginPath(); ctx.arc(sx + 12, sy - 10, 3, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(sx + 15, sy - 13, 2, 0, Math.PI * 2); ctx.fill();
+          }
+          if (v175bp.row === 1 && v175bp.col === 3) {
+            ctx.fillStyle = '#7a5230';
+            ctx.fillRect(sx + 2, sy + 6, 12, 7);
+            ctx.fillStyle = '#c9a06a';
+            ctx.fillRect(sx + 3, sy + 7, 3, 3); ctx.fillRect(sx + 8, sy + 7, 3, 3);
+            ctx.fillRect(sx + 5, sy + 10, 3, 3); ctx.fillRect(sx + 10, sy + 10, 3, 2);
+          }
+        }
+        if (mapId === 'cragfall' && ch === 'H' && v175bp.ox === 11) {
+          if (v175bp.row === 0) {
+            ctx.fillStyle = 'rgba(70,90,120,0.50)';
+            ctx.fillRect(sx, sy, TILE, TILE);
+            ctx.fillStyle = 'rgba(220,235,250,0.35)';
+            ctx.fillRect(sx, sy + 2, TILE, 1);
+          }
+          if (v175bp.row === 1 && v175bp.col === 2) {
+            ctx.fillStyle = '#3a5a7a';
+            ctx.fillRect(sx + 1, sy + 3, 3, 8); ctx.fillRect(sx + 12, sy + 3, 3, 8);
+            ctx.fillStyle = '#5a3a22';
+            ctx.fillRect(sx + 3, sy + 11, 10, 3);
+            ctx.fillStyle = '#e86a8a';
+            ctx.fillRect(sx + 4, sy + 10, 2, 2); ctx.fillRect(sx + 8, sy + 10, 2, 2);
+            ctx.fillRect(sx + 11, sy + 10, 2, 2);
+          }
+        }
+        if (mapId === 'cragfall' && ch === 'M') {
+          if (v175bp.row === 1) {
+            for (var aw = 0; aw < 4; aw++) {
+              ctx.fillStyle = (aw % 2 === 0) ? '#a83a32' : '#f2e2c4';
+              ctx.fillRect(sx + aw * 4, sy, 4, 4);
+            }
+            ctx.fillStyle = 'rgba(0,0,0,0.25)';
+            ctx.fillRect(sx, sy + 4, TILE, 1);
+            if (v175bp.col === 0) {
+              ctx.fillStyle = '#8a6a42';
+              ctx.fillRect(sx + 1, sy + 8, 7, 5);
+              ctx.fillStyle = '#6e5230';
+              ctx.fillRect(sx + 1, sy + 10, 7, 1);
+            }
+            if (v175bp.col === 3) {
+              ctx.fillStyle = '#5a3a22';
+              ctx.fillRect(sx + 8, sy + 5, 7, 7);
+              ctx.fillStyle = '#f7d54d';
+              ctx.beginPath(); ctx.arc(sx + 11, sy + 8, 2, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        }
+        if (mapId === 'dreamrest' && ch === 'H' && v175bp.ox === 2 &&
+            v175bp.row === 0 && v175bp.col === 3) {
+          ctx.fillStyle = '#7a4a3a';
+          ctx.fillRect(sx + 9, sy - 5, 5, 7);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(sx + 8, sy - 6, 7, 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.8)';
+          ctx.beginPath(); ctx.arc(sx + 12, sy - 9, 3, 0, Math.PI * 2); ctx.fill();
+        }
+        if (mapId === 'dreamrest' && ch === 'H' && v175bp.ox === 14 &&
+            v175bp.row === 1 && v175bp.col === 1) {
+          ctx.strokeStyle = '#2a5c46';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(sx + 8, sy + 7, 3, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#c23a3a';
+          ctx.fillRect(sx + 7, sy + 3, 2, 2);
+        }
+        if (mapId === 'dreamrest' && ch === 'G' && v175bp.row === 1 &&
+            (v175bp.col === 0 || v175bp.col === 3)) {
+          ctx.fillStyle = '#7a1f2a';
+          ctx.fillRect(sx + 5, sy + 1, 6, 11);
+          ctx.fillStyle = '#d9a441';
+          ctx.fillRect(sx + 7, sy + 4, 2, 2); ctx.fillRect(sx + 6, sy + 11, 4, 1);
+        }
+      }
+      /* ROAD part04 #5 remainder: pond edge tiles get mid
+       * depth, east edge broken, damp shore ring on the grass
+       * next to water. Water darker than meadow everywhere. */
+      if (mapId === 'road' && ch === '~') {
+        ctx.fillStyle = 'rgba(38,110,140,0.45)';
+        ctx.fillRect(sx, sy, TILE, TILE);
+        ctx.fillStyle = 'rgba(220,242,255,0.55)';
+        if (v175Hash % 3 === 0) ctx.fillRect(sx + 3, sy + 4, 5, 1);
+        if (tx === 17) {
+          ctx.fillStyle = '#58b368';
+          ctx.fillRect(sx + 14, sy + 2 + ((ty * 3) % 6), 2, 4);
+          ctx.fillRect(sx + 14, sy + 11, 2, 4);
+        }
+      }
+      if (mapId === 'road' && ch === ',' &&
+          (tileAt(m, tx - 1, ty) === '~' || tileAt(m, tx + 1, ty) === '~' ||
+           tileAt(m, tx, ty - 1) === '~' || tileAt(m, tx, ty + 1) === '~')) {
+        ctx.fillStyle = 'rgba(138,122,82,0.55)';
+        if (tileAt(m, tx + 1, ty) === '~') ctx.fillRect(sx + 12, sy, 4, TILE);
+        if (tileAt(m, tx - 1, ty) === '~') ctx.fillRect(sx, sy, 4, TILE);
+        if (tileAt(m, tx, ty + 1) === '~') ctx.fillRect(sx, sy + 12, TILE, 4);
+        if (tileAt(m, tx, ty - 1) === '~') ctx.fillRect(sx, sy, TILE, 4);
+        ctx.fillStyle = '#e8d8a0';
+        ctx.fillRect(sx + 4 + (v175Hash % 6), sy + 6, 2, 1);
+      }
+      /* ROAD part04 #6: south gate threshold dirt and posts,
+       * arch already paints above. No new solids. */
+      if (mapId === 'road' && ((tx >= 8 && tx <= 10 && ty === 13) || (tx === 9 && ty === 12))) {
+        if (ch !== 'E') {
+          ctx.fillStyle = (v175Hash % 2 === 0) ? '#a88056' : '#9a7350';
+          ctx.fillRect(sx, sy, TILE, TILE);
+          ctx.fillStyle = '#4c9a4c';
+          if (tx === 8) ctx.fillRect(sx, sy + 3, 3, 6);
+          if (tx === 10) ctx.fillRect(sx + 13, sy + 5, 3, 6);
+        }
+        if (tx === 8 || tx === 10) {
+          ctx.fillStyle = '#8a8f96';
+          ctx.fillRect(tx === 8 ? sx + 12 : sx, sy + 4, 4, 12);
+          ctx.fillStyle = '#ffd76a';
+          ctx.fillRect(tx === 8 ? sx + 13 : sx + 1, sy + 6, 2, 2);
+        }
+      }
+      /* ROAD part04 #9: shrine alcove and fence rails. */
+      if (mapId === 'road' && ch === 'U') {
+        ctx.fillStyle = '#8d8272';
+        ctx.fillRect(sx - 2, sy + 12, 20, 4);
+        ctx.fillStyle = '#2a2018';
+        ctx.fillRect(sx + 3, sy + 4, 10, 9);
+        ctx.fillStyle = '#a83a32';
+        ctx.fillRect(sx - 2, sy + 1, 20, 4);
+        ctx.fillStyle = '#7a2822';
+        ctx.fillRect(sx - 2, sy + 4, 20, 1);
+        ctx.fillStyle = '#ffd76a';
+        ctx.fillRect(sx + 7, sy + 7, 2, 3);
+        ctx.fillStyle = '#c9ced4';
+        ctx.fillRect(sx + 1, sy + 13, 3, 2); ctx.fillRect(sx + 12, sy + 13, 3, 2);
+      }
+      if (mapId === 'road' && ch === 'V') {
+        ctx.fillStyle = 'rgba(40,60,30,0.35)';
+        ctx.fillRect(sx, sy + 13, TILE, 3);
+        ctx.fillStyle = '#7a5230';
+        ctx.fillRect(sx, sy + 5, TILE, 2);
+        ctx.fillRect(sx, sy + 10, TILE, 2);
+        ctx.fillStyle = '#5a3a22';
+        ctx.fillRect(sx + 1, sy + 3, 3, 12);
+        ctx.fillRect(sx + 12, sy + 3, 3, 12);
+        ctx.fillStyle = '#a8763e';
+        ctx.fillRect(sx + 1, sy + 3, 3, 1); ctx.fillRect(sx + 12, sy + 3, 3, 1);
+      }
+      /* INTERIORS part05 R3/R4: full-tile prop glyphs. Drawn
+       * footprint finally equals solid footprint, and every
+       * prop reads as itself instead of a brown box. */
+      if (INTERIOR_MAPS[mapId]) {
+        if (ch === 'N') {
+          ctx.fillStyle = '#b8a888';
+          ctx.fillRect(sx + 1, sy + 3, 14, 13);
+          ctx.strokeStyle = '#8a7a5c';
+          ctx.lineWidth = 1;
+          for (var nn = -2; nn < 4; nn++) {
+            ctx.beginPath(); ctx.moveTo(sx + 1 + nn * 4, sy + 16); ctx.lineTo(sx + 9 + nn * 4, sy + 3); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(sx + 1 + nn * 4, sy + 3); ctx.lineTo(sx + 9 + nn * 4, sy + 16); ctx.stroke();
+          }
+          ctx.fillStyle = '#d8c090';
+          ctx.fillRect(sx + 2, sy + 4, 3, 3); ctx.fillRect(sx + 11, sy + 4, 3, 3);
+          ctx.fillRect(sx + 6, sy + 12, 3, 3);
+          ctx.fillStyle = '#6e5c3e';
+          ctx.fillRect(sx + 1, sy + 15, 14, 1);
+        }
+        if (ch === 'X') {
+          ctx.fillStyle = '#5a3a22';
+          ctx.fillRect(sx + 1, sy + 2, 2, 14); ctx.fillRect(sx + 13, sy + 2, 2, 14);
+          ctx.fillRect(sx, sy + 3, TILE, 2);
+          ctx.fillStyle = '#b8c8d4';
+          ctx.fillRect(sx + 4, sy + 6, 3, 7); ctx.fillRect(sx + 10, sy + 6, 3, 7);
+          ctx.fillStyle = '#8aa4b4';
+          ctx.fillRect(sx + 4, sy + 13, 3, 2); ctx.fillRect(sx + 10, sy + 13, 3, 2);
+          ctx.fillStyle = '#2a2e36';
+          ctx.fillRect(sx + 5, sy + 7, 1, 1); ctx.fillRect(sx + 11, sy + 7, 1, 1);
+        }
+        if (ch === 'U') {
+          ctx.fillStyle = '#7a5230';
+          ctx.fillRect(sx, sy + 10, TILE, 6);
+          ctx.fillStyle = '#5a3a22';
+          ctx.fillRect(sx + 1, sy + 2, 2, 9); ctx.fillRect(sx + 13, sy + 2, 2, 9);
+          ctx.fillRect(sx, sy + 2, TILE, 2);
+          ctx.strokeStyle = '#e8dcc0';
+          ctx.lineWidth = 1;
+          for (var uu = 0; uu < 4; uu++) {
+            ctx.beginPath(); ctx.moveTo(sx + 4 + uu * 3, sy + 4); ctx.lineTo(sx + 4 + uu * 3, sy + 10); ctx.stroke();
+          }
+          ctx.fillStyle = '#a83a32';
+          ctx.fillRect(sx + 6, sy + 12, 4, 3);
+        }
+        if (ch === 'V') {
+          ctx.fillStyle = '#5a3a22';
+          ctx.fillRect(sx + 1, sy + 1, 14, 15);
+          ctx.fillStyle = '#3e2812';
+          ctx.fillRect(sx + 2, sy + 8, 12, 1); ctx.fillRect(sx + 2, sy + 14, 12, 1);
+          var vCols = ['#a83a32', '#3a6a8a', '#3a7a4a', '#d9a441', '#7a4a8a'];
+          for (var vv = 0; vv < 5; vv++) {
+            ctx.fillStyle = vCols[(vv + v175Hash) % 5];
+            ctx.fillRect(sx + 2 + vv * 2 + (vv > 2 ? 1 : 0), sy + 3, 2, 5);
+            ctx.fillStyle = vCols[(vv + v175Hash + 2) % 5];
+            ctx.fillRect(sx + 2 + vv * 2 + (vv > 2 ? 1 : 0), sy + 9, 2, 5);
+          }
+        }
+        if (ch === 'Y') {
+          ctx.fillStyle = '#8a6a42';
+          ctx.fillRect(sx + 1, sy + 6, 14, 10);
+          ctx.fillStyle = '#6e5230';
+          ctx.fillRect(sx + 1, sy + 6, 14, 3);
+          ctx.fillRect(sx + 1, sy + 11, 14, 1);
+          ctx.fillStyle = '#d9a441';
+          ctx.fillRect(sx + 7, sy + 9, 2, 3);
+          ctx.fillStyle = '#c23a3a';
+          ctx.beginPath(); ctx.arc(sx + 5, sy + 4, 3, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#3a6a8a';
+          ctx.beginPath(); ctx.arc(sx + 11, sy + 5, 2, 0, Math.PI * 2); ctx.fill();
+        }
+        if (ch === 'C') {
+          ctx.fillStyle = '#7a5230';
+          ctx.fillRect(sx + 2, sy + 2, 12, 5);
+          ctx.fillStyle = '#a8763e';
+          ctx.fillRect(sx + 2, sy + 8, 12, 4);
+          ctx.fillStyle = '#5a3a22';
+          ctx.fillRect(sx + 2, sy + 12, 2, 4); ctx.fillRect(sx + 12, sy + 12, 2, 4);
+          ctx.fillStyle = '#c23a3a';
+          ctx.fillRect(sx + 4, sy + 9, 8, 2);
+        }
+        if (ch === 'J') {
+          ctx.fillStyle = '#2e7d32';
+          ctx.fillRect(sx + 2, sy + 3, 4, 6); ctx.fillRect(sx + 10, sy + 3, 4, 6);
+          ctx.fillRect(sx + 6, sy + 1, 4, 8);
+          ctx.fillStyle = '#57a85a';
+          ctx.fillRect(sx + 4, sy + 5, 3, 4); ctx.fillRect(sx + 9, sy + 5, 3, 4);
+          ctx.fillStyle = '#a85a3a';
+          ctx.fillRect(sx + 4, sy + 10, 8, 2);
+          ctx.fillRect(sx + 5, sy + 12, 6, 4);
+          ctx.fillStyle = '#7a3e26';
+          ctx.fillRect(sx + 5, sy + 15, 6, 1);
+        }
+        if (ch === 'D') {
+          ctx.fillStyle = '#9a7448';
+          ctx.fillRect(sx + 1, sy + 2, 14, 14);
+          ctx.strokeStyle = '#6e5230';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(sx + 2, sy + 3, 12, 12);
+          ctx.beginPath(); ctx.moveTo(sx + 2, sy + 3); ctx.lineTo(sx + 14, sy + 15); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(sx + 14, sy + 3); ctx.lineTo(sx + 2, sy + 15); ctx.stroke();
+        }
+        if (ch === 'T') {
+          ctx.fillStyle = '#a8763e';
+          ctx.fillRect(sx, sy + 4, TILE, 7);
+          ctx.fillStyle = '#c98a4b';
+          ctx.fillRect(sx, sy + 4, TILE, 2);
+          ctx.fillStyle = '#6e5230';
+          ctx.fillRect(sx + 1, sy + 11, 2, 5); ctx.fillRect(sx + 13, sy + 11, 2, 5);
+          ctx.fillStyle = 'rgba(255,240,205,0.35)';
+          ctx.fillRect(sx + 3 + (v175Hash % 6), sy + 7, 4, 1);
+        }
+        if (ch === 'S') {
+          ctx.fillStyle = '#6e5230';
+          ctx.fillRect(sx + 1, sy + 2, 14, 14);
+          ctx.fillStyle = '#4a3018';
+          ctx.fillRect(sx + 2, sy + 8, 12, 1); ctx.fillRect(sx + 2, sy + 14, 12, 1);
+          var sCols = ['#c9d4c0', '#d9a441', '#a83a32', '#7fb0c9'];
+          for (var ss = 0; ss < 4; ss++) {
+            ctx.fillStyle = sCols[(ss + v175Hash) % 4];
+            ctx.fillRect(sx + 3 + ss * 3, sy + 4, 2, 4);
+            ctx.fillStyle = sCols[(ss + v175Hash + 1) % 4];
+            ctx.fillRect(sx + 3 + ss * 3, sy + 10, 2, 4);
+          }
+        }
+        /* R8: hearth stone surround and mantel; Harbor bed
+         * gets the unified double-bed read. */
+        if (ch === 'F') {
+          ctx.fillStyle = '#8d8272';
+          ctx.fillRect(sx, sy + 2, TILE, 14);
+          ctx.fillStyle = '#6e6455';
+          ctx.fillRect(sx, sy + 2, TILE, 3);
+          ctx.fillStyle = '#2a2018';
+          ctx.fillRect(sx + 4, sy + 7, 8, 8);
+          ctx.fillStyle = '#e86a2a';
+          ctx.fillRect(sx + 6, sy + 10, 4, 4);
+          ctx.fillStyle = '#ffd76a';
+          ctx.fillRect(sx + 7, sy + 9, 2, 3);
+          ctx.fillStyle = '#5a3a22';
+          ctx.fillRect(sx - 1, sy + 1, 18, 2);
+        }
+        if (mapId === 'harbor_house' && ch === 'B') {
+          var v175bb = buildingBlockPos(m, ch, tx, ty);
+          ctx.fillStyle = '#3a5a8a';
+          ctx.fillRect(sx, sy + 6, TILE, 10);
+          ctx.fillStyle = '#5a7ab0';
+          ctx.fillRect(sx, sy + 6, TILE, 2);
+          ctx.fillStyle = '#f2ede0';
+          if (v175bb.col === 0) ctx.fillRect(sx + 2, sy + 2, 12, 5);
+          if (v175bb.col === 1) ctx.fillRect(sx + 2, sy + 2, 12, 5);
+          ctx.fillStyle = '#8a6a42';
+          ctx.fillRect(sx, sy + 15, TILE, 1);
+        }
+        /* R5 remainder: runner lane paints in every room, over
+         * rug or floor, spawn mat to door. */
+        if ((ch === '.' || ch === 'R') &&
+            ((mapId !== 'saltquay_cottage' && tx === 8 && (ty === 8 || ty === 9)) ||
+             (mapId === 'saltquay_cottage' && ((tx === 9 && ty === 8) || (tx === 8 && ty === 9))))) {
+          ctx.fillStyle = 'rgba(150,60,48,0.42)';
+          ctx.fillRect(sx + 2, sy, 12, TILE);
+          ctx.fillStyle = 'rgba(217,164,65,0.8)';
+          ctx.fillRect(sx + 2, sy, 1, TILE);
+          ctx.fillRect(sx + 13, sy, 1, TILE);
+        }
+        /* R9: side walls get posts and wainscot so rooms read
+         * enclosed on all four sides. */
+        if (ch === '#' && (tx === 0 || tx === 15) && ty >= 2 && ty <= 10) {
+          ctx.fillStyle = '#e8dcc4';
+          ctx.fillRect(sx, sy, TILE, TILE);
+          ctx.fillStyle = (mapId === 'saltquay_cottage') ? '#2f6a72' :
+            (mapId === 'gatehollow_home' ? '#3d6a38' : '#962c28');
+          ctx.fillRect(tx === 0 ? sx + 12 : sx, sy, 4, TILE);
+          ctx.fillStyle = '#7a5230';
+          ctx.fillRect(tx === 0 ? sx + 11 : sx + 4, sy, 1, TILE);
+          if (ty % 3 === 0) ctx.fillRect(sx, sy, TILE, 2);
+          if (ty === 5) {
+            ctx.fillStyle = '#5a3a22';
+            ctx.fillRect(sx + 4, sy + 4, 8, 8);
+            ctx.fillStyle = '#9fc4d8';
+            ctx.fillRect(sx + 5, sy + 5, 6, 6);
+          }
+        }
+        /* R2 remainder: contact shadow spills onto the floor
+         * or rug tile south of furniture, every row. */
+        if ((ch === '.' || ch === 'R' || ch === 'o') &&
+            SOLID[tileAt(m, tx, ty - 1)] && tileAt(m, tx, ty - 1) !== '#') {
+          ctx.fillStyle = 'rgba(60,38,18,0.28)';
+          ctx.fillRect(sx, sy, TILE, 3);
+          ctx.fillStyle = 'rgba(60,38,18,0.14)';
+          ctx.fillRect(sx, sy + 3, TILE, 2);
+        }
+      }
       return;
     }
     // Tileset not loaded yet: flat fill plus a simple mark, so the
@@ -11747,7 +12380,7 @@
       desc: 'Reedbridge: river crossing, ferries.' },
     dunewell: { x: 196, y: 152, name: 'Dunewell', type: 'desert', label: 'left', dy: 8, gap: 14,
       desc: 'Dunewell: dunes and a deep well.' },
-    hollowmoot: { x: 228, y: 66, name: 'Hollowmoot', type: 'forest', label: 'left', dy: 33, gap: 22,
+    hollowmoot: { x: 228, y: 66, name: 'Hollowmoot', type: 'forest', label: 'left', dy: 33, gap: 29, /* V177: gap 28 to 29, smaller plaque final t clears Reedbridge walker/roamer ring with room. Node unmoved. */
       desc: 'Hollowmoot: old forest, moot oak.' }
   };
   var REALM_EDGES = [
@@ -11759,7 +12392,7 @@
   ];
   /* Engagement box layout, shared by draw and tap so the tap bands
    * can never drift from the painted rows. */
-  var REALM_ENGAGE_BOX = { x: 48, y: 68, w: 160, h: 56 };
+  var REALM_ENGAGE_BOX = { x: 48, y: 68, w: 160, h: 64 }; /* V174: h 56 to 64, Blocked line clears the Leave row and its selected band. Tap bands use fixed offsets, input unchanged. */
   function realmHash(x, y) {
     var h = (x * 374761393 + y * 668265263) ^ 0;
     h = (h ^ (h >> 13)) * 1274126177;
@@ -11894,7 +12527,9 @@
      * days at once and counts down one per arrival. Travel
      * itself is unchanged, one section is still one day. */
     state.realmDest = { target: path[path.length - 1], total: path.length, left: path.length };
-    state.realmNotice = '';
+    /* V174: the per-day clan notice is NOT cleared at departure.
+     * It stays visible in the footer under the route banner
+     * while travelling, and each arrival replaces it. */
     state.realmPath = path.slice(1);
     state.realmAnim = { from: state.realmNode, to: path[0], t0: Date.now(), dur: 380 };
     owFootstep();
@@ -11963,7 +12598,9 @@
     var bumped = realmMoveRoamers();
     if (state.realmDest) {
       state.realmDest.left = Math.max(0, state.realmDest.left - 1);
-      if (!state.realmDest.left) state.realmDest = null;
+      /* V174: no legs left means the route is over, including a
+       * B-cancelled route, so no stale TO banner while standing. */
+      if (!state.realmDest.left || !(state.realmPath && state.realmPath.length)) state.realmDest = null;
     }
     /* V173 DAY TICK: every day that passes, something happens
      * on the chart and the banner says what. Existing roamers
@@ -12038,7 +12675,21 @@
     var eng = state.realmEngage;
     state.realmEngage = null;
     if (eng && eng.prevNode && REALM_NODES[eng.prevNode]) { state.realmNode = eng.prevNode; }
-    if (eng && eng.roamer) { realmMoveOneRoamer(eng.roamer); }
+    if (eng && eng.roamer) {
+      var roamerFrom = eng.roamer.node;
+      realmMoveOneRoamer(eng.roamer);
+      /* V174: the red blocks notice is stale the moment the
+       * player leaves and the clan steps aside. Replace it
+       * with the new fact so no false banner persists. */
+      if (REALM_NODES[eng.roamer.node]) {
+        state.realmNotice = 'DAY ' + (state.realmDay || 1) + ': ' + eng.roamer.name +
+          (eng.roamer.node !== roamerFrom
+            ? ' stepped aside to ' + REALM_NODES[eng.roamer.node].name + '.'
+            : ' holds ' + REALM_NODES[eng.roamer.node].name + '.');
+      } else {
+        state.realmNotice = '';
+      }
+    }
     saveGame();
   }
   function realmEngageFight() {
@@ -12088,6 +12739,17 @@
       }
     } else if (eng && eng.prevNode && REALM_NODES[eng.prevNode]) {
       state.realmNode = eng.prevNode;
+      /* V174: after a defeat the blocks banner is stale too. */
+      if (eng.roamer && REALM_NODES[eng.roamer.node]) {
+        state.realmNotice = 'DAY ' + (state.realmDay || 1) + ': ' + eng.roamer.name +
+          ' holds ' + REALM_NODES[eng.roamer.node].name + '.';
+      }
+    }
+    /* V174: victory with no replacement spawned leaves a blocks
+     * notice naming a clan that is gone. Clear it. */
+    if (result && result.victory && state.realmNotice &&
+        state.realmNotice.indexOf('blocks') !== -1) {
+      state.realmNotice = '';
     }
     saveGame();
   }
@@ -12502,6 +13164,9 @@
     ctx.restore();
   }
   function drawRealmLabel(ctx, text, nx, ny, side, dy, color, gap) {
+    /* V177 LABELS: plates were the dominant chart texture.
+     * Padding trim only, font stays 9px for mobile
+     * legibility, plate subset of old geometry. */
     ctx.font = 'bold 9px monospace';
     ctx.textAlign = side === 'left' ? 'right' : 'left';
     // V132 FIXES (item 7): the offset was 11px, and the walker's
@@ -12523,7 +13188,7 @@
     // move in REALM_NODES (dy/gap), so the backing itself
     // clears the rings and lines.
     var tw = ctx.measureText(text).width;
-    var bx0 = side === 'left' ? lx - tw - 2 : lx - 2;
+    var bx0 = side === 'left' ? lx - tw - 1 : lx - 1; /* V177 tighter plate */
     /* V152 LABELS: the backing is a parchment plaque with a
      * thin brown edge, so each label reads anchored to its
      * node ring instead of floating on the landmass. The
@@ -12540,8 +13205,8 @@
      * pictogram like an FFTA chart place name instead of a
      * floating plaque. Plaque, text and node are unmoved; the
      * tick paints under the plaque and over the roads. */
-    var pcx = Math.max(bx0, Math.min(bx0 + tw + 4, nx));
-    var pcy = Math.max(ly - 2, Math.min(ly + 10, ny));
+    var pcx = Math.max(bx0, Math.min(bx0 + tw + 2, nx));
+    var pcy = Math.max(ly - 1, Math.min(ly + 10, ny)); /* V177 plate box */
     var ldx = pcx - nx, ldy = pcy - ny;
     var llen = Math.sqrt(ldx * ldx + ldy * ldy) || 1;
     /* V167 LABELS (audit part01 #1): the 1px 0.75-alpha leader
@@ -12559,7 +13224,7 @@
     ctx.beginPath(); ctx.arc(pcx, pcy, 1.6, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(nx + ldx / llen * 8.6, ny + ldy / llen * 8.6, 1.6, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(60,40,15,0.32)';
-    ctx.fillRect(bx0 + 1, ly, tw + 4, 12);
+    ctx.fillRect(bx0 + 1, ly + 1, tw + 2, 11); /* V177 */
     /* V165 LABELS: parchment gradient plaque with a pale top
      * bevel line and a dark bottom line inside the ink edge,
      * so each place name sits on a painted FFTA chart tag
@@ -12569,14 +13234,14 @@
      * translucent parchment with a thinner edge, so terrain
      * ghosts through and the eight plaques stop covering more
      * chart than the pictograms. Text, geometry, leader same. */
-    var pg = ctx.createLinearGradient(bx0, ly - 2, bx0, ly + 10);
+    var pg = ctx.createLinearGradient(bx0, ly - 1, bx0, ly + 10); /* V177 */
     pg.addColorStop(0, 'rgba(244,228,186,0.88)');
     pg.addColorStop(1, 'rgba(224,196,140,0.88)');
     ctx.fillStyle = pg;
-    ctx.fillRect(bx0, ly - 2, tw + 4, 12);
+    ctx.fillRect(bx0, ly - 1, tw + 2, 11); /* V177 smaller plate */
     ctx.strokeStyle = 'rgba(100,70,30,0.62)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(bx0 + 0.5, ly - 1.5, tw + 3, 11);
+    ctx.strokeRect(bx0 + 0.5, ly - 0.5, tw + 1, 10);
     /* V172 LABELS: the walker node's plaque gets a gold fill
      * and red-brown border so the current place reads first,
      * the FFTA single big place name read. Plaque geometry,
@@ -12584,15 +13249,15 @@
     var curNode = REALM_NODES[state.realmNode];
     if (curNode && curNode.name === text) {
       ctx.fillStyle = 'rgba(238,196,84,0.45)';
-      ctx.fillRect(bx0, ly - 2, tw + 4, 12);
+      ctx.fillRect(bx0, ly - 1, tw + 2, 11); /* V177 */
       ctx.strokeStyle = 'rgba(140,44,30,0.95)';
       ctx.lineWidth = 1.6;
-      ctx.strokeRect(bx0 + 0.8, ly - 1.2, tw + 2.4, 10.4);
+      ctx.strokeRect(bx0 + 0.8, ly - 0.2, tw + 0.4, 9.4);
     }
     ctx.fillStyle = 'rgba(255,250,230,0.75)';
-    ctx.fillRect(bx0 + 1.5, ly - 0.8, tw + 1, 0.8);
+    ctx.fillRect(bx0 + 1, ly - 0.8, tw, 0.8); /* V177 bevel */
     ctx.fillStyle = 'rgba(122,90,42,0.55)';
-    ctx.fillRect(bx0 + 1.5, ly + 8.6, tw + 1, 0.8);
+    ctx.fillRect(bx0 + 1, ly + 8.6, tw, 0.8);
     /* V157 LABELS: dark ink text on the plaque like FFTA place
      * names (visited colour set at the call site); the offset
      * strikes become a faint pale halo so letters stay crisp
@@ -12864,9 +13529,12 @@
     /* V169 SEA (audit part01 #9): deeper sea gradient so open
      * water reads as water against the parchment, not a pale
      * frame. Land silhouette change is in landPath below. */
-    seaGrad.addColorStop(0, '#5f92c4');
-    seaGrad.addColorStop(0.55, '#4a7ab4');
-    seaGrad.addColorStop(1, '#385f8c');
+    /* V176 SEA: pale teal FFTA chart water, mint shallows at
+     * the top deepening south, instead of deep navy that read
+     * as a dark frame. Land paints over inland overlap. */
+    seaGrad.addColorStop(0, '#7fb4b4');
+    seaGrad.addColorStop(0.55, '#5f9aac');
+    seaGrad.addColorStop(1, '#467e96');
     ctx.fillStyle = seaGrad;
     ctx.fillRect(PX, PY, PW, PH);
     /* Wave marks across the whole canvas; the landmass paints
@@ -12902,6 +13570,16 @@
       ctx.stroke();
     });
     ctx.lineWidth = 1;
+    /* V176 SEA GRID: faint chart graticule over the water,
+     * the FFTA map-paper read. Painted before the landmass,
+     * so lines show only on sea. */
+    ctx.strokeStyle = 'rgba(235,248,246,0.20)';
+    for (var sgi = 16; sgi < PW; sgi += 16) {
+      ctx.beginPath(); ctx.moveTo(PX + sgi, PY); ctx.lineTo(PX + sgi, PY + PH); ctx.stroke();
+    }
+    for (var sgj = 16; sgj < PH; sgj += 16) {
+      ctx.beginPath(); ctx.moveTo(PX, PY + sgj); ctx.lineTo(PX + PW, PY + sgj); ctx.stroke();
+    }
     /* V166 SEA: a tiny chart sea serpent in the south-west open
      * water, the FFTA map ornament read the flat blue corner was
      * missing. Two humps, a head with an eye and a wake, ink and
@@ -13062,9 +13740,25 @@
      * dark forest east, grey highland centre, warm desert
      * south-east). Still clipped to land, still painted before
      * roads, icons and labels. */
-    region(212, 40, 56, 28, '240,246,252', 0.78);
-    region(52, 108, 62, 50, '112,158,76', 0.64);
-    region(122, 124, 56, 42, '128,168,84', 0.56);
+    region(212, 40, 56, 28, '240,246,252', 0.60); /* V176: snow wash softened, was a white fog blob */
+    /* V177 SNOW: blue drift contours on the NE snowfield
+     * so it reads as snow ground, not an eraser smudge.
+     * Paint only, clear of Dreamrest plaque by position. */
+    ctx.strokeStyle = 'rgba(150,180,220,0.55)';
+    ctx.lineWidth = 1.2;
+    [[196,34,18],[206,42,22],[192,48,14]].forEach(function (dr) {
+      ctx.beginPath();
+      ctx.ellipse(PX + dr[0], PY + dr[1], dr[2], dr[2] * 0.32, 0, Math.PI * 0.08, Math.PI * 0.72);
+      ctx.stroke();
+    });
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    [[200,30,14],[214,38,16]].forEach(function (dr2) {
+      ctx.beginPath();
+      ctx.ellipse(PX + dr2[0], PY + dr2[1], dr2[2], dr2[2] * 0.30, 0, Math.PI * 1.05, Math.PI * 1.70);
+      ctx.stroke();
+    });
+    region(52, 108, 62, 50, '96,150,66', 0.78); /* V176 biome saturation */
+    region(122, 124, 56, 42, '110,162,72', 0.70);
     region(228, 88, 40, 54, '54,98,50', 0.64);
     region(128, 80, 48, 30, '134,134,150', 0.60);
     region(96, 44, 66, 26, '196,178,116', 0.50);
@@ -13078,16 +13772,25 @@
     region(128, 84, 44, 28, '176,138,74', 0.34);
     region(196, 154, 46, 24, '238,204,122', 0.36);
     region(96, 46, 58, 22, '214,182,96', 0.30);
+    /* V176 REGIONS: dead zones get biome colour, north-centre
+     * ochre steppe, centre-east scrub, south-centre meadow,
+     * west coast green. Same clip, under roads and labels. */
+    region(112, 52, 44, 20, '202,160,84', 0.42);
+    region(178, 118, 34, 30, '122,140,72', 0.44);
+    region(104, 140, 40, 22, '124,168,80', 0.46);
+    region(30, 70, 30, 34, '104,154,72', 0.48);
     /* Parchment speckle and fibre flecks, deterministic. */
     var si;
-    for (si = 0; si < 240; si++) {
+    for (si = 0; si < 440; si++) { /* V176 mottling */
       var sx0 = PX + 6 + realmHash(si, 21) * (PW - 12);
       var sy0 = PY + 10 + realmHash(si, 22) * (PH - 20);
       ctx.fillStyle = (si % 3) ? 'rgba(122,90,42,0.19)' : 'rgba(250,240,210,0.22)';
       ctx.fillRect(sx0, sy0, (si % 5 === 0) ? 2 : 1, 1);
     }
-    /* Faint grid lines on the land only, the FFTA map-paper feel. */
-    ctx.strokeStyle = 'rgba(120,90,40,0.08)';
+    /* V176: land checker grid killed to a whisper, it read as
+     * graph paper through the wash. Sea graticule carries the
+     * chart-paper feel now. */
+    ctx.strokeStyle = 'rgba(120,90,40,0.022)';
     ctx.lineWidth = 1;
     var gi;
     for (gi = 16; gi < PW; gi += 16) {
@@ -13119,8 +13822,8 @@
     ctx.setLineDash([]);
     ctx.lineCap = 'butt';
     landPath();
-    ctx.strokeStyle = '#6a4a26';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#54381c'; /* V176 coast ink */
+    ctx.lineWidth = 2;
     ctx.stroke();
     /* V158 COAST: pale sand rim just inside the ink line,
      * clipped to land so it never bleeds into the sea. */
@@ -13223,6 +13926,41 @@
       ctx.fillRect(PX + fx, PY + fy, 2, 1);
       ctx.fillRect(PX + fx + 0.5, PY + fy - 1, 1, 1);
     }
+    /* V176 TERRAIN: contour hatch arcs and scrub/stone
+     * clusters in the bare dead zones (north-centre,
+     * centre-east, south-centre), FFTA hand-engraved landform.
+     * detailClear-guarded, before roads, icons and labels. */
+    ctx.strokeStyle = 'rgba(122,90,42,0.40)';
+    ctx.lineWidth = 1;
+    [[92, 58, 13], [132, 52, 11], [168, 104, 12], [96, 132, 14], [58, 62, 10], [150, 140, 11]].forEach(function (ct) {
+      if (!detailClear(ct[0], ct[1])) return;
+      for (var cr = 0; cr < 3; cr++) {
+        ctx.beginPath();
+        ctx.ellipse(PX + ct[0], PY + ct[1], ct[2] - cr * 3.4, (ct[2] - cr * 3.4) * 0.42, 0, Math.PI * 1.04, Math.PI * 1.96);
+        ctx.stroke();
+      }
+    });
+    ctx.strokeStyle = 'rgba(66,112,44,0.80)';
+    [[86, 66], [118, 58], [172, 112], [186, 126], [88, 140], [138, 134], [44, 86], [160, 66]].forEach(function (sb) {
+      if (!detailClear(sb[0], sb[1])) return;
+      ctx.beginPath();
+      ctx.moveTo(PX + sb[0] - 3, PY + sb[1]); ctx.lineTo(PX + sb[0] - 4, PY + sb[1] - 4);
+      ctx.moveTo(PX + sb[0], PY + sb[1]); ctx.lineTo(PX + sb[0], PY + sb[1] - 5);
+      ctx.moveTo(PX + sb[0] + 3, PY + sb[1]); ctx.lineTo(PX + sb[0] + 4, PY + sb[1] - 4);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(52,96,36,0.75)';
+      ctx.beginPath(); ctx.ellipse(PX + sb[0], PY + sb[1] - 3.4, 3.6, 2, 0, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(120,108,88,0.85)';
+    [[102, 70], [156, 96], [76, 148], [176, 140]].forEach(function (stn) {
+      if (!detailClear(stn[0], stn[1])) return;
+      ctx.beginPath();
+      ctx.moveTo(PX + stn[0] - 3, PY + stn[1] + 1.6);
+      ctx.lineTo(PX + stn[0] - 1, PY + stn[1] - 2.2);
+      ctx.lineTo(PX + stn[0] + 2.4, PY + stn[1] - 1.4);
+      ctx.lineTo(PX + stn[0] + 3.4, PY + stn[1] + 1.6);
+      ctx.closePath(); ctx.fill();
+    });
     /* Snow flecks: fixed safe spots north-east, clear of the
      * Dreamrest label and node, the river and the title chip. */
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
@@ -13541,6 +14279,19 @@
     /* Forest patches: west, north, Hollowmoot surround, south.
      * Kept clear of nodes and labels by the design table. */
     function drawTreePatch(x0, y0, cols, rows, skipFirst) {
+      /* V177 FOREST: dark canopy mass under the patch so
+       * woods read as one area, not stamped trees in rows.
+       * Soft ellipse, terrain paint only, trees unchanged. */
+      ctx.fillStyle = 'rgba(34,74,34,0.30)';
+      ctx.beginPath();
+      ctx.ellipse(PX + x0 + (cols - 1) * 4, PY + y0 + (rows - 1) * 4 + 2,
+        cols * 5.2, rows * 4.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(24,54,26,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(PX + x0 + (cols - 1) * 4 + 2, PY + y0 + (rows - 1) * 4 + 3.4,
+        cols * 4.6, rows * 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
       for (var ti = 0; ti < cols * rows; ti++) {
         if (skipFirst && ti === 0) continue;
         /* V168 FOREST (audit part01 #6): every pine centre now
@@ -13557,7 +14308,7 @@
         var gx0 = x0 + (ti % cols) * 8, gy0 = y0 + Math.floor(ti / cols) * 8;
         var tx = gx0 + (realmHash(gx0, gy0) - 0.5) * 3;
         var ty = gy0 + (realmHash(gy0, gx0 + 7) - 0.5) * 2.4;
-        var ts = 0.85 + realmHash(gx0 + 3, gy0 + 5) * 0.3;
+        var ts = 0.78 + realmHash(gx0 + 3, gy0 + 5) * 0.48; /* V176 forest variance */
         var tw = 4 * ts, th = 6 * ts;
         ctx.fillStyle = '#6a4a2a';
         ctx.fillRect(tx - 1, ty + 2, 2, 3);
@@ -13739,6 +14490,23 @@
       ctx.lineTo(PX + 235.6, PY + 144);
       ctx.stroke();
     }
+    /* V177 NORTH RIDGE: connecting ridge shade and scree
+     * apron behind the north peaks, like the east range,
+     * so three triangles read as one mountain range.
+     * Clear of Gatehollow/Dreamrest plaques, paint only. */
+    ctx.fillStyle = 'rgba(110,104,96,0.32)';
+    ctx.beginPath();
+    ctx.moveTo(PX + 116, PY + 38);
+    ctx.lineTo(PX + 124, PY + 26);
+    ctx.lineTo(PX + 142, PY + 22);
+    ctx.lineTo(PX + 160, PY + 24);
+    ctx.lineTo(PX + 168, PY + 38);
+    ctx.quadraticCurveTo(PX + 142, PY + 42, PX + 116, PY + 38);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(96,96,110,0.5)';
+    [[122, 39], [134, 40], [148, 39], [160, 40], [128, 42], [154, 42]].forEach(function (sc2) {
+      ctx.fillRect(PX + sc2[0], PY + sc2[1], 1.6, 1);
+    });
     drawPeak(126, 30); drawPeak(142, 28); drawPeak(158, 30);
     /* V168 PEAKS (audit part01 #6): Cragfall flanking peaks up
      * 4px so their bases clear the Cragfall and Reedbridge
@@ -14142,11 +14910,18 @@
       var bow = Math.max(3, Math.min(9, rlen * 0.10)) * (ROAD_BOW[ei] || 1);
       var rcx = (a.x + b.x) / 2 - rdy / rlen * bow;
       var rcy = (a.y + b.y) / 2 + rdx / rlen * bow;
-      ctx.strokeStyle = 'rgba(246,236,204,0.55)';
-      ctx.lineWidth = 3.5;
+      /* V176 ROADS: dirt track bed under the FFTA red route,
+       * wide tan wash, pale casing, thinner bright red core,
+       * so routes sit in the land instead of floating over it.
+       * Same bow geometry, endpoints and hit areas. */
+      ctx.strokeStyle = 'rgba(186,146,88,0.38)';
+      ctx.lineWidth = 5.5;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
-      ctx.strokeStyle = '#a83a2a';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(246,236,204,0.55)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
+      ctx.strokeStyle = '#b83a24';
+      ctx.lineWidth = 1.7;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
       /* V159 ROADS, V161 curve: FFTA route waypoint dots,
        * cream beads with a dark rim every 16px, kept clear of
@@ -14164,10 +14939,10 @@
          * a translucent plaque. Paint only. */
         if (!detailClear(rpx - PX, rpy - PY)) continue;
         ctx.fillStyle = '#f6e8c2';
-        ctx.beginPath(); ctx.arc(rpx, rpy, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(rpx, rpy, 1.25, 0, Math.PI * 2); ctx.fill(); /* V176 bead */
         ctx.strokeStyle = 'rgba(110,40,26,0.85)';
         ctx.lineWidth = 0.8;
-        ctx.beginPath(); ctx.arc(rpx, rpy, 1.6, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(rpx, rpy, 1.25, 0, Math.PI * 2); ctx.stroke();
       }
     }
     ctx.lineCap = 'butt';
@@ -14207,6 +14982,20 @@
     if (phase === 'DUSK') { ctx.fillStyle = 'rgba(232,120,40,0.16)'; ctx.fillRect(PX, PY, PW, PH); }
     if (phase === 'NIGHT') {
       ctx.fillStyle = 'rgba(18,28,72,0.34)'; ctx.fillRect(PX, PY, PW, PH);
+      /* V176 NIGHT: warm lantern glow at the towns so night
+       * is lived-in, not a flat blue filter. Under chips,
+       * nodes and labels, paint only. */
+      ['gatehollow', 'dreamrest', 'saltquay', 'cragfall'].forEach(function (tid) {
+        var tn = REALM_NODES[tid];
+        var tg = ctx.createRadialGradient(PX + tn.x, PY + tn.y, 1, PX + tn.x, PY + tn.y, 15);
+        tg.addColorStop(0, 'rgba(255,190,90,0.42)');
+        tg.addColorStop(1, 'rgba(255,190,90,0)');
+        ctx.fillStyle = tg;
+        ctx.beginPath(); ctx.arc(PX + tn.x, PY + tn.y, 15, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,214,130,0.95)';
+        ctx.fillRect(PX + tn.x - 4, PY + tn.y - 1, 1.6, 1.6);
+        ctx.fillRect(PX + tn.x + 3, PY + tn.y + 2, 1.6, 1.6);
+      });
       ctx.fillStyle = 'rgba(255,252,220,0.85)';
       for (var sti = 0; sti < 26; sti++) {
         var stx = PX + 8 + realmHash(sti, 7) * (PW - 16);
@@ -14221,30 +15010,43 @@
     ctx.textAlign = 'left';
     /* V158 CHIPS: drop shadow and inner bevel on both chips. */
     ctx.fillStyle = 'rgba(40,26,8,0.35)';
-    ctx.fillRect(PX + 6, PY + 6, 67, 14);
+    ctx.fillRect(PX + 6, PY + 6, 60, 14); /* V174: title chip fixed slot x4..64 */
     /* V169 CHIPS (audit part01 #12): dark parchment plate fill
      * in the engage box family instead of a black slab. Chip
      * geometry, rivets and text are unchanged. */
     ctx.fillStyle = 'rgba(58,40,20,0.9)';
-    ctx.fillRect(PX + 4, PY + 4, 67, 14);
+    ctx.fillRect(PX + 4, PY + 4, 60, 14);
     ctx.strokeStyle = 'rgba(217,164,65,0.9)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(PX + 4.5, PY + 4.5, 66, 13);
+    ctx.strokeRect(PX + 4.5, PY + 4.5, 59, 13);
     ctx.strokeStyle = 'rgba(255,233,168,0.35)';
-    ctx.strokeRect(PX + 6.5, PY + 6.5, 62, 9);
+    ctx.strokeRect(PX + 6.5, PY + 6.5, 55, 9);
     /* V164 CHIPS: brass rivets in the title chip corners, the
      * nailed-on chart plate read. Paint only, text unmoved. */
     ctx.fillStyle = '#d9a441';
-    [[PX + 7, PY + 7], [PX + 68, PY + 7], [PX + 7, PY + 15], [PX + 68, PY + 15]].forEach(function (rv) {
+    [[PX + 6, PY + 6], [PX + 62, PY + 6], [PX + 6, PY + 16], [PX + 62, PY + 16]].forEach(function (rv) {
       ctx.beginPath(); ctx.arc(rv[0], rv[1], 1.1, 0, Math.PI * 2); ctx.fill();
     });
-    ctx.font = 'bold 11px monospace';
+    /* V174 HUD SLOTS: title x4..64, DAY plate x66..126, date
+     * and funds x128..252. Fixed slots, so a 1, 2 or 3 digit
+     * DAY can never cover the title or date chips, and the
+     * exact Cr figure is never abbreviated. */
+    ctx.font = 'bold 10px monospace';
     ctx.fillStyle = '#e8c838';
-    ctx.fillText('REALM MAP', PX + 10, PY + 7);
+    ctx.fillText('REALM MAP', PX + 7, PY + 6);
     var rd = realmDate();
-    ctx.font = '8px monospace';
     var dateText = rd.month + ' ' + rd.day + '  Cr ' + formatCr(walletCr());
+    /* V174: date text shrinks to fit the x128..252 slot
+     * (112px of text) instead of the chip growing left over
+     * the DAY plate as the wallet grows. */
+    var dateFontPx = 8;
+    ctx.font = dateFontPx + 'px monospace';
     var dateW = ctx.measureText(dateText).width;
+    while (dateW > 112 && dateFontPx > 6.5) {
+      dateFontPx -= 0.5;
+      ctx.font = dateFontPx + 'px monospace';
+      dateW = ctx.measureText(dateText).width;
+    }
     ctx.fillStyle = 'rgba(40,26,8,0.35)';
     ctx.fillRect(PX + PW - 2 - dateW - 12, PY + 6, dateW + 12, 14);
     ctx.fillStyle = 'rgba(58,40,20,0.9)';
@@ -14260,7 +15062,7 @@
      * portion width so the funds sit on the green plate. */
     var fundsText = 'Cr ' + formatCr(walletCr());
     var fundsW = ctx.measureText(fundsText).width;
-    var chipX = PX + PW - 4 - dateW - 12;
+    var chipX = Math.max(PX + 128, PX + PW - 4 - dateW - 12); /* V174 slot clamp */
     var splitX = PX + PW - 10 - fundsW - 5;
     var dateGrad = ctx.createLinearGradient(chipX, PY + 4, chipX, PY + 18);
     dateGrad.addColorStop(0, 'rgba(52,92,150,0.95)');
@@ -14291,16 +15093,21 @@
     });
     ctx.fillStyle = '#ffe9a8';
     ctx.textAlign = 'right';
-    ctx.fillText(dateText, PX + PW - 10, PY + 7);
+    ctx.fillText(dateText, PX + PW - 10, PY + 4 + Math.round((14 - dateFontPx) / 2));
     ctx.textAlign = 'left';
-    /* V173 DAY PLATE: the day count Git-FED could not see,
-     * big and plain top centre with a sun or moon marker and
-     * the phase word. Date chip text is unchanged. */
+    /* V174 DAY PLATE: fixed slot x66..126 between the title
+     * and date chips. The v173 plate hung off the date chip
+     * and grew left over REALM MAP from DAY 10. Icon and text
+     * centre as one group, so 1, 2 and 3 digit days all sit
+     * clear of both neighbours. Phase stays sun/moon plus
+     * chart tint: the phase word does not fit this row next
+     * to the exact Cr figure, so it is not painted. */
     var dayPlateText = 'DAY ' + (state.realmDay || 1);
-    ctx.font = (state.realmDay || 1) > 99 ? 'bold 9px monospace' : 'bold 10px monospace';
+    ctx.font = 'bold 9px monospace';
     var dayTextW = ctx.measureText(dayPlateText).width;
-    var dayPlateW = 17 + dayTextW + 5;
-    var dayPlateX = chipX - dayPlateW - 2;
+    var dayPlateW = 60;
+    var dayPlateX = PX + 66;
+    var dayGroupX = dayPlateX + Math.round((dayPlateW - 14 - dayTextW) / 2);
     ctx.fillStyle = 'rgba(40,26,8,0.35)';
     ctx.fillRect(dayPlateX + 2, PY + 6, dayPlateW, 14);
     var dayGrad = ctx.createLinearGradient(dayPlateX, PY + 4, dayPlateX, PY + 18);
@@ -14312,7 +15119,7 @@
     ctx.strokeStyle = 'rgba(255,233,168,0.95)';
     ctx.lineWidth = 1;
     ctx.strokeRect(dayPlateX + 0.5, PY + 4.5, dayPlateW - 1, 13);
-    var sunX = dayPlateX + 9, sunY = PY + 11;
+    var sunX = dayGroupX + 7, sunY = PY + 11;
     if (phase === 'NIGHT') {
       ctx.fillStyle = '#f4ecd0';
       ctx.beginPath(); ctx.arc(sunX, sunY, 4, 0, Math.PI * 2); ctx.fill();
@@ -14334,9 +15141,9 @@
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(sunX, sunY, 3.8, 0, Math.PI * 2); ctx.stroke();
     }
-    ctx.font = (state.realmDay || 1) > 99 ? 'bold 9px monospace' : 'bold 10px monospace';
+    ctx.font = 'bold 9px monospace';
     ctx.fillStyle = '#fff6d8';
-    ctx.fillText(dayPlateText, dayPlateX + 16, PY + ((state.realmDay || 1) > 99 ? 7 : 6));
+    ctx.fillText(dayPlateText, dayGroupX + 14, PY + 6);
     ctx.font = '8px monospace';
     /* Nodes: FFT dot ring color, pictogram + gold label when
      * visited, blank grey ring and NO text when not. The
@@ -14570,9 +15377,11 @@
         ctx.textAlign = 'left';
       });
     }
-    /* V173 BANNER: route days while travelling, else the
-     * per-day clan notice. One plate under the chips, footer
-     * legend and info line unchanged. */
+    /* V174 BANNER: route days while travelling, else the
+     * per-day clan notice. While travelling the notice reads
+     * in the footer under this banner, so both stay visible.
+     * The banner also paints during an engagement: the plate
+     * at PY+20 clears the engage box top at PY+68. */
     var bannerText = '';
     if (state.realmDest && REALM_NODES[state.realmDest.target]) {
       bannerText = 'TO ' + REALM_NODES[state.realmDest.target].name.toUpperCase() + ': ' +
@@ -14580,8 +15389,15 @@
     } else if (state.realmNotice) {
       bannerText = state.realmNotice;
     }
-    if (bannerText && !state.realmEngage) {
-      ctx.font = 'bold 8px monospace';
+    if (bannerText) { /* V174: engage no longer suppresses the banner */
+      /* V174: shrink to fit before any slicing, so a long
+       * notice never loses its tail. */
+      var bannerFontPx = 8;
+      ctx.font = 'bold ' + bannerFontPx + 'px monospace';
+      while (ctx.measureText(bannerText).width > PW - 36 && bannerFontPx > 6.5) {
+        bannerFontPx -= 0.5;
+        ctx.font = 'bold ' + bannerFontPx + 'px monospace';
+      }
       while (bannerText.length > 1 && ctx.measureText(bannerText).width > PW - 36) {
         bannerText = bannerText.slice(0, -1);
       }
@@ -14597,7 +15413,7 @@
       ctx.strokeRect(bannerX + 0.5, PY + 20.5, bannerW - 1, 11);
       ctx.fillStyle = '#ffe9a8';
       ctx.textAlign = 'center';
-      ctx.fillText(bannerText, PX + PW / 2, PY + 22);
+      ctx.fillText(bannerText, PX + PW / 2, PY + 20 + Math.round((12 - bannerFontPx) / 2));
       ctx.textAlign = 'left';
     }
     /* Footer strip: legend and keys in gold on dark, readable.
@@ -14613,15 +15429,36 @@
     /* V158 FOOTER: second faint gold rule under the first. */
     ctx.fillStyle = 'rgba(217,164,65,0.4)';
     ctx.fillRect(PX, PY + PH - 12, PW, 1);
+    /* V174 FOOTER: while travelling, the per-day clan notice
+     * reads here under the route banner (the route banner
+     * already states destination and days, so it outranks the
+     * place info line). Otherwise the info line. Either text
+     * shrinks to fit the strip before any ellipsis, so the
+     * days-away tail is never truncated. */
+    var footerText = '';
+    var footerAlert = false;
+    if (state.realmDest && state.realmNotice) {
+      footerText = state.realmNotice;
+      footerAlert = footerText.indexOf('threatens') !== -1 ||
+        footerText.indexOf('blocks') !== -1;
+    } else if (state.realmInfo) {
+      footerText = state.realmInfo;
+    }
     ctx.font = '8px monospace';
-    if (state.realmInfo) {
-      var info = state.realmInfo;
+    if (footerText) {
+      var footerFontPx = 8;
+      while (ctx.measureText(footerText).width > PW - 16 && footerFontPx > 6.5) {
+        footerFontPx -= 0.5;
+        ctx.font = footerFontPx + 'px monospace';
+      }
+      var info = footerText;
       while (info.length > 1 && ctx.measureText(info).width > PW - 16) { info = info.slice(0, -1); }
-      if (info !== state.realmInfo) { info = info.slice(0, -3) + '...'; }
-      ctx.fillStyle = '#ffe9a8';
+      if (info !== footerText) { info = info.slice(0, -3) + '...'; }
+      ctx.fillStyle = footerAlert ? '#ffb0a0' : '#ffe9a8';
       ctx.textAlign = 'center';
-      ctx.fillText(info, PX + PW / 2, PY + PH - 11);
+      ctx.fillText(info, PX + PW / 2, PY + PH - 14 + Math.round((14 - footerFontPx) / 2));
       ctx.textAlign = 'left';
+      ctx.font = '8px monospace';
     } else {
       var lx = PX + 8, lcy = PY + PH - 7;
       var legend = [['#3a6fd8', 'town'], ['#3a9a4a', 'wild'], ['#d83a2a', 'story']];

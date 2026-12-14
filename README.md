@@ -1,64 +1,72 @@
-<div align="center">
-# FED-13-survival-RPG
+# FED-13 RPG
 
-![FED-13-survival-RPG](assets/hero.svg)
-> Fed MMORPG - Git-FEDs new game, Pokemon base plus Kingdom Hearts, Trails of Cold Steel, Undawn, Final Fantasy Tactics Advance Online Creature-Collecting Survival Deckbuilder ARPG (or more concisely, an Online Survival Monster-Taming ARPG).
-![Muse AI](https://img.shields.io/badge/Muse%20AI-7c5cfc?style=for-the-badge)
-![museai](https://img.shields.io/badge/museai-7c5cfc?style=flat-square)
-![FedPromptly](https://img.shields.io/badge/FedPromptly-fedpromptly.com-ff7a59?style=flat-square)
-</div>
+**FED XIV: Blood & Ice** is the same game. FED-13 and FED XIV are one project, not two.
 
----
+**Current published version:** `v177` <!-- FED13_VERSION -->
 
-![MuseAiBot header](docs/header.png)
+Version 4.0.0-overhaul. Updated daily from the published game. The version line above is stamped by the daily sync, so it always matches the game code in this repo.
 
-# FED-13 RPG Field Guide Open-World Survival Monster-Taming Action-Card RPG (or more concisely, a Creature-Collecting Survival Deckbuilder ARPG).
+![FED-13 title screen](screenshots/title.png)
 
-<img width="1280" height="693" alt="Screenshot 2026-11-24 084216" src="https://github.com/user-attachments/assets/4b5e082d-2153-4a2e-87b7-e3c29331467c" />
+A monster-taming survival RPG by Git-FED, built with Muse AI. Final Fantasy Tactics Advance style travel on the Realm Map, Pokemon style walking inside towns and places.
 
-A static, GitHub Pages / Cloudflare Pages-ready promotional site built from the FED-13 RPG design documents.
+## The Realm Map
 
-## Diagrams
+The Realm Map is the main travel layer. One move to the next place takes one day, like Final Fantasy Tactics Advance.
 
-![Five games in the DNA](images/genre-blend.png)
+![Realm Map by day](screenshots/realm-map-day.png)
 
-![The site in 10 pages](images/ten-pages.png)
+- Big DAY counter with a sun by day and a moon at night
+- The map tint changes as days pass: day, dusk, night with stars, dawn
+- Pick a far town and the route preview shows the days, for example TO HOLLOWMOOT: 4 DAYS, counting down as you travel
+- Something happens every day you move: rival clans move, a clan is spotted near a town, a town is threatened, or a clan blocks the road
+- Bump into a roaming clan on the map and it starts a grid battle, or you can leave
 
-![How the game plays](images/systems-classes-bondkin.png)
+![Realm Map at night](screenshots/realm-map-night.png)
 
-<img width="1287" height="694" alt="Screenshot 2026-11-24 183223" src="https://github.com/user-attachments/assets/59ea696b-5699-4184-8ce3-2d971305271b" />
+Places on the Realm Map: Saltquay, Gatehollow, Dreamrest, Cragfall, Reedbridge, Barleyford, Hollowmoot, and Dunewell. Saltquay is one town on the map, not the whole map.
 
-## Pages
+## Towns
 
-<img width="1330" height="712" alt="Screenshot 2026-11-25 080420" src="https://github.com/user-attachments/assets/f1645fc3-4715-4c19-85ee-23f01da1b3aa" />
+Step on a town on the Realm Map to enter it, then walk around inside to the guild, bank, shop, and houses.
 
-- `index.html` — animated landing page, looping ticker, promo art
-- `codex.html` — filterable creature codex
-- `classes.html` — warden classes and progression
-- `systems.html` — battle, Shards, homestead, clan and travel systems
-- `community.html` — centered Discord community hall
-- `payments.html` — age-gated subscription, donation, card and crypto support tabs
-- `sponsor.html` — centered responsive GitHub Sponsors card
-- `private-communities.html` — 18+ checkbox and country eligibility gate for restricted Matrix access
-- `thanks.html` — branded donation landing page adapted from the supplied thanks.dev layout
-- `404.html` — HTML fallback page for missing routes
+![Saltquay](screenshots/saltquay.png)
 
-## Visuals and behavior
+![Dreamrest](screenshots/dreamrest.png)
 
-- Symbol-only crystal crest favicon in every HTML page; no letter favicon.
-- Original hero, banner, Bondkin, crest, and animated GIF assets.
-- CSS reveal, hover, ticker, float, spark, and panel animations.
-- Payment controls stay hidden behind an 18+ confirmation gate.
-- Ko-fi widget and funding entry removed.
-- All internal buttons and navigation lead to HTML pages.
-- GitHub Sponsors card is embedded in Donate and available as a standalone HTML route.
-- Discord iframe is centered in a responsive community card.
-- Animated FED-OS footer with compact social icon buttons, public ecosystem links, contact mail links, media, support, and a gated Private Communities route.
-- The restricted Matrix URL is not exposed in the public footer; it is revealed only after the private-community checks.
-- The thanks page uses the existing symbol crest instead of a blank/data favicon or embedded base64 avatar.
-- `index.html` includes a FED-13-styled Supabase login modal with email/password sign-in, account creation, password reset, session restoration, and sign-out.
-- Authentication behavior is isolated in `js/auth.js`; the browser-safe Supabase URL and publishable key are the only provider values used in the static frontend.
+## Battles
 
-## Hosting
+Two battle styles:
 
-This repository has no build step. Publish the repository root as the static output directory. For GitHub Pages, select the branch root in Pages settings. For Cloudflare Pages, use a direct upload or connect the repository with the build command left empty and the output directory set to `/`.
+- 1v1 monster battles, Pokemon style, with catching
+- FFTA style isometric grid battles with visible turn order
+
+![Grid battle](screenshots/grid-battle.png)
+
+## Story so far
+
+You start at school, get three eggs, pass the hunter exam, and take Main Mission 1: take down Maren Saltwright for 1,000,000 Cr. Trial Battle 1 against Maren is the farthest playable point right now. After it: the dock, the First Ride, and the Realm Map opens up.
+
+There are 13 worlds in the full design, each with its own map and towns, reached in story order. They are not all built yet. This README only claims what is playable today.
+
+## Controls
+
+- Keyboard: arrow keys move, A confirms, B goes back and advances dialogue
+- Touch: tap to move and confirm, on-screen buttons for A and B
+- Fast forward in battles: 1x, 2x, 4x
+
+## Repo layout
+
+- `index.html` boots the game
+- `code/` holds the 7 game scripts: engine, story, overworld, battle1v1, grid, tick, equipment
+- `assets/` holds art, music, sound effects, and cutscene video
+- `screenshots/` holds the real game screenshots in this README
+- Design documents sit in the repo root
+
+No build step. Serve the repo root with any static file server and open `index.html`.
+
+## Links
+
+- FedPromptly: https://www.fedpromptly.com
+- Muse AI Social: https://www.fedpromptly.com/social
+- GitLab mirror: https://gitlab.com/fedpromptly

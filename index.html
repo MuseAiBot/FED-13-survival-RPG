@@ -170,6 +170,21 @@
    * container padding shrinks and the side borders drop so 384px of
    * canvas plus its 2px inline border (388px) fits inside a 390px
    * viewport. The inline border wins over any stylesheet rule here. */
+  /* V174 COLD SHELL: inline loading shell painted from static
+   * HTML/CSS before any game JS arrives, so a slow connection
+   * shows the title and hook instead of two empty black panels.
+   * Text and CSS only, no image requests to compete with the
+   * preloads. The boot script removes it after FED13.init. */
+  #fed13-screens { position: relative; }
+  #fed13-shell { position: absolute; inset: 0; z-index: 5; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(ellipse at center, #1a2450 0%, #07070f 75%); border: 2px solid #d9a441; box-sizing: border-box; padding: 16px; }
+  #fed13-shell .shell-logo { color: #ffe9a8; font-size: 44px; font-weight: bold; letter-spacing: 6px; text-shadow: 0 2px 0 #7a4a10, 0 0 18px rgba(217,164,65,.45); line-height: 1; }
+  #fed13-shell .shell-sub { color: #e8c838; font-size: 15px; letter-spacing: 3px; }
+  #fed13-shell .shell-hook { color: #c8c8e8; font-size: 14px; line-height: 1.7; }
+  #fed13-shell .shell-loading { color: #ffe9a8; font-size: 12px; letter-spacing: 4px; margin-top: 8px; }
+  #fed13-shell .shell-bar { width: 180px; max-width: 70%; height: 8px; border: 1px solid #d9a441; background: #0b0b20; overflow: hidden; }
+  #fed13-shell .shell-bar-fill { height: 100%; width: 40%; background: linear-gradient(90deg, #7a4a10, #eec25e, #7a4a10); animation: fed13-shell-slide 1.2s ease-in-out infinite alternate; }
+  @keyframes fed13-shell-slide { from { transform: translateX(-60%); } to { transform: translateX(210%); } }
+  @media (prefers-reduced-motion: reduce) { #fed13-shell .shell-bar-fill { animation: none; width: 100%; } }
   @media (max-width: 430px) {
     #fed13-ds { padding: 0 1px; border-left-width: 0; border-right-width: 0; }
     /* V59 mobile: the deck spans the container, D-pad left, center
@@ -193,6 +208,13 @@
   <h1>FED XIV: Blood &amp; Ice</h1>
   <div id="fed13-location"></div><br>
   <div id="fed13-screens">
+    <div id="fed13-shell" aria-hidden="true">
+      <div class="shell-logo">FED-13</div>
+      <div class="shell-sub">FED XIV: Blood &amp; Ice</div>
+      <div class="shell-hook">Bond with Bondkin.<br>Face the Blood &amp; Ice.</div>
+      <div class="shell-loading">LOADING</div>
+      <div class="shell-bar"><div class="shell-bar-fill"></div></div>
+    </div>
     <canvas id="topScreen" width="256" height="192"></canvas>
     <canvas id="bottomScreen" width="256" height="192"></canvas>
   </div>
@@ -238,7 +260,19 @@
 <script src="code/grid.js"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    if (window.FED13 && typeof window.FED13.init === 'function') { window.FED13.init(); }
+    if (window.FED13 && typeof window.FED13.init === 'function') {
+      window.FED13.init();
+      /* V174 COLD SHELL: init queues the first frame, so drop the
+       * shell two animation frames later, once the title has
+       * painted under it. If init never runs, the shell stays as
+       * the honest loading state. */
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          var shell = document.getElementById('fed13-shell');
+          if (shell && shell.parentNode) { shell.parentNode.removeChild(shell); }
+        });
+      });
+    }
   });
 </script>
 </body>
