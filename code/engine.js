@@ -27,7 +27,7 @@
   var SCALE = 1.75;
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v161';
+  var BUILD_ITERATION = 'v173';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -3513,18 +3513,25 @@
       snow.addColorStop(1, '#5d6b9e');
       ctx.fillStyle = snow;
       ctx.fillRect(0, 164, W, H - 164);
-      /* Story hook, top left, clear of the moon. */
+      /* Story hook, clear of the moon and of the title frame
+       * art drawn after this panel: the frame top band is solid
+       * to about y22 and its side bands to about x20, so the old
+       * (14,14)/(14,30) hook sat under the ornaments (v160 play
+       * hour: first line fully hidden, second read "ace the
+       * Blood & Ice."). At (28,28)/(28,44) both lines sit in
+       * the frame clear interior, ending near x167, clear of
+       * the moon at x193. V162 INTRO HOOK FIX. */
       ctx.save();
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.font = 'bold 11px monospace';
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#101030';
-      ctx.strokeText('Bond with Bondkin.', 14, 14);
+      ctx.strokeText('Bond with Bondkin.', 28, 28);
       ctx.fillStyle = '#ffe9a8';
-      ctx.fillText('Bond with Bondkin.', 14, 14);
-      ctx.strokeText('Face the Blood & Ice.', 14, 30);
-      ctx.fillText('Face the Blood & Ice.', 14, 30);
+      ctx.fillText('Bond with Bondkin.', 28, 28);
+      ctx.strokeText('Face the Blood & Ice.', 28, 44);
+      ctx.fillText('Face the Blood & Ice.', 28, 44);
       ctx.restore();
       /* Loading bar: one quarter per title art file landed. A file
        * that failed counts as settled, so the bar never sticks. */
