@@ -93,12 +93,107 @@
   var TILE_W = 32;   /* isometric diamond width, 2 to 1 ratio */
   var TILE_H = 16;   /* isometric diamond height */
   var GRID_OX = 128; /* screen x of tile (0, 0) center */
-  var GRID_OY = 50;  /* screen y of tile (0, 0) top. 50, not 24: the battle
+  var GRID_OY = 50;
+  /* V182 BIGGER MAP: field drawn 1.25x, board 240x120 on 256x192. */
+  var FIELD_SCALE = 1.25;
+  var FIELD_CX = 128, FIELD_CY = 104, FIELD_FX = 128, FIELD_FY = 98;  /* screen y of tile (0, 0) top. 50, not 24: the battle
    * log strip sits at the top of the bottom screen (y 0-14), and the
    * grid must start low enough that no unit chrome reaches it. The
    * topmost tile has py 50, so its HP bar sits at y 20-23, its active
    * marker at baseline y 22, and its sprite top at y 32: all clear
    * of the strip. Field bottom is tile (5, 5) at y 130-146. */
+  /* V179 ELEVATION: simple FFTA GBA diorama battle maps.
+   * Heights 0-3, one feature, few props, varied palettes.
+   * 36 maps: 12 realm boss, 12 mission, 12 elemental.
+   * Lawless Jagd maps: no judge, no laws, no flee, and a
+   * unit still KO at battle end is permanently lost. */
+  var HEIGHT_STEP = 6;
+  var HEIGHT_TEMPLATES = [
+    ['000101','001201','001231','001221','000110','000000'],
+    ['221100','211022','110011','110011','211022','220022'],
+    ['001133','011223','001122','110012','100110','001100'],
+    ['000110','001210','012310','001210','000110','000000'],
+    ['110011','111111','100001','100001','111111','110011'],
+    ['000000','011100','012210','011210','001100','000000'],
+    ['333222','222111','111000','111000','222111','333222'],
+    ['000112','000122','011222','011110','000000','000000'],
+    ['001100','010210','120321','012210','001100','000000'],
+    ['110000','221100','332211','221100','110000','000000'],
+    ['000000','000110','001231','001221','000110','000000'],
+    ['222222','211112','210012','210012','211112','222222'],
+    /* V183: distinct raised templates for the 3 flat maps that
+     * shared template 4 (max height 1). Adjacent diff at most 1,
+     * deploy columns low, jump-1 reachable everywhere. */
+    ['011221','011232','010121','010121','011221','001110'],
+    ['000121','011221','012321','011221','001110','000000'],
+    ['221122','211121','110011','110011','211121','221122']
+  ];
+  function battleMap(id,name,cat,theme,feature,top,cliff,accent,tpl,lawless){
+    return {id:id,name:name,cat:cat,theme:theme,feature:feature,top:top,cliff:cliff,accent:accent,
+      heights:HEIGHT_TEMPLATES[tpl%HEIGHT_TEMPLATES.length],blocked:[[5,0],[0,0]],lawless:!!lawless};
+  }
+  var BATTLE_MAPS = [
+    battleMap('vexhall','Vexhall Charter Dais','realm','grass','hall','#5a6b84','#2b2a5e','#b08a3c',0),
+    battleMap('whitehollow-jagd','Whitehollow Jagd Pit','realm','grass','doors','#e8e4d8','#6c4fa1','#bfe3d0',1,1),
+    battleMap('cipherest','Cipherest Veilmarket Roofs','realm','grass','roofs','#a8dce8','#1e3350','#c0392b',2),
+    battleMap('portalwatch','Portalwatch Four Islands','realm','harbor','portal','#7ab8d8','#3a4a7a','#e8c838',3),
+    battleMap('stillmere','Stillmere Vault Pond','realm','forest','pond','#8ab8a0','#3a5a4a','#e8a8b8',12),
+    battleMap('thornwick','Thornwick Cottage Roof','realm','grass','cottage','#68b868','#5a3a22','#c83a3a',5),
+    battleMap('gearford','Gearford Great Gear','realm','grass','gear','#b87333','#2e7d74','#e8c838',6),
+    battleMap('goldmane','Goldmane Kopje','realm','grass','kopje','#c8a050','#7a4a2a','#3a9a4a',7),
+    battleMap('coralport','Coralport Trench Throne','realm','harbor','coral','#2a6a9a','#123a5a','#ff8a7a',8),
+    battleMap('wavecrest','Wavecrest Starpath Isle','realm','harbor','palm','#58c8b8','#2a7a8a','#ffe98a',9),
+    battleMap('pawford','Pawford Rooftops','realm','grass','roofs','#9a8a7a','#4a4a5a','#c86a4a',10),
+    battleMap('gravewick','Gravewick Mansion Roof','realm','forest','mansion','#6a5a7a','#2e2438','#a8e8c8',11),
+    battleMap('sunken-bell','Sunken Bell Steps','mission','harbor','bell','#7a9ab8','#2a4a6a','#e8c838',3),
+    battleMap('ember-quarry','Ember Quarry','mission','grass','crystal','#8a5a4a','#4a2a22','#ff7a3a',6),
+    battleMap('mushroom-hollow','Violet Mushroom Hollow','mission','forest','mushroom','#5a7a5a','#3a2a5a','#c88ae8',13),
+    battleMap('frozen-bridge','Frozen Toll Bridge','mission','harbor','bridge','#c8e4f0','#5a7a9a','#ffffff',2),
+    battleMap('wheat-terraces','Amber Wheat Terraces','mission','grass','wheat','#c8b060','#7a6a2a','#68b868',7),
+    battleMap('coral-roofs','Coral Market Roofs','mission','harbor','roofs','#e8a88a','#7a3a3a','#2ec8b8',9),
+    battleMap('obsidian-jagd','Obsidian Jagd Court','mission','grass','chess','#4a4a55','#1a1a22','#e8e8e8',11,1),
+    battleMap('bamboo-falls','Jade Bamboo Falls','mission','forest','falls','#4aa87a','#1e5a44','#a8e8ff',5),
+    battleMap('rose-salt','Rose Salt Flats','mission','grass','salt','#e8c8c8','#9a6a7a','#ffffff',0),
+    battleMap('library-stacks','Indigo Library Stacks','mission','grass','books','#5a5a9a','#2a2a5a','#e8c838',10),
+    battleMap('clockwork-garden','Mint Clockwork Garden','mission','grass','gear','#8ad8b8','#3a7a6a','#c8a04a',8),
+    battleMap('crystal-mine','Prism Crystal Mine','mission','grass','crystal','#7a8ab8','#3a3a6a','#ff8ad8',1),
+    battleMap('ember-caldera','Ember Caldera','elemental','grass','crystal','#7a4a3a','#331a14','#ff6a2a',6),
+    battleMap('sunken-shrine','Sunken Shrine Steps','elemental','harbor','shrine','#4a8ab8','#1e3a5a','#ffe98a',3),
+    battleMap('frostbite-shelf','Frostbite Shelf','elemental','grass','snowhouse','#eef6fa','#7aa8c8','#3a6fd8',2),
+    battleMap('stormspire','Stormspire Ruin','elemental','grass','ruin','#6a7a9a','#2e3a55','#ffe83a',8),
+    battleMap('canyon-crossroads','Canyon Crossroads','elemental','grass','canyon','#b87a52','#6a3a26','#4aa87a',7),
+    battleMap('skyroot-islets','Skyroot Islets','elemental','forest','tree','#68c868','#2e6a3a','#a8e8ff',9),
+    battleMap('dawn-cathedral','Dawn Cathedral Court','elemental','grass','shrine','#e8dcc0','#8a7a5a','#ffd83c',0),
+    battleMap('umbral-jagd','Umbral Jagd','elemental','forest','doors','#4a3a5e','#17102a','#b88ae8',11,1),
+    battleMap('mire-jagd','Mire Jagd','elemental','forest','mushroom','#4a6a3a','#22331a','#c8e83a',14,1),
+    battleMap('foundry-deck','Foundry Deck','elemental','grass','gear','#8a8a92','#3a3a42','#ff8a3a',10),
+    battleMap('eldergrove-rings','Eldergrove Rings','elemental','forest','tree','#3f8f37','#1e4a22','#ffd23a',5),
+    battleMap('rune-observatory','Rune Observatory','elemental','grass','portal','#5a6ab8','#232a55','#8ae8ff',1)
+  ];
+  var TRIAL_MAP = battleMap('saltquay-trial','Saltquay Harbor Terraces','realm','harbor','bridge','#8a8a96','#3a4a5a','#e8c838',0);
+  var currentHeights = null;
+  function heightAt(b,x,y){
+    var h = (b && b.heights) || currentHeights;
+    if(!h || x<0 || y<0 || x>=GRID_N || y>=GRID_N) return 0;
+    return h[y][x] || 0;
+  }
+  function blockedAt(b,x,y){
+    if(!b || !b.battleMap || !b.battleMap.blocked) return false;
+    return b.battleMap.blocked.some(function(t){return t[0]===x && t[1]===y;});
+  }
+  function pickBattleMap(cfg){
+    if(cfg && cfg.trialBattle) return TRIAL_MAP;
+    if(cfg && (cfg.mapId || cfg.battleMap)){
+      var want = String(cfg.mapId || cfg.battleMap).toLowerCase();
+      for(var i=0;i<BATTLE_MAPS.length;i++){
+        if(BATTLE_MAPS[i].id===want || BATTLE_MAPS[i].name.toLowerCase()===want) return BATTLE_MAPS[i];
+      }
+    }
+    var cat = cfg && cfg.mapCategory;
+    var pool = BATTLE_MAPS.filter(function(m){return !cat || m.cat===cat;});
+    if(!pool.length) pool = BATTLE_MAPS.filter(function(m){return m.cat==='elemental';});
+    return pool[Math.floor(Math.random()*pool.length)];
+  }
   var FRAME_W = 32;  /* grid unit sheet frame width */
   var FRAME_H = 32;  /* grid unit sheet frame height */
 
@@ -369,8 +464,11 @@
   function tileToScreen(x, y) {
     return {
       x: GRID_OX + (x - y) * (TILE_W / 2),
-      y: GRID_OY + (x + y) * (TILE_H / 2)
+      y: GRID_OY + (x + y) * (TILE_H / 2) - heightAt(null, x, y) * HEIGHT_STEP
     };
+  }
+  function flatTileToScreen(x, y) {
+    return { x: GRID_OX + (x - y) * (TILE_W / 2), y: GRID_OY + (x + y) * (TILE_H / 2) };
   }
   function screenToTile(px, py) {
     /* V11: taps map from the diamond CENTER, not the top vertex.
@@ -380,6 +478,17 @@
      * middle of blue tile (4,3) selected (5,4), so tap-to-move never
      * moved. With dy shifted by one half-tile, every tile center and
      * every top vertex round-trips to its own tile. */
+    /* V179: raised diamond pick, front tiles first. */
+    for (var sum = 10; sum >= 0; sum--) {
+      for (var tx = 0; tx < GRID_N; tx++) {
+        var ty = sum - tx;
+        if (ty < 0 || ty >= GRID_N) continue;
+        var tp = tileToScreen(tx, ty);
+        if (Math.abs(px - tp.x) / (TILE_W / 2) + Math.abs(py - (tp.y + TILE_H / 2)) / (TILE_H / 2) <= 1) {
+          return { x: tx, y: ty };
+        }
+      }
+    }
     var dx = (px - GRID_OX) / (TILE_W / 2);
     var dy = (py - GRID_OY) / (TILE_H / 2) - 1;
     /* V81 E-17: Math.round of a small negative yields -0, which
@@ -844,100 +953,86 @@
    * run past an edge; it shrinks to 6px only when the full name
    * is wider than the field itself, and truncates with "..."
    * only as a last resort after that. */
+  /* V184 NAMEPLATE: anchored to the unit. The plate sits
+   * directly under the sprite feet (sy is tile top + 8, feet
+   * at sy + 6, plate top at sy + 6), centered on the unit
+   * tile x. De-collision may nudge at most 11px down or up
+   * and 10px sideways, never across the board, and a leader
+   * tick points back to the feet when nudged. Width is
+   * clamped to 66 field px: 7px font, then 6px, then
+   * truncate with dots, so a long name never spans the
+   * field. Round line joins and a 2px outline kill the
+   * miter drip spikes the old 3px stroke threw below text.
+   * A side tick (blue party, red foe) marks ownership. */
   function drawUnitLabel(ctx, unit, sx, sy, placed) {
     ctx.save();
     var label = String(unit.name || 'Unit');
-    ctx.font = 'bold 7px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2;
     ctx.strokeStyle = '#101010';
-    if (ctx.measureText(label).width > SCREEN_W - 4) {
-      ctx.font = 'bold 6px monospace';
+    var maxW = 56; /* V185: plate max 60 field px, was 74 */
+    ctx.font = 'bold 7px monospace';
+    if (ctx.measureText(label).width > maxW) { ctx.font = 'bold 6px monospace'; }
+    if (ctx.measureText(label).width > maxW) { ctx.font = 'bold 5px monospace'; }
+    if (ctx.measureText(label).width > maxW) {
+      while (label.length > 1 && ctx.measureText(label + '...').width > maxW) {
+        label = label.slice(0, -1);
+      }
+      label = label + '...';
     }
-    while (label.length > 1 && ctx.measureText(label + '...').width > SCREEN_W - 4) {
-      label = label.slice(0, -1);
-    }
-    if (ctx.measureText(label).width > SCREEN_W - 4) { label = label + '...'; }
     var labelW = ctx.measureText(label).width;
-    var lx = sx;
-    if (lx - labelW / 2 < 2) { lx = 2 + labelW / 2; }
-    if (lx + labelW / 2 > SCREEN_W - 2) { lx = SCREEN_W - 2 - labelW / 2; }
-    /* V35 FIX B3: labels de-collide. Units on adjacent tiles share
-     * nearly the same screen spot, so their labels used to stack on
-     * one line. When the caller passes the placed-label list, this
-     * label shifts down in 13px steps until it clears every placed
-     * label, up to three steps and never past baseline y 146, so it
-     * can never slide under the menu strip. If no down step clears
-     * it, two steps up are tried instead.
-     * V58 BATCH 4: the B3 steps (11px, threshold 10) still left
-     * stacked labels touching, because a 7px bold label with a 3px
-     * outline spans about 10px, and the base offset (sy+14) put the
-     * label top on the sprite's own feet (sprite bottom sy+6).
-     * The base is now sy+18, the step is 13px and the clash
-     * threshold is 12, so stacked labels keep a clear gap and no
-     * label sits on a sprite. */
-    /* V155 LABEL DE-COLLISION: the old vertical-only shifts ran
-     * out in a dense cluster (long Saltwake names on adjacent iso
-     * tiles, baseline cap 146 killing the down steps), so two
-     * labels fell back onto one line and the target crosshair,
-     * drawn after labels, sat on top of a name. The label now
-     * searches a small candidate grid (vertical steps x sideways
-     * slides), scoring overlap against every placed label and
-     * every seeded target-marker box, and takes the clearest
-     * spot nearest its unit. Baseline cap 146 and the pinned
-     * alphabetic baseline are unchanged. A dark pill behind the
-     * text (FFTA style) keeps clustered names readable; the
-     * pill width is what de-collision measures. Paint only. */
-    var dy = 0;
-    var lxFinal = lx;
-    var halfW = labelW / 2 + 3;
+    var halfW = labelW / 2 + 2;
+    var anchorX = sx;
+    var anchorY = sy + 15;
+    var lxFinal = anchorX;
+    var baseY = anchorY;
     if (placed) {
-      var dys = [0, 13, 26, 39, -13, -26, -39];
-      var dxs = [0, -16, 16, -32, 32, -48, 48, -64, 64];
+      var dys = [0, 11, -11];
+      var dxs = [0, -10, 10];
       var bestScore = null;
       for (var yi = 0; yi < dys.length; yi++) {
-        var tryY = sy + 18 + dys[yi];
-        if (tryY > 146 || tryY < 12) { continue; }
+        var tryY = anchorY + dys[yi];
+        if (tryY > 143 || tryY < 46) { continue; }
         for (var xi = 0; xi < dxs.length; xi++) {
-          var tryX = lx + dxs[xi];
-          if (tryX - halfW < 2) { tryX = 2 + halfW; }
-          if (tryX + halfW > SCREEN_W - 2) { tryX = SCREEN_W - 2 - halfW; }
-          var score = Math.abs(dys[yi]) * 1.2 + Math.abs(tryX - lx) * 0.6 +
-            (dys[yi] < 0 ? 6 : 0);
+          var tryX = anchorX + dxs[xi];
+          if (tryX - halfW < 28) { tryX = 28 + halfW; }
+          if (tryX + halfW > 228) { tryX = 228 - halfW; }
+          var score = Math.abs(dys[yi]) * 2 + Math.abs(tryX - anchorX) * 1.5 +
+            (dys[yi] > 0 ? 8 : 0); /* V185: prefer up onto own tile, not down into neighbor */
           for (var pi = 0; pi < placed.length; pi++) {
             var q = placed[pi];
             var xo = Math.min(tryX + halfW, q.x1) - Math.max(tryX - halfW, q.x0);
-            var yo = 12 - Math.abs(tryY - q.y);
+            var yo = (q.y0 !== undefined)
+              ? Math.min(tryY + 2, q.y1) - Math.max(tryY - 9, q.y0)
+              : 11 - Math.abs(tryY - q.y);
             if (xo > 0 && yo > 0) { score += xo * yo * 10; }
           }
           if (bestScore === null || score < bestScore) {
-            bestScore = score; dy = dys[yi]; lxFinal = tryX;
+            bestScore = score; baseY = tryY; lxFinal = tryX;
           }
         }
       }
-      placed.push({ x0: lxFinal - halfW, x1: lxFinal + halfW, y: sy + 18 + dy });
+      placed.push({ x0: lxFinal - halfW, x1: lxFinal + halfW, y: baseY });
     }
-    /* F1 FIX (v79): the baseline is alphabetic now, so clamp the
-     * final baseline to 146 so a bottom-row label can never slide
-     * under the bottom strip. Record the clamped value in the
-     * placed entry so later labels de-collide against it. */
-    var baseY = sy + 18 + dy;
-    if (baseY > 146) {
-      baseY = 146;
-      if (placed && placed.length) { placed[placed.length - 1].y = baseY; }
+    if (baseY > 143) { baseY = 143; }
+    if (lxFinal - halfW < 28) { lxFinal = 28 + halfW; }
+    if (lxFinal + halfW > 228) { lxFinal = 228 - halfW; }
+    /* Leader tick back to the feet when nudged off anchor. */
+    if (Math.abs(lxFinal - anchorX) > 2 || Math.abs(baseY - anchorY) > 2) {
+      ctx.strokeStyle = 'rgba(8,10,18,0.65)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(lxFinal, baseY - 10);
+      ctx.lineTo(sx, sy + 6);
+      ctx.stroke();
     }
-    /* V155: dark pill backing so clustered labels separate. */
-    ctx.fillStyle = 'rgba(8,10,18,0.62)';
+    ctx.fillStyle = 'rgba(8,10,18,0.78)';
     ctx.fillRect(lxFinal - halfW, baseY - 9, halfW * 2, 11);
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.fillRect(lxFinal - halfW, baseY - 9, halfW * 2, 1);
+    ctx.fillStyle = unit.side === 'player' ? '#3a7ae8' : '#e84a3a';
+    ctx.fillRect(lxFinal - halfW, baseY - 9, halfW * 2, 2);
     ctx.strokeText(label, lxFinal, baseY);
-    /* V131 FIX 3: the name label carries the unit's category identity
-     * color now (Bondkin blue, Wildlife green, Mankind gold,
-     * Thirteen red, angel/Hidden white), same code as the dialogue
-     * speaker names. The dark outline stays, so the label still
-     * reads on any tile. */
     ctx.fillStyle = identityUnitColor(unit);
     ctx.fillText(label, lxFinal, baseY);
     ctx.restore();
@@ -1376,6 +1471,12 @@
       atk: def.atk || 7,
       def: def.def || 2,
       move: def.move || 4,
+      /* V180 JUMP: base 1, nimble 2, heavy 1. Stairs (diff 1)
+       * work for everyone; diff-2 cliffs need nimble Jump or
+       * Jump Boots +2, diff-3 perches need the boots. */
+      jump: (def.jump != null ? def.jump :
+        (def.bloodline === 'harefolk' || def.name === 'Puk' || def.name === 'Marnie' || def.name === 'Maren Saltwright') ? 2 : 1) +
+        (def.jumpBonus || (def.jumpBoots ? 2 : 0)),
       pathPoints: (def.pathPoints !== undefined) ? def.pathPoints : 4,
       status: def.status || null,
       alive: true,
@@ -1770,6 +1871,9 @@
       roster = makeFirstGridRoster(cfg);
       units = [roster.wildlife, roster.bondkin].concat(roster.foes);
     }
+    var battleMap = pickBattleMap(cfg);
+    currentHeights = battleMap.heights.map(function(r){return r.split('').map(Number);});
+    units.forEach(function(u){ var pp = tileToScreen(u.x, u.y); u.px = pp.x; u.py = pp.y; });
     var mapImgName = gridMapImage(cfg);
     var themeName = mapThemeOf({ mapImage: mapImgName });
     var b = {
@@ -1795,7 +1899,10 @@
       weather: (cfg && cfg.weather) || 'none',
       mapImage: mapImgName,
       mapTheme: themeName,
-      terrain: buildTerrain(themeName),
+      terrain: buildTerrain(battleMap.theme || themeName),
+      battleMap: battleMap,
+      heights: currentHeights,
+      lawless: !!battleMap.lawless,
       mapImg: null,
       message: '',
       notice: '',       /* V145 D1: refusal line, drawn over menu desc until next input */
@@ -1948,6 +2055,8 @@
         var ny = n.y + s[1];
         if (nx < 0 || ny < 0 || nx >= GRID_N || ny >= GRID_N) { return; }
         if (seen[key(nx, ny)]) { return; }
+        if (blockedAt(b, nx, ny)) { return; }
+        if (Math.abs(heightAt(b, nx, ny) - heightAt(b, n.x, n.y)) > (unit.jump || 2)) { return; }
         seen[key(nx, ny)] = true;
         queue.push({ x: nx, y: ny, d: n.d + 1 });
       });
@@ -2124,6 +2233,10 @@
 
   function dealDamage(b, attacker, target, base, fxName, label) {
     var mult = facingMult(attacker, target);
+    /* V179 height advantage: +10% per level above, -10% below, cap 20%. */
+    var hDiff = heightAt(b, attacker.x, attacker.y) - heightAt(b, target.x, target.y);
+    var hMult = 1 + Math.max(-2, Math.min(2, hDiff)) * 0.10;
+    mult = mult * hMult;
     var dmg = Math.max(1, Math.round((base + rand(4) - target.def) * mult));
     /* V58 S1 SOLO TRIAL: Maren pulls her blows against a lone
      * defender. Trial Battle 1 is ward-built to last exactly 4
@@ -2169,7 +2282,8 @@
     /* V12: damage numbers are bigger and sit on a dark plate (drawn
      * in drawBottomScreen), so they read against any sky or field. */
     addFloat(b, target, '-' + dmg, '#ffffff', (dmg >= 12 || mult >= 2) ? 16 : 14);
-    if (mult > 1) { addFloat(b, target, facingLabel(mult), '#ffe98a', 9, 13); }
+    if (facingMult(attacker, target) > 1) { addFloat(b, target, facingLabel(facingMult(attacker, target)), '#ffe98a', 9, 13); }
+    if (hDiff !== 0) { addFloat(b, target, (hDiff > 0 ? 'High +' : 'Low ') + Math.abs(Math.max(-2, Math.min(2, hDiff)) * 10) + '%', '#a8e8ff', 8, 22); }
     /* V12: the facing call stays on the field as a float, so the log
      * line stays short enough to fit its one-line slot. */
     log(b, (label || attacker.name + ' attacks') + ': ' + target.name + ' takes ' + dmg + ' damage.');
@@ -2211,6 +2325,10 @@
     addRing(b, kp.x, kp.y + 2, '#ff5a4a', 26, 500);
     addFloat(b, unit, 'KO', '#ff5a4a', 12, 26);
     log(b, unit.name + ' is knocked out.');
+    if (b.lawless && unit.side === 'player') {
+      unit.lawlessKO = true;
+      log(b, 'LAWLESS: revive ' + unit.name + ' before battle end or lose them forever.');
+    }
   }
 
   function checkEnd(b) {
@@ -2461,6 +2579,11 @@
         disabled: unit.hasActed || !canCombo,
         reason: unit.hasActed ? 'Already acted this turn.' : (unit.kind !== 'Bondkin' ? 'Combo is Bondkin only.' : 'Combo needs ' + COMBO_PP_COST + ' PP.'),
         run: function () { startCombo(b, unit); } },
+      { label: b.lawless ? 'Flee (lawless)' : 'Flee',
+        desc: b.lawless ? 'Lawless Jagd: no judge, no laws, cannot flee.' : 'Leave this battle.',
+        disabled: !!b.lawless || !!(b.cfg && b.cfg.trialBattle),
+        reason: b.lawless ? 'Lawless Jagd: cannot flee.' : 'Cannot flee this battle.',
+        run: function () { finishBattle(b, 'fled'); } },
       { label: 'Wait', desc: 'End this turn now.', run: function () { endActiveTurn(b, true); } }
     ]);
   }
@@ -2512,8 +2635,14 @@
       for (var y = 0; y < GRID_N; y++) {
         if (manhattan(unit.x, unit.y, x, y) > pending.range) { continue; }
         var t = unitAt(b, x, y);
+        if (!t && pending.kind === 'cure') {
+          for (var ui = 0; ui < b.units.length; ui++) {
+            var uu = b.units[ui];
+            if (!uu.alive && uu.side === 'player' && uu.x === x && uu.y === y) { t = uu; break; }
+          }
+        }
         if (pending.kind === 'cure') {
-          if (t && t.side === 'player' && t.alive) { b.targetTiles.push({ x: x, y: y }); }
+          if (t && t.side === 'player' && (t.alive || pending.kind === 'cure')) { b.targetTiles.push({ x: x, y: y }); }
         } else {
           if (t && t.side === 'enemy' && t.alive) { b.targetTiles.push({ x: x, y: y }); }
         }
@@ -2533,7 +2662,7 @@
       refuse(b, 'No target in range for ' + pending.name + '.');
       return;
     }
-    log(b, pending.name + ': pick a red tile. B cancels.');
+    log(b, pending.name + (pending.kind === 'cure' ? ': pick an ally to heal or revive. B cancels.' : ': pick a red tile. B cancels.'));
   }
 
   function startCombo(b, unit) {
@@ -2619,13 +2748,28 @@
   }
 
   function findPath(b, unit, tx, ty) {
-    /* Straight Manhattan path, step by step. Good enough for a 6x6 field. */
-    var path = [];
-    var cx = unit.x, cy = unit.y;
-    while (cx !== tx || cy !== ty) {
-      if (cx < tx) { cx++; } else if (cx > tx) { cx--; }
-      else if (cy < ty) { cy++; } else if (cy > ty) { cy--; }
-      path.push({ x: cx, y: cy });
+    /* V179 BFS path honoring Jump gate and blocked props. */
+    var seen = {}, parent = {}, queue = [{x:unit.x,y:unit.y,d:0}];
+    seen[key(unit.x,unit.y)] = true;
+    while (queue.length) {
+      var n = queue.shift();
+      if (n.x === tx && n.y === ty) break;
+      if (n.d >= unit.move) continue;
+      var dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      for (var i=0;i<dirs.length;i++) {
+        var nx=n.x+dirs[i][0], ny=n.y+dirs[i][1];
+        if(nx<0||ny<0||nx>=GRID_N||ny>=GRID_N||seen[key(nx,ny)]) continue;
+        if(blockedAt(b,nx,ny)) continue;
+        if(Math.abs(heightAt(b,nx,ny)-heightAt(b,n.x,n.y)) > (unit.jump||2)) continue;
+        seen[key(nx,ny)]=true; parent[key(nx,ny)]=n;
+        queue.push({x:nx,y:ny,d:n.d+1});
+      }
+    }
+    if (!seen[key(tx,ty)]) return [];
+    var path=[], cx=tx, cy=ty;
+    while (!(cx===unit.x && cy===unit.y)) {
+      path.unshift({x:cx,y:cy});
+      var par=parent[key(cx,cy)]; if(!par) break; cx=par.x; cy=par.y;
     }
     return path;
   }
@@ -2656,6 +2800,13 @@
     b.phase = 'anim';
     b.targetTiles = [];
     unit.mp -= pending.cost;
+    if (!target.alive) {
+      target.alive = true; target.hp = Math.min(target.maxHp, pending.power);
+      target.dispHp = target.hp; target.dispHpGhost = target.hp;
+      target.fading = false; target.fainting = false; target.lawlessKO = false; target.pose = POSE.IDLE;
+      log(b, target.name + ' is revived. Lawless death avoided.');
+      addFloat(b, target, 'REVIVED', '#3ae84a', 11);
+    }
     unit.pose = POSE.CAST;
     await sleepScaled(b, 300);
     healUnit(b, unit, target, pending.power, pending.fx);
@@ -2743,16 +2894,18 @@
       var step = null;
       var stepD = best;
       tiles.forEach(function (t) {
-        var d = manhattan(t.x, t.y, nearest.x, nearest.y);
+        var d = manhattan(t.x, t.y, nearest.x, nearest.y) - heightAt(b,t.x,t.y)*0.2;
         if (d < stepD) { stepD = d; step = t; }
       });
       if (step) {
         unit.pose = POSE.WALK;
-        /* V12: the foe glides to its tile, same as the player units. */
-        faceToward(unit, step.x, step.y);
-        unit.x = step.x; unit.y = step.y;
-        var p = tileToScreen(unit.x, unit.y);
-        await slideUnitTo(b, unit, p.x, p.y, 170, 'inOutCubic');
+        var epath = findPath(b, unit, step.x, step.y);
+        for (var epi=0; epi<epath.length; epi++) {
+          faceToward(unit, epath[epi].x, epath[epi].y);
+          unit.x = epath[epi].x; unit.y = epath[epi].y;
+          var p = tileToScreen(unit.x, unit.y);
+          await slideUnitTo(b, unit, p.x, p.y, 170, 'inOutCubic');
+        }
         unit.pose = POSE.IDLE;
         if (manhattan(unit.x, unit.y, nearest.x, nearest.y) <= 1) {
           await slideAttack(b, unit, nearest, unit.atk + 4, 'fx_slash', unit.name + ' attacks');
@@ -2906,6 +3059,15 @@
      * The speed button sits in the y 17-28 gap between the strip
      * and the first row highlight, clear of both. */
     drawText(ctx, 'UNIT TURN LIST', 6, 27, '#ffe98a', true, 10);
+    /* V185 PHASE WORD: DAY/DUSK/NIGHT/DAWN painted, not just
+     * tint. Same formula as overworld realmPhase, read from
+     * exported state, guarded for standalone grid. */
+    try {
+      var rd185 = (root.FED13 && root.FED13.overworld && root.FED13.overworld.state)
+        ? (root.FED13.overworld.state.realmDay || 1) : 1;
+      var ph185 = ['DAY', 'DUSK', 'NIGHT', 'DAWN'][(((rd185 - 1) % 4) + 4) % 4];
+      drawText(ctx, ph185, 104, 27, '#a8c8e8', true, 9);
+    } catch (e185) {}
     drawText(ctx, 'Round ' + b.round, 150, 27, '#ffffff', false, 9);
     drawSpeedButton(b, ctx, now);
 
@@ -3060,12 +3222,42 @@
         drawUnitToken(ctx, a, 36, 156, 0);
       }
       ctx.restore();
-      drawText(ctx, a.name + (a.level ? '  Lv ' + a.level : ''), 72, 140, '#ffffff', true, 11);
-      drawText(ctx, a.kind + (a.job ? ' - ' + a.job : ''), 72, 152, '#a8c8e8', false, 9);
+      /* V184 detail clamp: long names shrink then truncate
+       * inside the panel (x 72 to 250), never run off the
+       * box or into the H tag. Full name stays in the turn
+       * list clamp and the field plate clamp. */
+      var detName = a.name + (a.level ? '  Lv ' + a.level : '');
+      var detSize = 11;
+      ctx.font = 'bold ' + detSize + 'px monospace';
+      while (detSize > 8 && ctx.measureText(detName).width > 176) {
+        detSize--;
+        ctx.font = 'bold ' + detSize + 'px monospace';
+      }
+      var detCut = false;
+      while (detName.length > 1 && ctx.measureText(detName + '...').width > 176) {
+        detName = detName.slice(0, -1); detCut = true;
+      }
+      if (detCut) { detName = detName + '...'; }
+      drawText(ctx, detName, 72, 140, '#ffffff', true, detSize);
+      var detKind = a.kind + (a.job ? ' - ' + a.job : '');
+      ctx.font = '9px monospace';
+      var kindCut = false;
+      while (detKind.length > 1 && ctx.measureText(detKind + '...').width > 128) {
+        detKind = detKind.slice(0, -1); kindCut = true;
+      }
+      if (kindCut) { detKind = detKind + '...'; }
+      drawText(ctx, detKind, 72, 152, '#a8c8e8', false, 9);
       drawText(ctx, 'HP ' + Math.max(0, a.hp) + '/' + a.maxHp, 72, 164, '#ffffff', false, 9);
       drawHpBar(ctx, 120, 158, 100, Math.max(0, Math.round(dispHp(a))), a.maxHp, Math.max(0, Math.round(dispHpGhost(a))));
       drawText(ctx, 'MP ' + a.mp + '/' + a.mpMax, 72, 176, '#8ac8ff', false, 9);
       drawText(ctx, 'SPD ' + a.speed + '  ATK ' + a.atk + '  PP ' + a.pathPoints, 120, 176, '#ffffff', false, 9);
+      drawText(ctx, 'MOV ' + a.move + ' JMP ' + (a.jump||2) + ' WT ' + Math.max(1, 20 - a.speed) + ' JP ' + (a.pathPoints*10) + ' Exp ' + ((a.level||1)*10), 72, 186, '#ffe98a', false, 8);
+      /* V183: map name already plates the field screen; here it
+       * overprinted kind/job on the same baseline. Keep only the
+       * tactical H + terrain, right side clear of kind/job. */
+      var hTag = 'H' + heightAt(b, a.x, a.y) + ' ' + ((b.terrain[a.y] || [])[a.x] || '');
+      ctx.font = 'bold 7px monospace';
+      drawText(ctx, hTag, Math.max(206, 250 - ctx.measureText(hTag).width), 152, b.lawless ? '#ff6a5a' : '#a8c8e8', true, 7);
       if (a.status) { drawText(ctx, 'Status: ' + a.status, 72, 186, '#e8a8ff', true, 9); }
     } else {
       /* V11: during the start overlay the top screen echoes the big
@@ -3100,7 +3292,7 @@
         }
         drawCentered(ctx, 'DEPLOY YOUR UNITS', 128, 134, '#ffe98a', true, 11);
         drawCentered(ctx, depP + ' of yours against ' + depF + (depF === 1 ? ' foe' : ' foes'), 128, 150, '#ffffff', false, 8);
-        drawCentered(ctx, 'Tap a unit, then a bright tile.', 128, 162, '#ffffff', false, 8);
+        drawCentered(ctx, 'Tap a unit, then a bright green tile.', 128, 162, '#ffffff', false, 8);
         drawCentered(ctx, 'Press Start when ready.', 128, 174, '#a8c8e8', false, 8);
       } else {
         drawText(ctx, 'No active unit.', 8, 140, '#a8a8c8', false, 8);
@@ -3251,16 +3443,16 @@
           else { kind = 'quay'; }
         } else if (theme === 'forest') {
           if (TERRAIN_PATH_FOREST[key(x, y)]) { kind = 'dirt'; }
-          else if (h % 8 === 0) { kind = 'mushroom'; }
-          else if (h % 8 === 3) { kind = 'stone'; }
+          else if (h % 13 === 0) { kind = 'mushroom'; }
+          else if (h % 11 === 3) { kind = 'stone'; }
           else { kind = 'moss'; }
         } else {
           /* V12: more non-grass tiles, so the field is not a near
            * uniform green: dirt clearing plus path, stone and flower
            * both more common than in v11. */
           if (TERRAIN_PATH_GRASS[key(x, y)] || TERRAIN_CLEARING_GRASS[key(x, y)]) { kind = 'dirt'; }
-          else if (h % 5 === 0) { kind = 'stone'; }
-          else if (h % 7 === 0) { kind = 'flower'; }
+          else if (h % 11 === 0) { kind = 'stone'; }
+          else if (h % 13 === 0) { kind = 'flower'; }
           else { kind = 'grass'; }
         }
         row.push(kind);
@@ -3270,24 +3462,52 @@
     return t;
   }
 
-  function terrainBase(kind, x, y) {
+  /* V184 MAP IDENTITY: tile tops come from the map palette in
+   * BATTLE_MAPS (top/cliff/accent), not one green for every map.
+   * Snow reads white and blue, umbral purple and black, canyon
+   * brown and tan, lava dark red, library indigo. Green tops
+   * only where the map top is green. Terrain kind still varies
+   * the tile inside the palette: path, stone, water, plank. */
+  function mapPalette(m) {
+    m = m || {};
+    var top = m.top || '#4da344';
+    var cliff = m.cliff || '#3a4a3a';
+    var accent = m.accent || '#e8c838';
+    var idf = (m.id || '') + ' ' + (m.feature || '');
+    var path = mixHex(top, cliff, 0.42);
+    if (/canyon|kopje|goldmane|wheat|ember|foundry|gearford/.test(idf)) { path = mixHex(top, '#7a4a26', 0.35); }
+    if (/frostbite|frozen|whitehollow|snow/.test(idf)) { path = mixHex(top, '#9fc8e8', 0.32); }
+    if (/umbral|obsidian|gravewick|library|books|mushroom|doors|chess/.test(idf)) { path = mixHex(top, accent, 0.16); }
+    var tr = parseInt(top.slice(1, 3), 16), tg = parseInt(top.slice(3, 5), 16), tb = parseInt(top.slice(5, 7), 16);
+    return {
+      top: top, cliff: cliff, accent: accent, path: path,
+      stone: mixHex(top, '#8b8b99', /frostbite|frozen|whitehollow|snow/.test(idf) ? 0.3 : 0.55),
+      water: mixHex(top, '#2f6fb8', 0.55),
+      plank: mixHex(top, '#9c7740', 0.6),
+      quay: mixHex(top, '#7c7c89', 0.45),
+      green: tg > tr && tg >= tb,
+      snow: /frostbite|frozen|whitehollow|snow/.test(idf),
+      dark: /umbral|obsidian|gravewick|library|books|ember-caldera/.test(idf),
+      lava: /ember|caldera|quarry/.test(idf),
+      canyon: /canyon|kopje|goldmane/.test(idf)
+    };
+  }
+
+  function terrainBase(kind, x, y, pal, hh) {
     var shade = (x + y) % 2 === 0;
-    var h = terrainHash(x, y);
-    /* V11: grass and moss vary across three close greens by hash, so
-     * the field reads as varied ground instead of a flat checker.
-     * V12: the spread is wider, a dark green and a yellow green join
-     * the mix, and dirt, stone, water, planks and cobbles each sit
-     * further from grass, so every terrain reads apart at a glance. */
-    if (kind === 'grass') { return ['#58b848', '#3f8f37', '#6fc455', '#7ac74f'][h % 4]; }
-    if (kind === 'dirt') { return ['#a8793f', '#96682f', '#b08248'][h % 3]; }
-    if (kind === 'stone') { return '#9a9aa5'; }
-    if (kind === 'flower') { return shade ? '#58b848' : '#3f8f37'; }
-    if (kind === 'moss') { return ['#3f7d38', '#2f6b2c', '#4a8a40', '#5a9a48'][h % 4]; }
-    if (kind === 'mushroom') { return shade ? '#3f7d38' : '#2f6b2c'; }
-    if (kind === 'water') { return '#2f6fc0'; }
-    if (kind === 'plank') { return shade ? '#9a7438' : '#8a6a33'; }
-    if (kind === 'quay') { return shade ? '#8a8a96' : '#7d7d88'; }
-    return '#58b848';
+    pal = pal || mapPalette(null);
+    var base;
+    if (kind === 'water') { base = pal.water; }
+    else if (kind === 'plank') { base = pal.plank; }
+    else if (kind === 'quay') { base = pal.quay; }
+    else if (kind === 'stone') { base = pal.stone; }
+    else if (kind === 'dirt') { base = pal.path; }
+    else { base = pal.top; }
+    /* Checker pair plus a height lift: higher ground reads
+     * lighter, so height 0 to 3 separates even before the
+     * riser faces and height digits are read. */
+    var f = (pal.snow ? (shade ? 1.02 : 0.97) : (shade ? 1.05 : 0.93)) * (1 + (hh || 0) * 0.05);
+    return shadeColor(base, f);
   }
 
   function diamondPath(ctx, x, y) {
@@ -3301,47 +3521,43 @@
     return p;
   }
 
-  function drawTerrainTile(ctx, x, y, kind, now) {
+  function drawTerrainTile(ctx, x, y, kind, now, pal, hh) {
+    pal = pal || mapPalette(null);
     var p = diamondPath(ctx, x, y);
-    ctx.fillStyle = terrainBase(kind, x, y);
+    ctx.fillStyle = terrainBase(kind, x, y, pal, hh);
     ctx.fill();
     var h = terrainHash(x, y);
     ctx.save();
     ctx.clip();
-    /* Faceted depth: light north face, shaded south face. */
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    /* V182: inset panel, soft material clusters, bevel. Clean, not grain. */
     ctx.beginPath();
-    ctx.moveTo(p.x - TILE_W / 2, p.y + TILE_H / 2);
-    ctx.lineTo(p.x, p.y);
-    ctx.lineTo(p.x + TILE_W / 2, p.y + TILE_H / 2);
-    ctx.lineTo(p.x, p.y + TILE_H / 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.moveTo(p.x, p.y + 2); ctx.lineTo(p.x + 11, p.y + 8); ctx.lineTo(p.x, p.y + 14); ctx.lineTo(p.x - 11, p.y + 8); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(p.x - TILE_W / 2, p.y + TILE_H / 2);
-    ctx.lineTo(p.x, p.y + TILE_H);
-    ctx.lineTo(p.x + TILE_W / 2, p.y + TILE_H / 2);
-    ctx.lineTo(p.x, p.y + TILE_H / 2);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(p.x - 11, p.y + 8); ctx.lineTo(p.x, p.y + 14); ctx.lineTo(p.x + 11, p.y + 8); ctx.lineTo(p.x + 11, p.y + 10); ctx.lineTo(p.x, p.y + 16); ctx.lineTo(p.x - 11, p.y + 10); ctx.closePath();
+    ctx.fillStyle = pal.snow ? 'rgba(90,130,170,0.1)' : 'rgba(0,0,0,0.13)'; ctx.fill();
+    for (var sp = 0; sp < 4; sp++) {
+      var sx = p.x - 8 + ((h * (sp + 3) + sp * 7) % 17);
+      var sy = p.y + 5 + ((h + sp * 5) % 7);
+      ctx.fillStyle = sp % 2 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.12)';
+      ctx.beginPath(); ctx.ellipse(sx, sy, 3, 1, 0, 0, Math.PI * 2); ctx.fill();
+    }
     /* Per-kind detail, placed by the tile hash so it never moves. */
-    if (kind === 'grass' || kind === 'moss') {
-      ctx.strokeStyle = kind === 'grass' ? 'rgba(20,90,20,0.55)' : 'rgba(10,50,15,0.6)';
+    if (pal.lava && h % 2 === 0) {
+      ctx.strokeStyle = pal.accent; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(p.x - 7, p.y + 9); ctx.lineTo(p.x - 2, p.y + 7); ctx.lineTo(p.x + 3, p.y + 10); ctx.lineTo(p.x + 8, p.y + 8); ctx.stroke();
+    } else if ((kind === 'grass' || kind === 'moss') && h % 3 === 0) {
+      /* V181: one clean tuft on a third of tiles, not three strokes
+       * on every tile. */
+      ctx.strokeStyle = pal.green ? 'rgba(20,80,24,0.5)' : (pal.snow ? 'rgba(120,170,210,0.55)' : 'rgba(0,0,0,0.35)');
       ctx.lineWidth = 1;
-      var bx = p.x - 6 + (h % 9);
-      var by = p.y + 5 + (h % 5);
+      var bx = p.x - 2 + (h % 5);
+      var by = p.y + 9;
       ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - 1, by - 3); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(bx + 4, by + 1); ctx.lineTo(bx + 5, by - 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(bx + 8, by); ctx.lineTo(bx + 9, by - 3); ctx.stroke();
-    } else if (kind === 'dirt') {
-      ctx.fillStyle = 'rgba(60,35,10,0.5)';
-      ctx.fillRect(p.x - 7 + (h % 6), p.y + 6, 2, 2);
-      ctx.fillRect(p.x + 2 + (h % 5), p.y + 9, 2, 2);
-      ctx.fillRect(p.x - 1, p.y + 4 + (h % 4), 2, 2);
-      ctx.strokeStyle = 'rgba(120,80,35,0.6)';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(p.x - 8, p.y + 10); ctx.lineTo(p.x + 6, p.y + 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx + 3, by); ctx.lineTo(bx + 4, by - 3); ctx.stroke();
+    } else if (kind === 'dirt' && h % 2 === 0) {
+      ctx.fillStyle = 'rgba(84,54,22,0.35)';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 8, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
     } else if (kind === 'stone') {
       ctx.strokeStyle = 'rgba(40,40,48,0.7)';
       ctx.lineWidth = 1;
@@ -3350,11 +3566,11 @@
       ctx.lineTo(p.x - 1, p.y + 9);
       ctx.lineTo(p.x + 5, p.y + 6);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      ctx.fillRect(p.x - 5, p.y + 4, 3, 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(p.x - 5, p.y + 4, 4, 2);
     } else if (kind === 'flower') {
-      var petal = (h % 2 === 0) ? '#ff7ab8' : '#ffd23a';
-      ctx.strokeStyle = '#2a6a2a';
+      var petal = (h % 2 === 0) ? pal.accent : '#ffffff';
+      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(p.x - 2, p.y + 11); ctx.lineTo(p.x - 2, p.y + 6); ctx.stroke();
       ctx.fillStyle = petal;
@@ -3366,7 +3582,7 @@
     } else if (kind === 'mushroom') {
       ctx.fillStyle = '#e8e0c8';
       ctx.fillRect(p.x - 1, p.y + 7, 2, 4);
-      ctx.fillStyle = '#e84a3a';
+      ctx.fillStyle = pal.accent;
       ctx.beginPath(); ctx.arc(p.x, p.y + 7, 4, Math.PI, 0); ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(p.x - 2, p.y + 4, 1, 1);
@@ -3375,50 +3591,35 @@
       /* V11 water glint: the highlight arcs drift with the battle
        * clock, so the harbor edge shimmers instead of sitting flat. */
       var glint = Math.sin(((now || 0) / 350) + x * 1.3 + y) * 2;
-      ctx.strokeStyle = 'rgba(190,225,255,0.8)';
+      ctx.strokeStyle = 'rgba(200,230,255,0.65)';
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(p.x - 4 + glint, p.y + 7, 3, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-      ctx.beginPath(); ctx.arc(p.x + 5 - glint, p.y + 10, 3, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-      if (Math.sin(((now || 0) / 350) + x * 1.3 + y) > 0.7) {
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.fillRect(p.x + Math.round(glint), p.y + 5, 2, 2);
-      }
-      ctx.strokeStyle = 'rgba(20,60,120,0.5)';
-      ctx.beginPath(); ctx.moveTo(p.x - 9, p.y + 12); ctx.lineTo(p.x + 9, p.y + 12); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x + glint, p.y + 8, 4, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
     } else if (kind === 'plank') {
-      ctx.strokeStyle = 'rgba(60,42,18,0.7)';
+      ctx.strokeStyle = 'rgba(74,52,24,0.5)';
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(p.x - 11, p.y + 6); ctx.lineTo(p.x + 11, p.y + 6); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(p.x - 11, p.y + 11); ctx.lineTo(p.x + 11, p.y + 11); ctx.stroke();
-      ctx.fillStyle = 'rgba(40,28,10,0.8)';
-      ctx.fillRect(p.x - 8, p.y + 4, 1, 1);
-      ctx.fillRect(p.x + 7, p.y + 9, 1, 1);
+      ctx.beginPath(); ctx.moveTo(p.x - 11, p.y + 8); ctx.lineTo(p.x + 11, p.y + 8); ctx.stroke();
     } else if (kind === 'quay') {
-      ctx.strokeStyle = 'rgba(40,40,48,0.55)';
+      ctx.strokeStyle = 'rgba(52,52,62,0.35)';
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(p.x, p.y + 2); ctx.lineTo(p.x, p.y + 14); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(p.x - 12, p.y + 8); ctx.lineTo(p.x + 12, p.y + 8); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.18)';
-      ctx.fillRect(p.x - 6, p.y + 4, 3, 2);
     }
     ctx.restore();
-    /* Beveled tile edges: light on the north edges, dark on the south. */
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    /* V181: one thin dark edge line only. */
+    ctx.strokeStyle = 'rgba(0,0,0,0.22)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(p.x - TILE_W / 2, p.y + TILE_H / 2);
-    ctx.lineTo(p.x, p.y);
+    ctx.moveTo(p.x, p.y);
     ctx.lineTo(p.x + TILE_W / 2, p.y + TILE_H / 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(0,0,0,0.40)';
-    ctx.beginPath();
-    ctx.moveTo(p.x - TILE_W / 2, p.y + TILE_H / 2);
     ctx.lineTo(p.x, p.y + TILE_H);
-    ctx.lineTo(p.x + TILE_W / 2, p.y + TILE_H / 2);
+    ctx.lineTo(p.x - TILE_W / 2, p.y + TILE_H / 2);
+    ctx.closePath();
     ctx.stroke();
   }
 
-  function drawFieldBorder(ctx, theme) {
+  /* V184: shadow pass runs before tile tops, stroke pass
+   * after. The old single call drew a 30 percent black
+   * shadow fill over every tile top, turning snow grey. */
+  function drawFieldBorder(ctx, theme, mode) {
     var top = tileToScreen(0, 0);
     var right = tileToScreen(GRID_N - 1, 0);
     var bottom = tileToScreen(GRID_N - 1, GRID_N - 1);
@@ -3436,12 +3637,15 @@
       ctx.closePath();
     }
     /* Drop shadow under the field, so the field sits on the map. */
-    ctx.save();
-    ctx.translate(0, 3);
-    trace();
-    ctx.fillStyle = 'rgba(0,0,0,0.30)';
-    ctx.fill();
-    ctx.restore();
+    if (mode !== 'stroke') {
+      ctx.save();
+      ctx.translate(0, 3);
+      trace();
+      ctx.fillStyle = 'rgba(0,0,0,0.30)';
+      ctx.fill();
+      ctx.restore();
+    }
+    if (mode === 'shadow') { return; }
     /* Dark outer border, then a thin gold inner line. */
     var edge = theme === 'harbor' ? '#16242e' : (theme === 'forest' ? '#12240f' : '#1e3a1a');
     trace();
@@ -3471,6 +3675,311 @@
     }
   }
 
+
+  function shadeColor(hex, f) {
+    var n = parseInt(String(hex || '#888888').slice(1), 16);
+    var r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * f)));
+    var gg = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * f)));
+    var bb = Math.min(255, Math.max(0, Math.round((n & 255) * f)));
+    return 'rgb(' + r + ',' + gg + ',' + bb + ')';
+  }
+  /* V184 BACKDROP: one scene per map family from existing map
+   * data (id, feature, theme, top, cliff, accent). Snow gets
+   * white roofs and ground with pines, canyon gets mesa walls
+   * and no houses, umbral and library go dark, lava glows,
+   * forest is canopy, harbor is masts and water. Town maps
+   * keep the house row, tinted by the map palette. A landmark
+   * prop for the map feature sits in the center gap. */
+  function drawBattleBackdrop(ctx, b, now) {
+    var m = b.battleMap || {};
+    var feat = m.feature || '';
+    var idf = (m.id || '') + ' ' + feat;
+    var pal = mapPalette(m);
+    var top = pal.top, cliff = pal.cliff, accent = pal.accent;
+    var scene = 'town';
+    if (pal.snow) { scene = 'snow'; }
+    else if (pal.canyon) { scene = 'canyon'; }
+    else if (pal.lava) { scene = 'lava'; }
+    else if (/books|library/.test(idf)) { scene = 'library'; } /* V185: stacks, not town */
+    else if (pal.dark || b.lawless) { scene = 'dark'; }
+    else if (m.theme === 'harbor') { scene = 'harbor'; }
+    else if (/tree|mushroom|palm|falls|bamboo|forest/.test(idf) || m.theme === 'forest') { scene = 'forest'; }
+    /* Sky bands. */
+    var skyA, skyB, skyC;
+    if (scene === 'dark' || scene === 'lava' || scene === 'library') {
+      skyA = mixHex(cliff, '#07060f', 0.45); skyB = mixHex(top, cliff, 0.55); skyC = mixHex(top, '#000000', 0.25);
+    } else if (scene === 'snow') {
+      skyA = '#b8d8ee'; skyB = '#d8ecf8'; skyC = '#eef6fa';
+    } else if (scene === 'canyon') {
+      skyA = '#ecd9b8'; skyB = '#b9d2e4'; skyC = '#7fb2d9'; /* V185: blue top, warm horizon */
+    } else {
+      skyA = shadeColor(top, 0.55); skyB = shadeColor(top, 0.8); skyC = shadeColor(top, 1.05);
+    }
+    ctx.fillStyle = skyA; ctx.fillRect(0, 0, SCREEN_W, 192);
+    ctx.fillStyle = skyB; ctx.fillRect(0, 0, SCREEN_W, 74);
+    ctx.fillStyle = skyC; ctx.fillRect(0, 0, SCREEN_W, 42);
+    /* Sun or moon. */
+    if (b.lawless || scene === 'dark') {
+      ctx.fillStyle = b.lawless ? '#c83a3a' : '#d8d4e8';
+      ctx.beginPath(); ctx.arc(224, 30, b.lawless ? 13 : 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = skyB;
+      ctx.beginPath(); ctx.arc(219, 26, 9, 0, Math.PI * 2); ctx.fill();
+    } else if (scene !== 'lava') {
+      ctx.fillStyle = 'rgba(255,246,200,0.92)';
+      ctx.beginPath(); ctx.arc(228, 28, 9, 0, Math.PI * 2); ctx.fill();
+    }
+    if (scene === 'dark' || scene === 'lava') {
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      for (var sti = 0; sti < 26; sti++) {
+        ctx.fillRect((sti * 41 + 13) % 256, 6 + (sti * 17) % 44, 1, 1);
+      }
+    }
+    /* Distant ridge. */
+    ctx.fillStyle = scene === 'snow' ? '#dceef8' : shadeColor(cliff, scene === 'dark' ? 0.7 : 0.85);
+    ctx.beginPath(); ctx.moveTo(0, 72); ctx.lineTo(38, 44); ctx.lineTo(76, 68); ctx.lineTo(118, 40); ctx.lineTo(164, 66); ctx.lineTo(206, 42); ctx.lineTo(256, 70); ctx.lineTo(256, 96); ctx.lineTo(0, 96); ctx.closePath(); ctx.fill();
+
+    function house(r, i, wall, roof, win) {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(r[0] + 3, r[1] + r[3] - 2, r[2], 5);
+      ctx.fillStyle = wall; ctx.fillRect(r[0], r[1], r[2], r[3]);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(r[0] + r[2] - 7, r[1], 7, r[3]);
+      ctx.strokeStyle = 'rgba(40,30,20,0.3)'; ctx.lineWidth = 1;
+      for (var yy = r[1] + 9; yy < r[1] + r[3] - 4; yy += 9) { ctx.beginPath(); ctx.moveTo(r[0], yy); ctx.lineTo(r[0] + r[2], yy); ctx.stroke(); }
+      ctx.fillStyle = roof;
+      ctx.beginPath(); ctx.moveTo(r[0] - 4, r[1] + 2); ctx.lineTo(r[0] + r[2] / 2, r[1] - 13); ctx.lineTo(r[0] + r[2] + 4, r[1] + 2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath(); ctx.moveTo(r[0] + r[2] / 2, r[1] - 13); ctx.lineTo(r[0] + r[2] + 4, r[1] + 2); ctx.lineTo(r[0] + r[2] / 2, r[1] + 2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#3a2a1c'; ctx.fillRect(r[0] + r[2] / 2 - 4, r[1] + r[3] - 15, 8, 15);
+      ctx.fillStyle = win;
+      ctx.fillRect(r[0] + 5, r[1] + 10, 6, 7); ctx.fillRect(r[0] + r[2] - 13, r[1] + 10, 6, 7);
+      if (r[3] > 46) { ctx.fillRect(r[0] + 5, r[1] + 24, 6, 7); }
+      ctx.strokeStyle = 'rgba(30,22,16,0.55)';
+      ctx.strokeRect(r[0] + 5.5, r[1] + 10.5, 6, 7); ctx.strokeRect(r[0] + r[2] - 12.5, r[1] + 10.5, 6, 7);
+    }
+    function pine(x, y, sc, body, cap) {
+      ctx.fillStyle = '#4a3420'; ctx.fillRect(x - 1, y, 3, 8 * sc);
+      ctx.fillStyle = body;
+      ctx.beginPath(); ctx.moveTo(x - 9 * sc, y + 2); ctx.lineTo(x, y - 16 * sc); ctx.lineTo(x + 9 * sc, y + 2); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x - 7 * sc, y - 6 * sc); ctx.lineTo(x, y - 21 * sc); ctx.lineTo(x + 7 * sc, y - 6 * sc); ctx.closePath(); ctx.fill();
+      if (cap) {
+        ctx.fillStyle = cap;
+        ctx.beginPath(); ctx.moveTo(x - 4 * sc, y - 14 * sc); ctx.lineTo(x, y - 21 * sc); ctx.lineTo(x + 4 * sc, y - 14 * sc); ctx.closePath(); ctx.fill();
+      }
+    }
+    function canopy(x, y, r, body) {
+      ctx.fillStyle = '#4a3420'; ctx.fillRect(x - 2, y, 4, 16);
+      ctx.fillStyle = body;
+      ctx.beginPath(); ctx.arc(x, y - 4, r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x - r * 0.6, y + 2, r * 0.7, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + r * 0.6, y + 2, r * 0.7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.6, r * 0.38, 0, Math.PI * 2); ctx.fill();
+    }
+
+    var houses = [[-6, 34, 44, 42], [34, 24, 36, 52], [68, 36, 30, 40], [158, 32, 34, 44], [190, 22, 38, 54], [224, 36, 38, 40]];
+    if (scene === 'canyon') {
+      /* Mesa walls with strata, no houses. */
+      var mesas = [[-8, 30, 64, 62, 0.95], [52, 44, 52, 48, 0.8], [150, 38, 58, 54, 0.88], [202, 26, 62, 66, 1.0]];
+      mesas.forEach(function (r) {
+        ctx.fillStyle = shadeColor(mixHex(top, cliff, 0.35), r[4]);
+        ctx.beginPath();
+        ctx.moveTo(r[0] + 8, r[1]); ctx.lineTo(r[0] + r[2] - 8, r[1]); ctx.lineTo(r[0] + r[2], r[1] + r[3]); ctx.lineTo(r[0], r[1] + r[3]); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = shadeColor(top, 1.08 * r[4]); ctx.fillRect(r[0] + 8, r[1], r[2] - 16, 4);
+        ctx.strokeStyle = 'rgba(60,30,16,0.4)'; ctx.lineWidth = 1;
+        for (var sy2 = r[1] + 12; sy2 < r[1] + r[3] - 4; sy2 += 10) {
+          ctx.beginPath(); ctx.moveTo(r[0] + 3, sy2); ctx.lineTo(r[0] + r[2] - 3, sy2); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(r[0] + r[2] - 12, r[1] + 4, 9, r[3] - 4);
+      });
+      [[22, 88], [236, 90], [104, 78]].forEach(function (c) {
+        ctx.fillStyle = '#3a6a3a';
+        ctx.fillRect(c[0] - 2, c[1] - 14, 4, 14);
+        ctx.fillRect(c[0] - 7, c[1] - 10, 3, 6); ctx.fillRect(c[0] + 4, c[1] - 12, 3, 7);
+      });
+    } else if (scene === 'lava') {
+      [[-6, 36, 40, 56], [38, 26, 34, 66], [176, 30, 36, 62], [216, 40, 44, 52]].forEach(function (r, i) {
+        ctx.fillStyle = shadeColor(cliff, i % 2 ? 1.25 : 1.05);
+        ctx.beginPath();
+        ctx.moveTo(r[0] + 6, r[1]); ctx.lineTo(r[0] + r[2] - 6, r[1]); ctx.lineTo(r[0] + r[2], r[1] + r[3]); ctx.lineTo(r[0], r[1] + r[3]); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = accent; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(r[0] + 10, r[1] + 12); ctx.lineTo(r[0] + 16, r[1] + 30); ctx.lineTo(r[0] + 12, r[1] + 46); ctx.stroke();
+      });
+      ctx.fillStyle = accent;
+      for (var ei = 0; ei < 14; ei++) { ctx.fillRect((ei * 53 + 9) % 256, 20 + (ei * 29) % 70, 2, 2); }
+    } else if (scene === 'library') {
+      /* V185 LIBRARY STACKS: shelf towers with book spines and
+       * hanging lamps. No roofs, doors or windows. */
+      var spine185 = [accent, '#c83a3a', '#3a6fd8', '#3a9a4a', '#7a4a9a', '#d87a3a'];
+      houses.forEach(function (r, ti) {
+        ctx.fillStyle = '#3a2a1c'; ctx.fillRect(r[0], r[1] - 6, r[2], r[3] + 6);
+        ctx.fillStyle = '#241a30'; ctx.fillRect(r[0] + 3, r[1] - 3, r[2] - 6, r[3]);
+        for (var sh185 = 0; sh185 < 3; sh185++) {
+          var shelfY = r[1] + 2 + sh185 * 16;
+          var bx185 = r[0] + 5;
+          var bi185 = 0;
+          while (bx185 < r[0] + r[2] - 9) {
+            var bw185 = 4 + ((ti + sh185 + bi185) % 3);
+            var bh185 = 11 - ((ti + bi185) % 3);
+            ctx.fillStyle = spine185[(ti + sh185 * 2 + bi185) % spine185.length];
+            ctx.fillRect(bx185, shelfY + 12 - bh185, bw185, bh185);
+            ctx.fillStyle = 'rgba(255,255,255,0.7)';
+            ctx.fillRect(bx185 + 1, shelfY + 14 - bh185, bw185 - 2, 2);
+            bx185 += bw185 + 1; bi185++;
+          }
+          ctx.fillStyle = '#4a3420'; ctx.fillRect(r[0] + 3, shelfY + 12, r[2] - 6, 2);
+        }
+      });
+      [[52, 30], [204, 30]].forEach(function (lamp) {
+        ctx.strokeStyle = '#14101f'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(lamp[0], 16); ctx.lineTo(lamp[0], lamp[1] - 4); ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.arc(lamp[0], lamp[1], 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(232,200,56,0.25)';
+        ctx.beginPath(); ctx.arc(lamp[0], lamp[1], 7, 0, Math.PI * 2); ctx.fill();
+      });
+    } else if (scene === 'dark') {
+      houses.forEach(function (r, i) {
+        house(r, i, mixHex(top, '#100c1c', 0.55), mixHex(cliff, '#000000', 0.2), i % 2 ? accent : '#5a4a7a');
+      });
+      [[14, 86], [242, 88]].forEach(function (t) {
+        ctx.strokeStyle = '#0c0916'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(t[0], t[1] + 10); ctx.lineTo(t[0], t[1] - 12); ctx.stroke();
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(t[0], t[1] - 6); ctx.lineTo(t[0] - 8, t[1] - 14); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(t[0], t[1] - 9); ctx.lineTo(t[0] + 8, t[1] - 17); ctx.stroke();
+      });
+    } else if (scene === 'snow') {
+      houses.forEach(function (r, i) {
+        house(r, i, i % 2 ? '#e8e2d4' : '#dcd2bc', '#f4fafe', '#ffd98a');
+      });
+      pine(14, 84, 1.1, '#2a5a5e', '#ffffff'); pine(242, 86, 1.1, '#2a5a5e', '#ffffff');
+      pine(104, 72, 0.8, '#35686c', '#ffffff'); pine(152, 70, 0.8, '#35686c', '#ffffff');
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      for (var sni = 0; sni < 30; sni++) { ctx.fillRect((sni * 37 + 5) % 256, 8 + (sni * 23) % 80, 2, 2); }
+    } else if (scene === 'forest') {
+      var canA = pal.green ? shadeColor(top, 0.55) : mixHex(top, '#2e6a34', 0.5); /* V185 */
+      var canB = pal.green ? shadeColor(top, 0.72) : mixHex(top, '#357a3a', 0.5); /* V185 */
+      [[8, 62, 20], [44, 52, 24], [82, 64, 18], [174, 58, 22], [212, 50, 25], [246, 64, 19]].forEach(function (t, i) {
+        canopy(t[0], t[1], t[2], i % 2 ? canA : canB);
+      });
+      canopy(14, 86, 13, canB); canopy(242, 88, 13, canA);
+      if (/mushroom/.test(idf)) {
+        [[30, 92], [226, 94], [118, 84]].forEach(function (mm) {
+          ctx.fillStyle = '#e8e0c8'; ctx.fillRect(mm[0] - 2, mm[1] - 6, 4, 7);
+          ctx.fillStyle = accent;
+          ctx.beginPath(); ctx.arc(mm[0], mm[1] - 6, 8, Math.PI, 0); ctx.fill();
+        });
+      }
+    } else if (scene === 'harbor') {
+      houses.forEach(function (r, i) {
+        house(r, i, i % 2 ? '#ddd2ba' : '#cfc0a2', mixHex(accent, cliff, 0.35), '#ffe9a0');
+      });
+      [[52, 66], [204, 62]].forEach(function (ms) {
+        ctx.strokeStyle = '#4a3420'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(ms[0], ms[1] + 22); ctx.lineTo(ms[0], ms[1] - 24); ctx.stroke();
+        ctx.fillStyle = 'rgba(248,244,230,0.95)';
+        ctx.beginPath(); ctx.moveTo(ms[0] + 2, ms[1] - 22); ctx.lineTo(ms[0] + 16, ms[1] + 8); ctx.lineTo(ms[0] + 2, ms[1] + 8); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = accent; ctx.fillRect(ms[0] - 8, ms[1] + 20, 20, 5);
+      });
+      canopy(14, 86, 12, mixHex(top, '#2e6a34', 0.55)); canopy(242, 88, 12, mixHex(top, '#2e6a34', 0.55));
+    } else {
+      houses.forEach(function (r, i) {
+        var wall = mixHex(top, i % 2 ? '#e6d7b8' : '#d9c9a8', 0.72);
+        if (/gear|foundry|chess/.test(idf)) { wall = i % 2 ? '#b8bcc8' : '#a8aebc'; }
+        house(r, i, wall, accent, '#ffe9a0');
+      });
+      var shrub = pal.green ? '#2e6a34' : mixHex(top, '#2e6a34', 0.45);
+      canopy(14, 86, 13, shrub); canopy(242, 88, 13, shrub);
+      canopy(104, 70, 9, shrub); canopy(152, 68, 9, shrub);
+    }
+    /* Landmark for the map feature, center gap behind board. */
+    (function () {
+      var lx = 128, ly = 66;
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.beginPath(); ctx.ellipse(lx, ly + 4, 20, 4, 0, 0, Math.PI * 2); ctx.fill();
+      if (/crystal|portal/.test(feat)) {
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.moveTo(lx, ly - 34); ctx.lineTo(lx + 9, ly + 2); ctx.lineTo(lx - 9, ly + 2); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath(); ctx.moveTo(lx, ly - 34); ctx.lineTo(lx + 9, ly + 2); ctx.lineTo(lx, ly + 2); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = accent; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(lx, ly - 14, 16, 20, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (/gear/.test(feat)) {
+        ctx.fillStyle = mixHex(top, '#8a8a92', 0.4);
+        ctx.beginPath(); ctx.arc(lx, ly - 16, 17, 0, Math.PI * 2); ctx.fill();
+        for (var gi = 0; gi < 8; gi++) {
+          var ga = gi * Math.PI / 4;
+          ctx.fillRect(lx + Math.cos(ga) * 17 - 3, ly - 16 + Math.sin(ga) * 17 - 3, 6, 6);
+        }
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.arc(lx, ly - 16, 7, 0, Math.PI * 2); ctx.fill();
+      } else if (/books|library/.test(idf)) {
+        var spine = [accent, '#c83a3a', '#3a6fd8', '#3a9a4a', accent];
+        for (var bi = 0; bi < 5; bi++) {
+          ctx.fillStyle = spine[bi];
+          ctx.fillRect(lx - 18 + bi * 8, ly - 30 + (bi % 2) * 4, 7, 32 - (bi % 2) * 4);
+          ctx.fillStyle = 'rgba(255,255,255,0.7)';
+          ctx.fillRect(lx - 17 + bi * 8, ly - 26 + (bi % 2) * 4, 5, 2);
+        }
+      } else if (/doors|chess/.test(feat)) {
+        ctx.fillStyle = mixHex(cliff, '#000000', 0.15);
+        ctx.fillRect(lx - 16, ly - 34, 32, 36);
+        ctx.strokeStyle = accent; ctx.lineWidth = 2;
+        ctx.strokeRect(lx - 12.5, ly - 30.5, 25, 32);
+        ctx.beginPath(); ctx.moveTo(lx, ly - 30); ctx.lineTo(lx, ly + 2); ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.arc(lx - 4, ly - 14, 2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(lx + 4, ly - 14, 2, 0, Math.PI * 2); ctx.fill();
+      } else if (/tree|palm/.test(feat)) {
+        canopy(lx, ly - 8, 17, pal.green ? shadeColor(top, 0.9) : mixHex(top, '#2e6a34', 0.5));
+      } else if (/mushroom/.test(feat)) {
+        ctx.fillStyle = '#e8e0c8'; ctx.fillRect(lx - 4, ly - 16, 8, 18);
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.arc(lx, ly - 16, 18, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(lx - 10, ly - 26, 4, 4); ctx.fillRect(lx + 5, ly - 30, 4, 4); ctx.fillRect(lx - 2, ly - 21, 3, 3);
+      } else if (/bell|shrine|hall|cottage|mansion|snowhouse|roofs/.test(feat)) {
+        house([lx - 17, ly - 26, 34, 28], 0, scene === 'snow' ? '#ece4d2' : mixHex(top, '#e6d7b8', 0.65),
+          scene === 'snow' ? '#f4fafe' : accent, '#ffe9a0');
+        if (/bell/.test(feat)) {
+          ctx.fillStyle = accent;
+          ctx.beginPath(); ctx.arc(lx, ly - 34, 6, Math.PI, 0); ctx.fill();
+          ctx.fillRect(lx - 6, ly - 34, 12, 3);
+        }
+      } else if (/canyon|kopje/.test(feat)) {
+        ctx.fillStyle = shadeColor(mixHex(top, cliff, 0.3), 0.92);
+        ctx.beginPath();
+        ctx.moveTo(lx - 22, ly + 2); ctx.lineTo(lx - 14, ly - 30); ctx.lineTo(lx + 14, ly - 30); ctx.lineTo(lx + 22, ly + 2);
+        ctx.lineTo(lx + 8, ly + 2); ctx.lineTo(lx + 5, ly - 16); ctx.lineTo(lx - 5, ly - 16); ctx.lineTo(lx - 8, ly + 2);
+        ctx.closePath(); ctx.fill();
+      } else if (/wheat|salt|pond|falls|bridge|coral|ruin|observatory/.test(feat)) {
+        ctx.fillStyle = accent;
+        ctx.beginPath(); ctx.ellipse(lx, ly - 4, 20, 8, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = mixHex(top, '#ffffff', 0.35);
+        ctx.beginPath(); ctx.ellipse(lx, ly - 8, 13, 6, 0, Math.PI, 0); ctx.fill();
+      }
+      ctx.restore();
+    })();
+    /* Foreground ground strip. */
+    var ground = shadeColor(cliff, 0.62);
+    if (scene === 'snow') { ground = '#e4f0f8'; }
+    if (scene === 'canyon') { ground = mixHex(top, cliff, 0.45); }
+    if (scene === 'dark' || scene === 'library') { ground = mixHex(cliff, '#05040c', 0.5); }
+    if (scene === 'lava') { ground = '#241210'; }
+    ctx.fillStyle = ground; ctx.fillRect(0, 150, SCREEN_W, 42);
+    ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(0, 150, SCREEN_W, 3);
+    if (scene === 'lava') {
+      ctx.strokeStyle = accent; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, 168); ctx.lineTo(60, 162); ctx.lineTo(120, 170); ctx.lineTo(190, 163); ctx.lineTo(256, 169); ctx.stroke();
+    }
+    if (m.theme === 'harbor' || scene === 'harbor') {
+      ctx.strokeStyle = 'rgba(180,225,255,0.5)'; ctx.lineWidth = 1;
+      for (var wi = 0; wi < 7; wi++) { ctx.beginPath(); ctx.arc(18 + wi * 36, 166 + (wi % 2) * 10, 9, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.ellipse(128, 174, 126, 17, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
   function drawBottomScreen(b, now) {
     var ctx = b.bottomCtx;
     ctx.fillStyle = '#0e1a12';
@@ -3489,35 +3998,191 @@
      * of just sliding it. The camera pan rides the same transform. */
     var camX = (b.cam ? (b.cam.ox || 0) : 0) + sh.x;
     var camY = (b.cam ? (b.cam.oy || 0) : 0) + sh.y;
-    ctx.translate(SCREEN_W / 2 + camX, SCREEN_H / 2 + camY);
+    /* V182 backdrop unscaled full bleed, then field scaled. */
+    drawBattleBackdrop(ctx, b, now);
+    ctx.translate(FIELD_CX + camX, FIELD_CY + camY);
     if (sh.rot) { ctx.rotate(sh.rot); }
-    ctx.translate(-SCREEN_W / 2, -SCREEN_H / 2);
+    ctx.scale(FIELD_SCALE, FIELD_SCALE);
+    ctx.translate(-FIELD_FX, -FIELD_FY);
 
-    /* Field background image when present, else painted grass tiles. */
-    var bg = b.mapImg;
-    if (bg && !bg._fed13Missing && bg.complete && bg.naturalWidth > 0) {
-      ctx.drawImage(bg, 0, 0, SCREEN_W, SCREEN_H);
-    } else {
-      ctx.fillStyle = '#3a7a3a';
-      ctx.fillRect(0, 0, SCREEN_W, 156);
-      ctx.fillStyle = '#2a5a2a';
-      for (var gy = 0; gy < 156; gy += 8) {
-        for (var gx = 0; gx < SCREEN_W; gx += 8) {
-          if ((gx + gy) % 16 === 0) { ctx.fillRect(gx, gy, 8, 8); }
-        }
-      }
-    }
-
+    /* V182 backdrop drawn above. */
     /* V9 terrain: opaque per-tile terrain over the background image,
      * with a bordered field outline. Deployment tiles get a green
      * tint over the terrain instead of replacing it. */
-    for (var x = 0; x < GRID_N; x++) {
-      for (var y = 0; y < GRID_N; y++) {
-        var kind = (b.terrain && b.terrain[y] && b.terrain[y][x]) || 'grass';
-        drawTerrainTile(ctx, x, y, kind, now);
+    /* V179 diorama: thick skirt, cliff faces, depth order. */
+    currentHeights = b.heights;
+    (function(){
+      var bl = flatTileToScreen(0,5), bb = flatTileToScreen(5,5), br = flatTileToScreen(5,0);
+      ctx.fillStyle = (b.battleMap && b.battleMap.cliff) || '#3a4a3a';
+      ctx.beginPath();
+      ctx.moveTo(bl.x-16, bl.y+8); ctx.lineTo(bb.x, bb.y+16); ctx.lineTo(bb.x, bb.y+38);
+      ctx.lineTo(bl.x-16, bl.y+30); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(bb.x, bb.y+16); ctx.lineTo(br.x+16, br.y+8); ctx.lineTo(br.x+16, br.y+30);
+      ctx.lineTo(bb.x, bb.y+38); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+      /* V182 strata courses on skirt. */
+      ctx.strokeStyle='rgba(0,0,0,0.28)'; ctx.lineWidth=1;
+      [10,17,24].forEach(function(o){ctx.beginPath();ctx.moveTo(bl.x-16,bl.y+8+o);ctx.lineTo(bb.x,bb.y+16+o);ctx.lineTo(br.x+16,br.y+8+o);ctx.stroke();});
+      ctx.fillStyle='rgba(0,0,0,0.25)'; ctx.beginPath();ctx.moveTo(bl.x-16,bl.y+26);ctx.lineTo(bb.x,bb.y+34);ctx.lineTo(bb.x,bb.y+38);ctx.lineTo(bl.x-16,bl.y+30);ctx.closePath();ctx.fill();
+    })();
+    /* V184 three passes. Pass 1 tile tops in map palette.
+     * Pass 2 inner step riser faces, drawn after every top so
+     * no front tile can cover the step: left face dark cliff,
+     * right face lighter cliff, one strata line per height
+     * level, bright rim on the top edge. Height 0 to 3 reads
+     * as stacked ground, so JUMP planning is visible. Pass 3
+     * height digits and feature props. */
+    drawFieldBorder(ctx, b.mapTheme || 'grass', 'shadow');
+    var pal184 = mapPalette(b.battleMap);
+    var tileOrder = [];
+    for (var dsum = 0; dsum <= 10; dsum++) {
+      for (var tx0 = 0; tx0 < GRID_N; tx0++) {
+        var ty0 = dsum - tx0;
+        if (ty0 < 0 || ty0 >= GRID_N) continue;
+        tileOrder.push([tx0, ty0]);
       }
     }
-    drawFieldBorder(ctx, b.mapTheme || 'grass');
+    tileOrder.forEach(function (t) {
+      var kind = (b.terrain && b.terrain[t[1]] && b.terrain[t[1]][t[0]]) || 'grass';
+      drawTerrainTile(ctx, t[0], t[1], kind, now, pal184, heightAt(b, t[0], t[1]));
+    });
+    tileOrder.forEach(function (t) {
+      var x = t[0], y = t[1];
+      var hh = heightAt(b, x, y), tp2 = tileToScreen(x, y);
+      var faces = [
+        { n: (y + 1 < GRID_N ? heightAt(b, x, y + 1) : -1), pts: [[tp2.x - 16, tp2.y + 8], [tp2.x, tp2.y + 16]], f: 0.5 },
+        { n: (x + 1 < GRID_N ? heightAt(b, x + 1, y) : -1), pts: [[tp2.x, tp2.y + 16], [tp2.x + 16, tp2.y + 8]], f: 0.78 }
+      ];
+      faces.forEach(function (fc) {
+        var diff = (fc.n < 0) ? hh + 1 : hh - fc.n;
+        if (diff <= 0) return;
+        var drop = diff * HEIGHT_STEP;
+        ctx.fillStyle = shadeColor(pal184.cliff, fc.f);
+        ctx.beginPath();
+        ctx.moveTo(fc.pts[0][0], fc.pts[0][1]); ctx.lineTo(fc.pts[1][0], fc.pts[1][1]);
+        ctx.lineTo(fc.pts[1][0], fc.pts[1][1] + drop);
+        ctx.lineTo(fc.pts[0][0], fc.pts[0][1] + drop);
+        ctx.closePath(); ctx.fill();
+        /* One strata line per height level crossed. */
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1;
+        for (var lv = 1; lv < diff; lv++) {
+          ctx.beginPath();
+          ctx.moveTo(fc.pts[0][0], fc.pts[0][1] + lv * HEIGHT_STEP);
+          ctx.lineTo(fc.pts[1][0], fc.pts[1][1] + lv * HEIGHT_STEP);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath();
+        ctx.moveTo(fc.pts[0][0], fc.pts[0][1] + drop);
+        ctx.lineTo(fc.pts[1][0], fc.pts[1][1] + drop);
+        ctx.stroke();
+        /* Bright rim where top meets riser. */
+        ctx.strokeStyle = mixHex(pal184.top, '#ffffff', 0.45);
+        ctx.beginPath();
+        ctx.moveTo(fc.pts[0][0], fc.pts[0][1]);
+        ctx.lineTo(fc.pts[1][0], fc.pts[1][1]);
+        ctx.stroke();
+      });
+      /* Corner post line at the front vertex. */
+      var frontDiff = Math.max(
+        (y + 1 < GRID_N ? hh - heightAt(b, x, y + 1) : hh + 1),
+        (x + 1 < GRID_N ? hh - heightAt(b, x + 1, y) : hh + 1));
+      if (frontDiff > 0) {
+        ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(tp2.x, tp2.y + 16);
+        ctx.lineTo(tp2.x, tp2.y + 16 + frontDiff * HEIGHT_STEP);
+        ctx.stroke();
+      }
+    });
+    tileOrder.forEach(function (t) {
+      var x = t[0], y = t[1];
+      var hh = heightAt(b, x, y), tp2 = tileToScreen(x, y);
+      /* V184 height digit on every raised tile, small and in
+       * the tile corner, so a diff 2 or 3 wall is known before
+       * a move is picked. Decision tiles get the gold ring. */
+      if (hh > 0) {
+        var decision = (b.cursor && b.cursor.x === x && b.cursor.y === y) ||
+          (b.active && b.active.x === x && b.active.y === y) ||
+          b.moveTiles.some(function (mt) { return mt.x === x && mt.y === y; }) ||
+          b.targetTiles.some(function (tt) { return tt.x === x && tt.y === y; });
+        ctx.font = 'bold 6px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = decision ? 'rgba(30,24,6,0.85)' : 'rgba(10,12,20,0.55)';
+        ctx.beginPath(); ctx.ellipse(tp2.x + 11, tp2.y + 5, 3.6, 3.1, 0, 0, Math.PI * 2); ctx.fill();
+        if (decision) { ctx.strokeStyle = '#ffe98a'; ctx.lineWidth = 1; ctx.stroke(); }
+        ctx.fillStyle = decision ? '#ffe98a' : '#ffffff';
+        ctx.fillText(String(hh), tp2.x + 11, tp2.y + 5);
+        ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+      }
+      if (blockedAt(b, x, y)) {
+        var feat = (b.battleMap && b.battleMap.feature) || '';
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath(); ctx.ellipse(tp2.x, tp2.y + 13, 10, 3, 0, 0, Math.PI * 2); ctx.fill();
+        if (/mushroom/.test(feat)) {
+          ctx.fillStyle = '#e8e0c8'; ctx.fillRect(tp2.x - 2, tp2.y - 2, 4, 12);
+          ctx.fillStyle = pal184.accent;
+          ctx.beginPath(); ctx.arc(tp2.x, tp2.y - 2, 9, Math.PI, 0); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(tp2.x - 5, tp2.y - 8, 2, 2); ctx.fillRect(tp2.x + 3, tp2.y - 6, 2, 2);
+        } else if (/tree|palm/.test(feat)) {
+          ctx.fillStyle = '#5a3a22'; ctx.fillRect(tp2.x - 1, tp2.y - 2, 3, 12);
+          var can = pal184.green ? '#2e6a34' : mixHex(pal184.top, '#2e6a34', 0.5);
+          ctx.fillStyle = can;
+          ctx.beginPath(); ctx.arc(tp2.x - 5, tp2.y - 3, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(tp2.x + 5, tp2.y - 3, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = shadeColor(can, 1.25);
+          ctx.beginPath(); ctx.arc(tp2.x, tp2.y - 8, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = pal184.accent;
+          ctx.fillRect(tp2.x - 4, tp2.y - 9, 2, 2); ctx.fillRect(tp2.x + 3, tp2.y - 6, 2, 2);
+          if (pal184.snow) {
+            ctx.fillStyle = 'rgba(255,255,255,0.85)';
+            ctx.beginPath(); ctx.arc(tp2.x, tp2.y - 11, 5, Math.PI, 0); ctx.fill();
+          }
+        } else if (/crystal|portal|gear|bell/.test(feat)) {
+          ctx.fillStyle = pal184.accent;
+          ctx.beginPath();
+          ctx.moveTo(tp2.x, tp2.y - 14); ctx.lineTo(tp2.x + 6, tp2.y + 8);
+          ctx.lineTo(tp2.x - 6, tp2.y + 8); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.5)';
+          ctx.beginPath();
+          ctx.moveTo(tp2.x, tp2.y - 14); ctx.lineTo(tp2.x + 6, tp2.y + 8); ctx.lineTo(tp2.x, tp2.y + 8);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(tp2.x, tp2.y - 14); ctx.lineTo(tp2.x + 6, tp2.y + 8); ctx.lineTo(tp2.x - 6, tp2.y + 8);
+          ctx.closePath(); ctx.stroke();
+        } else if (/canyon|kopje|ruin/.test(feat)) {
+          ctx.fillStyle = shadeColor(mixHex(pal184.top, pal184.cliff, 0.35), 0.9);
+          ctx.beginPath();
+          ctx.moveTo(tp2.x - 10, tp2.y + 10); ctx.lineTo(tp2.x - 6, tp2.y - 10);
+          ctx.lineTo(tp2.x + 6, tp2.y - 10); ctx.lineTo(tp2.x + 10, tp2.y + 10);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(60,30,16,0.45)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(tp2.x - 8, tp2.y - 2); ctx.lineTo(tp2.x + 8, tp2.y - 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(tp2.x - 9, tp2.y + 4); ctx.lineTo(tp2.x + 9, tp2.y + 4); ctx.stroke();
+        } else if (/doors|chess|books/.test(feat)) {
+          ctx.fillStyle = mixHex(pal184.top, '#14101f', 0.45);
+          ctx.fillRect(tp2.x - 8, tp2.y - 12, 16, 22);
+          ctx.strokeStyle = pal184.accent; ctx.lineWidth = 1;
+          ctx.strokeRect(tp2.x - 6.5, tp2.y - 10.5, 13, 20);
+          ctx.beginPath(); ctx.moveTo(tp2.x, tp2.y - 10); ctx.lineTo(tp2.x, tp2.y + 10); ctx.stroke();
+          ctx.fillStyle = pal184.accent;
+          ctx.fillRect(tp2.x - 3, tp2.y - 1, 2, 2); ctx.fillRect(tp2.x + 1, tp2.y - 1, 2, 2);
+        } else {
+          var wall = pal184.snow ? '#ece4d2' : mixHex(pal184.top, '#e8dcc0', 0.6);
+          ctx.fillStyle = wall; ctx.fillRect(tp2.x - 9, tp2.y - 5, 18, 15);
+          ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(tp2.x + 4, tp2.y - 5, 5, 15);
+          ctx.fillStyle = pal184.snow ? '#f4fafe' : pal184.accent;
+          ctx.beginPath(); ctx.moveTo(tp2.x - 10, tp2.y - 4); ctx.lineTo(tp2.x, tp2.y - 13);
+          ctx.lineTo(tp2.x + 10, tp2.y - 4); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#3a2a1a'; ctx.fillRect(tp2.x - 2, tp2.y + 2, 5, 7);
+          ctx.fillStyle = '#ffe98a'; ctx.fillRect(tp2.x - 6, tp2.y - 1, 3, 3); ctx.fillRect(tp2.x + 4, tp2.y - 1, 3, 3);
+        }
+      }
+    });
+    drawFieldBorder(ctx, b.mapTheme || 'grass', 'stroke');
     if (b.phase === 'deploy') {
       /* V145 D4: the old rgba(60,200,80,0.26-0.50) wash vanished
        * into the green grass. Deploy tiles keep the green identity
@@ -3529,26 +4194,40 @@
       for (var dx = 0; dx < GRID_N; dx++) {
         for (var dy = 0; dy < GRID_N; dy++) {
           if (dx <= 1) {
-            var deployPulse = 0.68 + 0.20 * Math.sin(now / 220 + dx * 0.7 + dy * 0.5);
-            drawTile(ctx, dx, dy, 'rgba(140,255,70,' + deployPulse.toFixed(2) + ')', null);
+            /* V184: the instruction says bright green tile, so
+             * the deploy zone is bright lime at high alpha with
+             * a white outline, readable on snow, umbral, canyon
+             * and green alike. Zone is x <= 1, same as the tap
+             * and keyboard deploy rule. */
+            /* V185: on green maps lime-on-green was value-only.
+             * Yellow-lime near-opaque fill, dark outer diamond,
+             * gold inner diamond separates by hue and value.
+             * Non-green maps keep the V184 paint. */
+            var green185 = pal184 && pal184.green;
+            var deployPulse = 0.56 + 0.08 * Math.sin(now / 220 + dx * 0.7 + dy * 0.5);
+            if (green185) {
+              drawTile(ctx, dx, dy, 'rgba(215,255,120,0.82)', '#173d12');
+            } else {
+              drawTile(ctx, dx, dy, 'rgba(110,255,80,' + deployPulse.toFixed(2) + ')', '#eaffea');
+            }
             var dp = tileToScreen(dx, dy);
             ctx.save();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = green185 ? '#173d12' : '#ffffff';
+            ctx.lineWidth = green185 ? 2 : 1;
             ctx.beginPath();
             ctx.moveTo(dp.x, dp.y);
-            ctx.lineTo(dp.x + TILE_W / 2, dp.y + TILE_H / 2);
-            ctx.lineTo(dp.x, dp.y + TILE_H);
-            ctx.lineTo(dp.x - TILE_W / 2, dp.y + TILE_H / 2);
+            ctx.lineTo(dp.x + 16, dp.y + 8);
+            ctx.lineTo(dp.x, dp.y + 16);
+            ctx.lineTo(dp.x - 16, dp.y + 8);
             ctx.closePath();
             ctx.stroke();
-            ctx.strokeStyle = 'rgba(20,60,10,0.85)';
-            ctx.lineWidth = 1;
+            ctx.strokeStyle = green185 ? '#ffd23a' : 'rgba(10,70,20,0.9)';
+            ctx.lineWidth = green185 ? 2 : 1;
             ctx.beginPath();
-            ctx.moveTo(dp.x, dp.y + 4);
-            ctx.lineTo(dp.x + TILE_W / 4, dp.y + TILE_H / 2);
-            ctx.lineTo(dp.x, dp.y + TILE_H - 4);
-            ctx.lineTo(dp.x - TILE_W / 4, dp.y + TILE_H / 2);
+            ctx.moveTo(dp.x, dp.y + 2);
+            ctx.lineTo(dp.x + 12, dp.y + 8);
+            ctx.lineTo(dp.x, dp.y + 14);
+            ctx.lineTo(dp.x - 12, dp.y + 8);
             ctx.closePath();
             ctx.stroke();
             ctx.restore();
@@ -3704,6 +4383,20 @@
      * V12: a fading KO unit keeps drawing too, until its fade clears. */
     var drawList = b.units.filter(function (u) { return (u.alive || u.fainting || u.fading) && !u.offField; });
     drawList.sort(function (a, c) { return (a.x + a.y) - (c.x + c.y); });
+    /* V185 NAMEPLATE OCCLUSION: labels draw inside this depth
+     * loop, right after each unit sprite and HP bar, so a front
+     * sprite correctly covers a rear unit plate instead of the
+     * rear plate painting over the front head. placedLabels is
+     * seeded with target-marker boxes (V155) so a label never
+     * settles under the red crosshair. */
+    var placedLabels = [];
+    b.targetTiles.forEach(function (t) {
+      var mp = tileToScreen(t.x, t.y);
+      placedLabels.push({ x0: mp.x - 11, x1: mp.x + 11, y: mp.y + 11 });
+    });
+    drawList.forEach(function (u2) {
+      placedLabels.push({ x0: u2.px - 12, x1: u2.px + 12, y0: u2.py - 18, y1: u2.py + 6 });
+    });
     drawList.forEach(function (u) {
       /* V12: the KO fade wraps the whole unit, ring, sprite and HP bar. */
       var fadeA = 1;
@@ -3725,7 +4418,7 @@
         ctx.save();
         ctx.globalAlpha = 0.7 + 0.3 * Math.sin(now / 300);
         ctx.fillStyle = '#ffe98a';
-        var chevY = u.py - 38 + Math.round(Math.sin(now / 300) * 2);
+        var chevY = u.py - 27 + Math.round(Math.sin(now / 300) * 2);
         ctx.beginPath();
         ctx.moveTo(u.px - 4, chevY);
         ctx.lineTo(u.px + 4, chevY);
@@ -3735,19 +4428,24 @@
         ctx.restore();
       }
       drawUnitSprite(ctx, u, u.px, u.py + 8, u.pose, now);
-      /* Small HP bar over each unit. V43: the pale ghost segment
-       * trails the live bar, same as the top screen bars. */
-      var hpW = 24;
+      /* V184 HP bar anchored to the sprite: sprite top is
+       * py - 18, so the bar sits at py - 22 with a dark
+       * outline, touching the head, centered on the tile x.
+       * The old py - 30 bar floated ownerless over the
+       * backdrop. Ghost segment still trails the live bar. */
+      var hpW = 14; /* V185: head-width bar, was 20 floating wide */
+      ctx.fillStyle = '#101018';
+      ctx.fillRect(u.px - hpW / 2 - 1, u.py - 22, hpW + 2, 4);
       ctx.fillStyle = '#202028';
-      ctx.fillRect(u.px - hpW / 2, u.py - 30, hpW, 3);
+      ctx.fillRect(u.px - hpW / 2, u.py - 21, hpW, 2);
       var ghostW = Math.max(0, Math.round(hpW * dispHpGhost(u) / u.maxHp));
       var liveW = Math.max(0, Math.round(hpW * dispHp(u) / u.maxHp));
       if (ghostW > liveW) {
         ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx.fillRect(u.px - hpW / 2, u.py - 30, ghostW, 3);
+        ctx.fillRect(u.px - hpW / 2, u.py - 21, ghostW, 2);
       }
-      ctx.fillStyle = hpColor(u.hp, u.maxHp);
-      ctx.fillRect(u.px - hpW / 2, u.py - 30, liveW, 3);
+      ctx.fillStyle = hpColor(dispHp(u), u.maxHp);
+      ctx.fillRect(u.px - hpW / 2, u.py - 21, liveW, 2);
       if (b.active && u.id === b.active.id) {
         /* V13: the active marker sits right of the HP bar, not left:
          * with the menu anchored away from the active unit, the left
@@ -3755,9 +4453,10 @@
          * V43: the marker pulses with the ring. */
         ctx.save();
         ctx.globalAlpha = 0.6 + 0.4 * Math.sin(now / 240);
-        drawText(ctx, '>', u.px + 20, u.py - 28, '#ffe98a', true, 9);
+        drawText(ctx, '>', u.px + 10, u.py - 18, '#ffe98a', true, 9);
         ctx.restore();
       }
+      drawUnitLabel(ctx, u, u.px, u.py + 8, placedLabels);
       ctx.restore();
     });
 
@@ -3766,18 +4465,7 @@
      * hidden behind a sprite standing in front of it, and sheet
      * and starter units get the same label token units had. The
      * placed list lets drawUnitLabel shift stacked labels apart. */
-    var placedLabels = [];
-    /* V155: seed the placed list with target-marker boxes so a
-     * label never settles under the red crosshair drawn after
-     * the label pass. Box center matches the crosshair center
-     * (tile top vertex + 8) widened to the cross arms. */
-    b.targetTiles.forEach(function (t) {
-      var mp = tileToScreen(t.x, t.y);
-      placedLabels.push({ x0: mp.x - 11, x1: mp.x + 11, y: mp.y + 11 });
-    });
-    drawList.forEach(function (u) {
-      drawUnitLabel(ctx, u, u.px, u.py + 8, placedLabels);
-    });
+    /* V185: labels moved into the depth loop above. */
 
     /* V115 FIX B: target markers, second pass, on top of the units.
      * The first pass (above) draws the red fill, diamond outline,
@@ -3981,6 +4669,41 @@
       ctx.fillRect(0, 26, SCREEN_W, 126);
     }
 
+    /* V184: map name plate always shows, lawless included.
+     * Lawless plate on top, map name plate under it, both
+     * left aligned clear of the log strip. */
+    if (b.battleMap) {
+      ctx.font = 'bold 7px monospace';
+      var mapLabel = String(b.battleMap.name || '').toUpperCase();
+      if (ctx.measureText(mapLabel).width > 76) { ctx.font = 'bold 6px monospace'; }
+      if (ctx.measureText(mapLabel).width > 80) {
+        while (mapLabel.length > 1 && ctx.measureText(mapLabel + '...').width > 80) {
+          mapLabel = mapLabel.slice(0, -1);
+        }
+        mapLabel = mapLabel + '...';
+      }
+      var mnw = Math.ceil(ctx.measureText(mapLabel).width) + 10;
+      var plateY = b.lawless ? 44 : 30;
+      ctx.fillStyle = 'rgba(10,10,18,0.88)';
+      ctx.fillRect(4, plateY, mnw, 11);
+      ctx.strokeStyle = '#b08a3c'; ctx.lineWidth = 1;
+      ctx.strokeRect(4.5, plateY + 0.5, mnw - 1, 10);
+      ctx.fillStyle = '#ffe9a8'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText(mapLabel, 9, plateY + 2);
+      ctx.textAlign = 'left';
+    }
+    if (b.lawless) {
+      /* V185: plate sized to text, cap x<=90 so it clears the
+       * top-row unit HP bar and head (was 118 wide over both). */
+      ctx.font = 'bold 7px monospace';
+      var lw185 = Math.min(86, Math.ceil(ctx.measureText('LAWLESS: KO = DEATH').width) + 8);
+      ctx.fillStyle = 'rgba(90,10,10,0.94)'; ctx.fillRect(4, 30, lw185, 12);
+      ctx.strokeStyle = '#ff6a5a'; ctx.lineWidth = 1; ctx.strokeRect(4.5, 30.5, lw185 - 1, 11);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffe0d8';
+      ctx.textBaseline = 'top'; ctx.fillText('LAWLESS: KO = DEATH', 4 + lw185 / 2, 33);
+      ctx.textAlign = 'left';
+    }
     /* Battle log strip. Top of the bottom screen, in its own dedicated
      * strip. V15: the menu is a strip in the help-strip band
      * (y 152-190), so it never reaches this strip or the field.
@@ -3992,7 +4715,7 @@
      * at most two lines as before. */
     var prompt = currentPrompt(b);
     ctx.fillStyle = 'rgba(8,10,18,0.85)';
-    ctx.fillRect(0, 0, SCREEN_W, 26);
+    ctx.fillRect(0, 0, SCREEN_W, b.phase === 'target' ? 28 : 22);
     /* V20 U9: while a menu is open, the message line under the
      * prompt shows the SELECTED item's description, re-read on
      * every frame from b.menu.sel. The old line showed b.message,
@@ -4008,6 +4731,13 @@
     /* V145 D1: a live refusal notice outranks the item description
      * until the next meaningful input clears it. */
     var msgText = b.notice ? b.notice : ((menuSelItem && menuSelItem.desc) ? menuSelItem.desc : (b.message || ''));
+    /* V184: deploy instructions die with deploy. The deploy log
+     * line used to sit under PRESS ENTER TO OPEN COMMANDS for
+     * the whole first turn. Paint-side guard only. */
+    if (!b.notice && b.phase !== 'deploy' && b.phase !== 'start' &&
+        /Place your units, then press START BATTLE\.|pick a bright green tile|placed\.|stays put\./.test(msgText)) {
+      msgText = '';
+    }
     var msgColor = b.notice ? '#ffb3a8' : '#ffffff';
     ctx.save();
     ctx.font = '8px monospace';
@@ -4195,11 +4925,11 @@
    * so the strip no longer says "green tile" during the move phase
    * while the command menu says "Step to a blue tile." */
   function drawHelpStrip(ctx, b) {
-    ctx.fillStyle = 'rgba(8,10,18,0.88)';
-    ctx.fillRect(0, 152, SCREEN_W, 40);
+    ctx.fillStyle = 'rgba(8,10,18,0.86)';
+    ctx.fillRect(0, 164, SCREEN_W, 28);
     ctx.strokeStyle = '#ffe98a';
     ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, 152.5); ctx.lineTo(SCREEN_W, 152.5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 164.5); ctx.lineTo(SCREEN_W, 164.5); ctx.stroke();
     ctx.save();
     ctx.font = '8px monospace';
     ctx.textBaseline = 'top';
@@ -4255,8 +4985,8 @@
       helpLine2 = '';
       tapLine = '';
     }
-    ctx.fillText(helpLine1, 4, 156);
-    ctx.fillText(helpLine2, 4, 167);
+    ctx.fillText(helpLine1, 4, 167);
+    ctx.fillText(helpLine2, 4, 177);
     ctx.fillStyle = '#a8c8e8';
     /* V20 U5: the deploy instruction lives once, in the gold header
      * prompt. The help strip used to repeat it word for word, so
@@ -4293,7 +5023,7 @@
       tapLine = 'Active: ' + actName + '  HP ' + Math.max(0, b.active.hp) + '/' + b.active.maxHp +
         '  MP ' + b.active.mp + '/' + b.active.mpMax;
     }
-    ctx.fillText(tapLine, 4, 178);
+    /* V182 tap line omitted, top prompt carries it. */
     ctx.restore();
   }
 
@@ -4408,13 +5138,13 @@
         }
         return 'PICK A COMMAND: MOVE, ACTION, COMBO, WAIT';
       }
-      case 'move': return 'CLICK A BLUE TILE TO MOVE - B TO CANCEL';
+      case 'move': return 'PICK A BLUE TILE TO MOVE - B TO CANCEL';
       case 'target': {
         var p = b.pending || {};
-        if (p.kind === 'spell') { return 'CLICK A RED TILE TO CAST ' + String(p.name || 'SPELL').toUpperCase() + ' - B TO CANCEL'; }
-        if (p.kind === 'cure') { return 'CLICK AN ALLY TO HEAL - B TO CANCEL'; }
-        if (p.kind === 'combo') { return 'CLICK A RED TILE FOR THE COMBO - B TO CANCEL'; }
-        return 'CLICK A RED TILE TO ATTACK - B TO CANCEL';
+        if (p.kind === 'spell') { return 'PICK A RED TILE TO CAST ' + String(p.name || 'SPELL').toUpperCase() + ' - B TO CANCEL'; }
+        if (p.kind === 'cure') { return 'PICK AN ALLY TO HEAL OR REVIVE - B TO CANCEL'; }
+        if (p.kind === 'combo') { return 'PICK A RED TILE FOR THE COMBO - B TO CANCEL'; }
+        return 'PICK A RED TILE TO ATTACK - B TO CANCEL';
       }
       case 'facing': return 'PICK A DIRECTION TO FACE';
       case 'enemy': return 'FOE TURN - WATCH AND WAIT';
@@ -4437,8 +5167,18 @@
     var u = b.active;
     var p = b.pending || {};
     var t = unitAt(b, b.cursor.x, b.cursor.y);
+    /* V185: unitAt is alive-only, so a KO ally under the Cure
+     * cursor read as empty tile. Mirror the confirm fallback. */
+    if (!t && p.kind === 'cure') {
+      for (var ki185 = 0; ki185 < b.units.length; ki185++) {
+        var ku185 = b.units[ki185];
+        if (!ku185.alive && !ku185.offField && ku185.side === 'player' &&
+            ku185.x === b.cursor.x && ku185.y === b.cursor.y) { t = ku185; break; }
+      }
+    }
     if (!t) {
-      return { info: 'CURSOR: empty tile', pred: 'Move onto a red tile to see the hit.' };
+      return { info: 'CURSOR: empty tile',
+        pred: p.kind === 'cure' ? 'Move onto an ally to heal.' : 'Move onto a red tile to see the hit.' };
     }
     var info = (t.side === 'enemy' ? 'TARGET: ' : 'CURSOR: ') + t.name + ' - ' + t.kind +
       '  HP ' + Math.max(0, t.hp) + '/' + t.maxHp + '  MP ' + t.mp + '/' + t.mpMax;
@@ -4455,7 +5195,9 @@
     }
     var pred;
     if (p.kind === 'cure') {
-      if (t.side === 'player') {
+      if (t.side === 'player' && !t.alive) {
+        pred = 'Cure revives ' + t.name + '.';
+      } else if (t.side === 'player') {
         pred = 'Cure heals ~' + Math.min(p.power, t.maxHp - t.hp) + ' HP.';
       } else {
         pred = 'Cure only heals allies, not foes.';
@@ -4597,7 +5339,7 @@
        * right end of the band so it stays clear of the green deploy
        * zone tiles on the left. The Deployment menu no longer
        * auto-opens, so nothing covers field tiles during deploy. */
-      var db = { x: 156, y: 30, w: 92, h: 16 };
+      var db = { x: 186, y: 24, w: 66, h: 13 };
       b._deployBtn = db;
       ctx.save();
       ctx.fillStyle = '#ffe98a';
@@ -4605,7 +5347,7 @@
       ctx.strokeStyle = '#101030';
       ctx.lineWidth = 1;
       ctx.strokeRect(db.x + 0.5, db.y + 0.5, db.w - 1, db.h - 1);
-      drawCentered(ctx, 'START BATTLE', db.x + db.w / 2, db.y + 8, '#101030', true, 8);
+      drawCentered(ctx, 'START BATTLE', db.x + db.w / 2, db.y + 7, '#101030', true, 7);
       ctx.restore();
       return;
     }
@@ -4710,11 +5452,26 @@
    * The ov3 menu art is still not drawn under the live items:
    * it carries baked-in menu text of its own. */
   function drawMenu(ctx, m, now) {
-    ctx.fillStyle = 'rgba(16,24,38,0.92)';
-    ctx.fillRect(0, 152, SCREEN_W, 40);
+    /* V179 FFTA GBA style abilities panel on the right with MP
+     * costs, portrait/status already bottom-left on top screen. */
+    if (m && m.title === 'Action') {
+      ctx.fillStyle = 'rgba(24,20,38,0.92)'; ctx.fillRect(176, 36, 76, 100);
+      ctx.strokeStyle = '#e8c838'; ctx.lineWidth = 1; ctx.strokeRect(176.5, 36.5, 75, 99);
+      ctx.font = 'bold 8px monospace'; ctx.fillStyle = '#ffe98a';
+      ctx.fillText('ABILITIES', 182, 48);
+      m.items.forEach(function(it, ii){
+        var yy = 62 + ii*15;
+        if (ii === m.sel) { ctx.fillStyle = '#3a5a8a'; ctx.fillRect(180, yy-9, 68, 13); }
+        ctx.font = '8px monospace';
+        ctx.fillStyle = it.disabled ? '#666a78' : '#ffffff';
+        ctx.fillText(it.label, 182, yy);
+      });
+    }
+    ctx.fillStyle = 'rgba(16,24,38,0.90)';
+    ctx.fillRect(0, 164, SCREEN_W, 28);
     ctx.strokeStyle = '#ffe98a';
     ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, 152.5); ctx.lineTo(SCREEN_W, 152.5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 164.5); ctx.lineTo(SCREEN_W, 164.5); ctx.stroke();
     /* V35 FIX B2: the menu grew up inside its own band. The strip
      * stays y 152-190 because the field's bottom-row unit labels
      * sit at y 145-152, so a taller strip would paint over them.
@@ -4729,25 +5486,25 @@
     }
     var titleW = ctx.measureText(title).width;
     ctx.restore();
-    drawText(ctx, title, 6, 166, '#ffe98a', true, 10);
+    drawText(ctx, title, 6, 176, '#ffe98a', true, 9);
     /* Flow the items left to right after the title, wrapping to
      * a second row when the next cell would pass the right edge.
      * Every menu in the game fits in two rows at 10px with 6 px
      * padding, so the wrap fires at most once. */
     var cells = [];
     var cx = 6 + titleW + 10;
-    var cy = 153;
-    var rowH = 18;
+    var cy = 165;
+    var rowH = 14;
     ctx.save();
     ctx.font = '10px monospace';
     m.items.forEach(function (item, i) {
       var cw = Math.ceil(ctx.measureText(item.label).width) + 6;
-      if (cx + cw > SCREEN_W - 4 && cx > 6 + titleW + 10 && cy === 153) { cx = 6; cy = 171; }
+      if (cx + cw > SCREEN_W - 4 && cx > 6 + titleW + 10 && cy === 165) { cx = 6; cy = 179; }
       cells.push({ idx: i, x: cx, y: cy, w: cw, h: rowH });
       cx += cw + 2;
     });
     ctx.restore();
-    var twoRows = cy > 153;
+    var twoRows = cy > 165;
     m._cells = cells;
     /* V43: the selected cell is alive now. Its gold border pulses,
      * it pops a pixel wider for 120 ms when the selection lands on
@@ -4785,7 +5542,7 @@
         ctx.lineWidth = 1;
         ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
       }
-      drawText(ctx, item.label, c.x + 3, c.y + 13, item.disabled ? '#666a78' : '#ffffff', c.idx === m.sel, 10);
+      drawText(ctx, item.label, c.x + 3, c.y + 11, item.disabled ? '#666a78' : '#ffffff', c.idx === m.sel, 10);
     });
     /* Description of the selected command, gold 8px, wrapped to
      * at most two lines at the strip width. One-row menus get both
@@ -4796,8 +5553,8 @@
     if (selItem && selItem.desc) {
       var descLines = wrapMenuText(ctx, String(selItem.desc), SCREEN_W - 12);
       if (!twoRows) {
-        drawText(ctx, descLines[0] || '', 6, 180, '#ffe98a', false, 8);
-        if (descLines[1]) { drawText(ctx, descLines[1], 6, 190, '#ffe98a', false, 8); }
+        drawText(ctx, descLines[0] || '', 6, 189, '#ffe98a', false, 8);
+        if (descLines[1]) { drawText(ctx, descLines[1], 132, 189, '#ffe98a', false, 8); }
       }
       /* Hint shares the first description line, right aligned,
        * when the description leaves room for it. */
@@ -4811,11 +5568,11 @@
         ctx.font = '8px monospace';
         ctx.textBaseline = 'alphabetic';
         ctx.fillStyle = '#a8c8e8';
-        ctx.fillText(hint, SCREEN_W - 6 - hintW, 180);
+        ctx.fillText(hint, SCREEN_W - 6 - hintW, 189);
         ctx.restore();
       }
     } else if (!twoRows) {
-      drawText(ctx, hint, 6, 180, '#a8c8e8', false, 8);
+      drawText(ctx, hint, 6, 189, '#a8c8e8', false, 8);
     }
   }
 
@@ -4922,7 +5679,9 @@
       var idx = menuHit(b, px, py);
       if (idx >= 0) { runMenuItem(b, idx); return; }
     }
-    var tile = screenToTile(px, py);
+    var fx = FIELD_FX + (px - FIELD_CX) / FIELD_SCALE;
+    var fy = FIELD_FY + (py - FIELD_CY) / FIELD_SCALE;
+    var tile = screenToTile(fx, fy);
     if (!tile) { return; }
     b.cursor = tile;
     if (b.phase === 'deploy') {
@@ -4969,6 +5728,15 @@
         return;
       }
       var target = unitAt(b, tile.x, tile.y);
+      if (!target && b.pending && b.pending.kind === 'cure') {
+        /* V183: unitAt is alive-only, so confirming Cure on a KO
+         * ally silently did nothing and lawless death applied.
+         * Mirror the startTargeting KO fallback here. */
+        for (var ci = 0; ci < b.units.length; ci++) {
+          var cu = b.units[ci];
+          if (!cu.alive && !cu.offField && cu.side === 'player' && cu.x === tile.x && cu.y === tile.y) { target = cu; break; }
+        }
+      }
       if (!target) { return; }
       var unit = b.active;
       var pending = b.pending;
@@ -5052,7 +5820,11 @@
       else if (b.phase === 'deploy') { deployStart(b); }
       else if (b.phase === 'move' || b.phase === 'target') {
         var p = tileToScreen(b.cursor.x, b.cursor.y);
-        handleTap(b, p.x, p.y);
+        /* V183: handleTap expects screen coords and inverse-scales;
+         * tileToScreen is field space, so forward-transform first
+         * or confirm lands about one tile up-left of the cursor. */
+        handleTap(b, FIELD_CX + (p.x - FIELD_FX) * FIELD_SCALE,
+                     FIELD_CY + (p.y - FIELD_FY) * FIELD_SCALE);
       }
       return;
     }
@@ -5231,7 +6003,11 @@
       else if (b.phase === 'deploy') { deployStart(b); }
       else if (b.phase === 'move' || b.phase === 'target') {
         var p = tileToScreen(b.cursor.x, b.cursor.y);
-        handleTap(b, p.x, p.y);
+        /* V183: handleTap expects screen coords and inverse-scales;
+         * tileToScreen is field space, so forward-transform first
+         * or confirm lands about one tile up-left of the cursor. */
+        handleTap(b, FIELD_CX + (p.x - FIELD_FX) * FIELD_SCALE,
+                     FIELD_CY + (p.y - FIELD_FY) * FIELD_SCALE);
       }
       return;
     }
@@ -5606,7 +6382,9 @@
       if (!u || u.side !== 'player') { continue; }
       var entry = matchEntry(u);
       if (!entry) { continue; }
-      if (won) {
+      if (b.lawless && u.permanentDeath) {
+        entry.hp = 0; entry.permanentDeath = true; entry.dead = true;
+      } else if (won) {
         entry.level = u.level;
         entry.maxHp = u.maxHp;
         entry.hp = Math.max(0, Math.min(u.hp, u.maxHp));
@@ -5616,7 +6394,7 @@
       }
       changed = true;
     }
-    if (!won) {
+    if (!won && !b.lawless) {
       for (j = 0; j < st.party.length; j++) {
         var q = st.party[j];
         if (!q) { continue; }
@@ -5685,7 +6463,19 @@
         gridMusic('defeat');
       }
     }
-    if (result === 'won') {
+    var permanentDeaths = [];
+    if (b.lawless) {
+      b.units.forEach(function(u){
+        if (u.side === 'player' && !u.alive) {
+          u.permanentDeath = true; permanentDeaths.push(u.name);
+          log(b, u.name + ' is permanently lost to the Jagd.');
+        }
+      });
+    }
+    b.permanentDeaths = permanentDeaths;
+    if (result === 'fled') {
+      log(b, 'The party fled the battle.');
+    } else if (result === 'won') {
       log(b, 'Victory. All foes are knocked out.');
     } else {
       log(b, 'Defeat. The party has fallen.');
@@ -5703,7 +6493,7 @@
      * units alive at round start. Rebuild the order after the
      * heal, so the revived unit is back in the visible turn list
      * at its speed slot, in the same order the summary lists it. */
-    if (result === 'won' && b.cfg && b.cfg.trialBattle) { healPartyOnTrialWin(b); buildOrder(b); }
+    if (result === 'won' && b.cfg && b.cfg.trialBattle && !b.lawless) { healPartyOnTrialWin(b); buildOrder(b); }
     /* V74 TRIAL WARD LOG: the break line is logged when round 4
      * starts, but the 6-line battle log scrolls it out before the
      * result is delivered, so the grid log never shows the break
@@ -5734,6 +6524,9 @@
       // run holds Maren at 1 HP in rounds 1-3 and then breaks the
       // ward at round 4.
       trialWard: { held: !!b._trialWardHeld, broke: !!b._trialWardBroke },
+      lawless: !!b.lawless,
+      battleMap: b.battleMap ? b.battleMap.name : null,
+      permanentDeaths: permanentDeaths,
       survivors: aliveUnits(b, 'player').map(function (u) {
         return { name: u.name, kind: u.kind, hp: u.hp, maxHp: u.maxHp };
       }),
@@ -5931,7 +6724,7 @@
      * V104 FIX 1: press rides along too, same shape as the module
      * load stamp below, so window.__g.press is a function before
      * and during a battle, never a crash. */
-    if (typeof window !== 'undefined') { window.__g = { battle: b, press: __gPress }; }
+    if (typeof window !== 'undefined') { window.__g = { battle: b, press: __gPress, BATTLE_MAPS: BATTLE_MAPS, FIELD_SCALE: FIELD_SCALE, heightAt: heightAt, moveRange: moveRange, findPath: findPath, newBattle: newBattle }; }
     /* V78 A3: the probe reads window.__g.battle.result, but b.result
      * was unset until finishBattle ran, so a probe read mid-battle
      * saw undefined instead of a result. Stamp a start result now,

@@ -2470,14 +2470,14 @@
         /* V147 D1: the intro skips on A (confirm/start) or tap,
          * never B, so its prompt names A. A pressWait line really
          * advances on B, so that prompt keeps B. */
-        var promptText93 = (b.introActive && !b.pressWait) ? 'PRESS A OR TAP TO SKIP' : 'PRESS B OR TAP TO CONTINUE';
+        var promptText93 = 'PRESS B OR TAP TO CONTINUE'; /* V185: B-advance law, A does not advance text */
         ctx.font = 'bold 7px monospace';
         var promptAvail93 = MSG_BOX.x + MSG_BOX.w - 16 - (MSG_BOX.x + 16);
         if (ctx.measureText(promptText93).width > promptAvail93) {
           ctx.font = 'bold 6px monospace';
         }
         if (ctx.measureText(promptText93).width > promptAvail93) {
-          promptText93 = (b.introActive && !b.pressWait) ? 'PRESS A TO SKIP' : 'PRESS B TO CONTINUE';
+          promptText93 = 'PRESS B TO CONTINUE';
           ctx.font = 'bold 6px monospace';
         }
         ctx.fillText(promptText93, MSG_BOX.x + 16, MSG_BOX.y + MSG_BOX.h - 21);
@@ -3178,6 +3178,12 @@
       if (b.introActive && (action === 'confirm' || action === 'start')) {
         b.introSkip = true;
         b.queuedConfirm = true;
+        return;
+      }
+      /* V185: prompt says PRESS B, so B skips the intro too.
+       * No queued confirm: B is advance, not a command pick. */
+      if (b.introActive && action === 'cancel') {
+        b.introSkip = true;
         return;
       }
       /* V14 PRESS PROMPTS: a B press while a narration or victory

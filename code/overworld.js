@@ -3575,6 +3575,14 @@
     var realmParent = { harbor_house: 'saltquay', saltquay_cottage: 'saltquay', gatehollow_home: 'gatehollow' };
     var realmId = realmParent[mapId] || mapId;
     if (realmId !== 'road') { state.visitedMaps[realmId] = true; }
+    /* V185 REALM SYNC: field travel moves the Realm walker when
+     * it sat on a stale field town (Gatehollow node, Saltquay
+     * field). A non-field Realm position (Barleyford) is kept. */
+    if (REALM_NODES[realmId] &&
+        (!state.realmNode || !REALM_NODES[state.realmNode] ||
+         (REALM_NODES[state.realmNode].map && state.realmNode !== realmId))) {
+      state.realmNode = realmId;
+    }
     /* V94 M9: the banner updates the moment the map changes, not
      * only when the overworld render loop next runs. A teleport
      * that fires a story chain (Saltquay arrival) stops the loop
@@ -13214,8 +13222,8 @@
      * paired with the wrong rings. Leader is now 1.5px full-alpha
      * ink with a dot on the ring edge as well as the plaque edge.
      * Plaque, text, node and gap geometry are unchanged. */
-    ctx.strokeStyle = 'rgba(74,44,20,1)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(74,44,20,0.72)'; /* V178 calmer leader */
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(nx + ldx / llen * 8.6, ny + ldy / llen * 8.6);
     ctx.lineTo(pcx, pcy);
@@ -13234,21 +13242,29 @@
      * translucent parchment with a thinner edge, so terrain
      * ghosts through and the eight plaques stop covering more
      * chart than the pictograms. Text, geometry, leader same. */
-    var pg = ctx.createLinearGradient(bx0, ly - 1, bx0, ly + 10); /* V177 */
-    pg.addColorStop(0, 'rgba(244,228,186,0.88)');
-    pg.addColorStop(1, 'rgba(224,196,140,0.88)');
+    /* V178 LABELS: chamfered chart tag inside the same plate
+     * rect, night-dimmed so plaques stop glowing after dark.
+     * Geometry, gap and 9px font unchanged. */
+    var nightTag = (typeof realmPhase === 'function' && realmPhase() === 'NIGHT');
+    var pg = ctx.createLinearGradient(bx0, ly - 1, bx0, ly + 10);
+    pg.addColorStop(0, nightTag ? 'rgba(196,178,150,0.92)' : 'rgba(248,236,200,0.94)');
+    pg.addColorStop(1, nightTag ? 'rgba(158,138,108,0.92)' : 'rgba(228,202,148,0.94)');
     ctx.fillStyle = pg;
-    ctx.fillRect(bx0, ly - 1, tw + 2, 11); /* V177 smaller plate */
-    ctx.strokeStyle = 'rgba(100,70,30,0.62)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx0 + 0.5, ly - 0.5, tw + 1, 10);
+    ctx.beginPath();
+    ctx.moveTo(bx0 + 2, ly - 1); ctx.lineTo(bx0 + tw, ly - 1); ctx.lineTo(bx0 + tw + 2, ly + 1);
+    ctx.lineTo(bx0 + tw + 2, ly + 8); ctx.lineTo(bx0 + tw, ly + 10); ctx.lineTo(bx0 + 2, ly + 10);
+    ctx.lineTo(bx0, ly + 8); ctx.lineTo(bx0, ly + 1); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(100,70,30,0.78)';
+    ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = color; /* V178 type pin tick */
+    ctx.fillRect(side === 'left' ? bx0 + tw - 1 : bx0 + 1, ly + 8.4, 2, 1.2);
     /* V172 LABELS: the walker node's plaque gets a gold fill
      * and red-brown border so the current place reads first,
      * the FFTA single big place name read. Plaque geometry,
      * text and leader are unchanged; paint only. */
     var curNode = REALM_NODES[state.realmNode];
     if (curNode && curNode.name === text) {
-      ctx.fillStyle = 'rgba(238,196,84,0.45)';
+      ctx.fillStyle = 'rgba(240,198,84,0.92)'; /* V178 current solid gold */
       ctx.fillRect(bx0, ly - 1, tw + 2, 11); /* V177 */
       ctx.strokeStyle = 'rgba(140,44,30,0.95)';
       ctx.lineWidth = 1.6;
@@ -14914,14 +14930,14 @@
        * wide tan wash, pale casing, thinner bright red core,
        * so routes sit in the land instead of floating over it.
        * Same bow geometry, endpoints and hit areas. */
-      ctx.strokeStyle = 'rgba(186,146,88,0.38)';
-      ctx.lineWidth = 5.5;
+      ctx.strokeStyle = 'rgba(186,146,88,0.30)';
+      ctx.lineWidth = 4.6;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
       ctx.strokeStyle = 'rgba(246,236,204,0.55)';
       ctx.lineWidth = 3.2;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
-      ctx.strokeStyle = '#b83a24';
-      ctx.lineWidth = 1.7;
+      ctx.strokeStyle = '#a8432a'; /* V178 rust ink route */
+      ctx.lineWidth = 1.45;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
       /* V159 ROADS, V161 curve: FFTA route waypoint dots,
        * cream beads with a dark rim every 16px, kept clear of
@@ -14981,11 +14997,11 @@
     var phase = realmPhase();
     if (phase === 'DUSK') { ctx.fillStyle = 'rgba(232,120,40,0.16)'; ctx.fillRect(PX, PY, PW, PH); }
     if (phase === 'NIGHT') {
-      ctx.fillStyle = 'rgba(18,28,72,0.34)'; ctx.fillRect(PX, PY, PW, PH);
+      ctx.fillStyle = 'rgba(16,24,66,0.42)'; /* V178 real night */ ctx.fillRect(PX, PY, PW, PH);
       /* V176 NIGHT: warm lantern glow at the towns so night
        * is lived-in, not a flat blue filter. Under chips,
        * nodes and labels, paint only. */
-      ['gatehollow', 'dreamrest', 'saltquay', 'cragfall'].forEach(function (tid) {
+      ['gatehollow', 'dreamrest', 'saltquay', 'cragfall', 'reedbridge', 'barleyford', 'dunewell', 'hollowmoot'].forEach(function (tid) {
         var tn = REALM_NODES[tid];
         var tg = ctx.createRadialGradient(PX + tn.x, PY + tn.y, 1, PX + tn.x, PY + tn.y, 15);
         tg.addColorStop(0, 'rgba(255,190,90,0.42)');
@@ -14997,7 +15013,7 @@
         ctx.fillRect(PX + tn.x + 3, PY + tn.y + 2, 1.6, 1.6);
       });
       ctx.fillStyle = 'rgba(255,252,220,0.85)';
-      for (var sti = 0; sti < 26; sti++) {
+      for (var sti = 0; sti < 44; sti++) {
         var stx = PX + 8 + realmHash(sti, 7) * (PW - 16);
         var sty = PY + 22 + realmHash(3, sti) * 60;
         ctx.fillRect(stx, sty, 1, 1);
@@ -15065,13 +15081,13 @@
     var chipX = Math.max(PX + 128, PX + PW - 4 - dateW - 12); /* V174 slot clamp */
     var splitX = PX + PW - 10 - fundsW - 5;
     var dateGrad = ctx.createLinearGradient(chipX, PY + 4, chipX, PY + 18);
-    dateGrad.addColorStop(0, 'rgba(52,92,150,0.95)');
-    dateGrad.addColorStop(1, 'rgba(30,58,104,0.95)');
+    dateGrad.addColorStop(0, 'rgba(66,46,26,0.96)'); /* V178 unified HUD */
+    dateGrad.addColorStop(1, 'rgba(44,30,16,0.96)');
     ctx.fillStyle = dateGrad;
     ctx.fillRect(chipX, PY + 4, splitX - chipX, 14);
     var fundsGrad = ctx.createLinearGradient(splitX, PY + 4, splitX, PY + 18);
-    fundsGrad.addColorStop(0, 'rgba(46,122,72,0.95)');
-    fundsGrad.addColorStop(1, 'rgba(26,84,48,0.95)');
+    fundsGrad.addColorStop(0, 'rgba(66,46,26,0.96)');
+    fundsGrad.addColorStop(1, 'rgba(44,30,16,0.96)');
     ctx.fillStyle = fundsGrad;
     ctx.fillRect(splitX, PY + 4, PX + PW - 4 - splitX, 14);
     ctx.fillStyle = 'rgba(220,242,255,0.5)';
@@ -15080,6 +15096,8 @@
     ctx.fillRect(splitX + 1, PY + 5, PX + PW - 5 - splitX, 1);
     ctx.fillStyle = 'rgba(217,164,65,0.9)';
     ctx.fillRect(splitX, PY + 4, 1, 14);
+    ctx.fillStyle = '#5a8ac8'; ctx.fillRect(chipX + 1, PY + 16.4, splitX - chipX - 2, 1.2); /* V178 rules */
+    ctx.fillStyle = '#4aa864'; ctx.fillRect(splitX + 1, PY + 16.4, PX + PW - 5 - splitX, 1.2);
     ctx.strokeStyle = 'rgba(217,164,65,0.9)';
     ctx.lineWidth = 1;
     ctx.strokeRect(PX + PW - 3.5 - dateW - 12, PY + 4.5, dateW + 11, 13);
@@ -15474,7 +15492,7 @@
         ctx.beginPath(); ctx.arc(lx + 2, lcy, 3.1, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = legend[li][0];
         ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.arc(lx + 2, lcy, 2.7, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(lx + 2, lcy, 3.3, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = 'rgba(74,50,24,0.7)';
         ctx.lineWidth = 0.8;
         ctx.beginPath(); ctx.arc(lx + 2, lcy, 3.6, 0, Math.PI * 2); ctx.stroke();
@@ -15712,7 +15730,9 @@
     if (!state.everStarted) return;
     var el = document.getElementById('fed13-location');
     if (!el) return;
-    var text = MAPS[state.mapId].name + ' - ' + PERIODS[state.period].label;
+    var place185 = (state.mode === 'realmmap' && REALM_NODES[state.realmNode])
+      ? REALM_NODES[state.realmNode].name : MAPS[state.mapId].name; /* V185 */
+    var text = place185 + ' - ' + PERIODS[state.period].label;
     if (state._locText !== text) { state._locText = text; el.textContent = text; }
   }
   function setFieldHint(text) {
@@ -17431,7 +17451,7 @@
       /* V32 SCALE SNAP: same 384px snap as engine.js setupCanvases.
        * This hardcoded 448px used to override it on overworld entry,
        * and max-width then clamped it to 388px (uneven, 3px overflow). */
-      canvas.style.width = (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 430) ? '384px' : '448px';
+      canvas.style.width = (typeof window !== 'undefined' && window.innerWidth && window.innerWidth <= 430) ? '384px' : '512px';
       /* V32 mobile: height follows the rendered width (4:3), same
        * fix as engine.js setupCanvases. A pinned 336px stretched
        * the 256x192 surface ~21% taller on a 390px phone. */

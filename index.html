@@ -19,7 +19,7 @@
   body { font-family: monospace; color: #c8c8e8; text-align: center; }
   #fed13-ds { background: #0d1230; padding: 8px 8px 12px; max-width: 560px; margin: 0 auto; border-left: 2px solid #d9a441; border-right: 2px solid #d9a441; }
   #fed13-ds h1 { color: #ffe9a8; font-size: 18px; margin: 4px 0 10px; letter-spacing: 2px; border-bottom: 2px solid #d9a441; padding-bottom: 4px; }
-  canvas { display: inline-block; background: #000; border: 2px solid #d9a441; image-rendering: pixelated; width: 448px; height: auto; aspect-ratio: 4 / 3; max-width: 100%; vertical-align: top; }
+  canvas { display: inline-block; background: #000; border: 2px solid #d9a441; image-rendering: pixelated; width: 512px; height: auto; aspect-ratio: 4 / 3; max-width: 100%; vertical-align: top; }
   /* V111 F-A2/F-B2: the two screens live in one flex wrapper so a
    * wide viewport can lay them side by side. Default is the same
    * stacked column as before, so the mobile layout is unchanged. */
@@ -138,7 +138,7 @@
    * below; the deck compaction in the block above still applies at
    * every short height, wide or narrow. */
   @media (max-height: 820px) and (max-width: 1099px) {
-    #fed13-ds canvas { width: 380px !important; }
+    #fed13-ds canvas { width: 384px !important; }
   }
   /* V111 F-A2/F-B2 DESKTOP 2X: on a wide screen the game was a
    * 448px column in a 1280px window, about 70 percent empty dark
