@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v213';
+  var BUILD_ITERATION = 'v214';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -8469,18 +8469,49 @@
     },
     update:function(){textUpdate();},
     draw:function(){var J=window.FED13.jobs;var m=jobsBondkin();
+      /* V214 graphics: FFTA job card. Navy panel, gold border,
+       * parchment teaching-item cards, AP mastery bars, tier badge.
+       * Draw only; jobs data and equip rules unchanged from v213. */
       drawTopBanner(topCtx,'JOBS','72 jobs - 432 teaching items - 65 titles - DRAFT');
       clearScreen(bottomCtx,'#0a0a1e');
       if(!J){drawText(bottomCtx,'Jobs data missing.',10,20,'#fff');return;}
       var list=J.data.jobs;var start=Math.max(0,Math.min(jobsSel-4,list.length-10));
-      drawText(bottomCtx,m?(m.name+' '+(m.bloodline||'')+' job: '+(m.jobId||'none')+' title: '+(m.equippedTitle||'none')):'No Bondkin yet',10,14,'#ffe98a','9px monospace');
-      for(var i=0;i<10;i++){var job=list[start+i];if(!job)break;var un=m&&J.unlocked(m,job);
-        drawText(bottomCtx,((start+i)===jobsSel?'> ':'  ')+job.name+' T'+job.tier+(job.exclusive?' exclusive':'')+(un?'':' locked'),10,32+i*14,(start+i)===jobsSel?'#e8c838':(un?'#ffffff':'#777799'),'10px monospace');}
       var sel=list[jobsSel];var its=J.itemsForJob(sel.name);
-      drawText(topCtx,sel.name+' Tier '+sel.tier,10,52,'#e8c838','bold 13px monospace');
-      drawText(topCtx,'Bloodlines: '+sel.bloodlines.join(', '),10,70,'#c8c8e8','8px monospace');
-      its.forEach(function(it,i){drawText(topCtx,it.slot+': '+it.name+' teaches '+it.skill+' '+it.type+it.ap,10,88+i*13,'#ffffff','8px monospace');});
-      drawBottomHint(bottomCtx,'Up/Down job  A equip job  B back');}
+      var prog=(m&&m.skillProgress)||{};
+      function trunc(s,n){s=String(s||'');return s.length>n?s.slice(0,n-1)+'.':s;}
+      /* top detail card */
+      topCtx.fillStyle='#0b0b20';topCtx.fillRect(6,44,W-12,142);
+      topCtx.strokeStyle='#e8c838';topCtx.lineWidth=1;topCtx.strokeRect(6.5,44.5,W-13,141);
+      drawText(topCtx,trunc(sel.name,20),12,50,'#e8c838','bold 13px monospace');
+      topCtx.fillStyle='#d9a441';topCtx.fillRect(W-62,48,50,14);
+      drawText(topCtx,'TIER '+sel.tier,W-56,51,'#20242a','bold 9px monospace');
+      var selUn=m&&J.unlocked(m,sel);var selEq=m&&m.jobId===sel.name;
+      var mastered=0;its.forEach(function(it){if((prog[it.skill]||0)>=it.ap)mastered++;});
+      drawText(topCtx,selEq?'EQUIPPED':(selUn?'UNLOCKED':'LOCKED'),12,66,selEq?'#9ad86a':(selUn?'#8ab4f8':'#ff8a7a'),'bold 8px monospace');
+      drawText(topCtx,'Mastered '+mastered+'/6',76,66,'#ffe98a','8px monospace');
+      if(sel.exclusive)drawText(topCtx,'EXCLUSIVE',150,66,'#d9a441','bold 8px monospace');
+      drawText(topCtx,trunc(sel.bloodlines.join(', '),52),12,76,'#c8c8e8','8px monospace');
+      topCtx.fillStyle='#d9a441';topCtx.fillRect(12,86,W-24,1);
+      its.forEach(function(it,i){var y=90+i*16;var cur=Math.min(it.ap,prog[it.skill]||0);
+        var done=cur>=it.ap;var worn=m&&m.equipped&&m.equipped[it.slot]===it.name;
+        topCtx.fillStyle=done?'#e6d9a8':'#f2e8c8';topCtx.fillRect(10,y,W-20,14);
+        topCtx.fillStyle=worn?'#3f7a5a':'#8a6d1f';topCtx.fillRect(10,y,14,14);
+        drawText(topCtx,it.slot.charAt(0),14,y+3,'#ffffff','bold 8px monospace');
+        drawText(topCtx,trunc(it.name,17),27,y+3,'#20242a','bold 8px monospace');
+        drawText(topCtx,trunc(it.skill,13),112,y+3,'#5d6d7e','8px monospace');
+        topCtx.fillStyle='#cbbd93';topCtx.fillRect(174,y+4,28,6);
+        topCtx.fillStyle=done?'#d9a441':'#3f7a5a';topCtx.fillRect(176,y+4,Math.round(28*cur/it.ap),6);
+        drawText(topCtx,(done?'*':'')+cur+'/'+it.ap,205,y+3,'#20242a','8px monospace');});
+      /* bottom job list */
+      drawText(bottomCtx,m?(m.name+' '+(m.bloodline||'')+' job: '+(m.jobId||'none')+' title: '+(m.equippedTitle||'none')):'No Bondkin yet',10,8,'#ffe98a','9px monospace');
+      for(var i=0;i<10;i++){var job=list[start+i];if(!job)break;var un=m&&J.unlocked(m,job);
+        var isSel=(start+i)===jobsSel;var y2=24+i*14;
+        if(isSel){bottomCtx.fillStyle='#e8c838';bottomCtx.fillRect(6,y2-2,W-18,13);}
+        drawText(bottomCtx,(isSel?'> ':'  ')+trunc(job.name,24)+(m&&m.jobId===job.name?' *':''),10,y2,isSel?'#20242a':(un?'#ffffff':'#777799'),'10px monospace');
+        drawText(bottomCtx,'T'+job.tier+(job.exclusive?' EX':'')+(un?'':' locked'),W-72,y2,isSel?'#20242a':(un?'#c8c8e8':'#777799'),'9px monospace');}
+      bottomCtx.fillStyle='#3a3a5a';bottomCtx.fillRect(W-8,24,3,140);
+      bottomCtx.fillStyle='#e8c838';bottomCtx.fillRect(W-8,24+Math.round(126*jobsSel/Math.max(1,list.length-1)),3,14);
+      drawBottomHint(bottomCtx,'Up/Down  Left/Right page  A equip  B back');}
   };
   screens.party = {
     enter: function (data) {
@@ -10817,6 +10848,7 @@
 
   window.FED13 = {
     version: VERSION,
+    buildIteration: BUILD_ITERATION,
     state: state,
     get stateRef() { return state; },
     CLASSES: CLASSES,
