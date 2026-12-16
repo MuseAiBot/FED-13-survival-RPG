@@ -12624,11 +12624,11 @@
       desc: 'Gatehollow: home town below the gate.' },
     dreamrest: { x: 210, y: 46, name: 'Dreamrest', type: 'town', map: 'dreamrest', label: 'left', dy: -4, gap: 18, /* V195 gap 26 to 18 */
       desc: 'Dreamrest: snow town, ice and pines.' },
-    cragfall: { x: 128, y: 88, name: 'Cragfall', type: 'mountain', story: true, label: 'left', dy: -6, gap: 20,
+    cragfall: { x: 128, y: 88, name: 'Cragfall', type: 'mountain', story: true, label: 'left', dy: -6, gap: 18, /* V215 gap 20 to 18, plaque tight to ring like towns */
       desc: 'Cragfall: the Trial road climbs here.' },
     saltquay: { x: 118, y: 150, name: 'Saltquay', type: 'town', map: 'saltquay', label: 'left', dy: -4, gap: 18, /* V195 gap 24 to 18 */
       desc: 'Saltquay: harbor town and guild hall.' },
-    barleyford: { x: 30, y: 104, name: 'Barleyford', type: 'plain', label: 'right', dy: 0, gap: 20,
+    barleyford: { x: 30, y: 104, name: 'Barleyford', type: 'plain', label: 'right', dy: 0, gap: 18, /* V215 gap 20 to 18, plaque tight to ring */
       desc: 'Barleyford: barley plains, wild roams.' },
     reedbridge: { x: 216, y: 104, name: 'Reedbridge', type: 'river', label: 'left', dy: -15, gap: 16, /* V203 plaque beside its own ring, was dy -26 up by Hollowmoot */
       desc: 'Reedbridge: river crossing, ferries.' },
@@ -14746,7 +14746,7 @@
       ctx.scale(1, rh / rw);
       var rg = ctx.createRadialGradient(0, 0, rw * 0.15, 0, 0, rw);
       rg.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')');
-      rg.addColorStop(0.72, 'rgba(' + rgb + ',' + (alpha * 0.92) + ')'); /* V195 flat FFTA region core, firmer edge */
+      rg.addColorStop(0.84, 'rgba(' + rgb + ',' + (alpha * 0.98) + ')'); /* V215 flatter FFTA region core, was V195 0.72/0.92 airbrush */
       rg.addColorStop(1, 'rgba(' + rgb + ',0)');
       ctx.fillStyle = rg;
       ctx.beginPath(); ctx.arc(0, 0, rw, 0, Math.PI * 2); ctx.fill();
@@ -14755,11 +14755,11 @@
        * into FFTA pixel dither. Dots sit on and just outside
        * the rim at hash jitter, still inside the land clip. */
       ctx.fillStyle = 'rgba(' + rgb + ',' + (alpha * 0.55) + ')';
-      for (var rk = 0; rk < 56; rk++) {
-        if (realmHash(rx + rk, ry + 7) < 0.35) continue;
-        var ra = rk / 56 * Math.PI * 2;
+      for (var rk = 0; rk < 72; rk++) { /* V215 denser rim dither */
+        if (realmHash(rx + rk, ry + 7) < 0.25) continue;
+        var ra = rk / 72 * Math.PI * 2;
         var rr = rw * (0.92 + realmHash(ry + rk, rx + 3) * 0.16);
-        ctx.fillRect(Math.cos(ra) * rr - 0.7, Math.sin(ra) * rr - 0.7, 1.4, 1.4);
+        ctx.fillRect(Math.cos(ra) * rr - 0.8, Math.sin(ra) * rr - 0.8, 1.6, 1.6); /* V215 */
       }
       ctx.restore();
     }
@@ -15422,14 +15422,15 @@
       ctx.beginPath(); ctx.moveTo(mx - pw2, my + 5); ctx.lineTo(mx, my - ph2); ctx.lineTo(mx, my + 5); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#f4f4f4';
       ctx.beginPath();
-      ctx.moveTo(mx - pw2 * 0.38, my - ph2 * 0.36);
-      ctx.lineTo(mx - pw2 * 0.18, my - ph2 * 0.54);
+      /* V215 smaller snow cap, FFTA brown/grey peaks not alpine */
+      ctx.moveTo(mx - pw2 * 0.26, my - ph2 * 0.52);
+      ctx.lineTo(mx - pw2 * 0.13, my - ph2 * 0.68);
       ctx.lineTo(mx, my - ph2);
-      ctx.lineTo(mx + pw2 * 0.2, my - ph2 * 0.56);
-      ctx.lineTo(mx + pw2 * 0.38, my - ph2 * 0.36);
-      ctx.lineTo(mx + pw2 * 0.18, my - ph2 * 0.28);
-      ctx.lineTo(mx, my - ph2 * 0.44);
-      ctx.lineTo(mx - pw2 * 0.18, my - ph2 * 0.26);
+      ctx.lineTo(mx + pw2 * 0.14, my - ph2 * 0.70);
+      ctx.lineTo(mx + pw2 * 0.26, my - ph2 * 0.52);
+      ctx.lineTo(mx + pw2 * 0.13, my - ph2 * 0.44);
+      ctx.lineTo(mx, my - ph2 * 0.58);
+      ctx.lineTo(mx - pw2 * 0.13, my - ph2 * 0.42);
       ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(74,116,52,0.8)';
       ctx.fillRect(mx - pw2 - 0.6, my + 4.4, 1.8, 1.1);
@@ -16298,9 +16299,9 @@
         ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = 'rgba(74,58,36,0.50)'; /* V204 dashed ring softened, stops crossing the pictogram as a target */
+        ctx.strokeStyle = 'rgba(74,58,36,0.30)'; /* V215 dashed ring softer, ghost pictogram reads first */
         ctx.lineWidth = 1;
-        ctx.setLineDash([2, 2]);
+        ctx.setLineDash([1.5, 2.5]);
         ctx.beginPath(); ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
         /* V204: V166 mist swirl and centre dot deleted. At full ink
