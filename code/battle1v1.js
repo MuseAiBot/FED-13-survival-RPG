@@ -2274,7 +2274,7 @@
       if (!hints) { return; }
       ctx.save();
       ctx.fillStyle = '#d9a441';
-      ctx.fillRect(MSG_BOX.x + 8, MSG_BOX.y + MSG_BOX.h - 30, MSG_BOX.w - 16, 1);
+      ctx.fillRect(MSG_BOX.x + 12, MSG_BOX.y + MSG_BOX.h - 30, MSG_BOX.w - 24, 1); /* V186 inside frame */
       ctx.fillStyle = '#ffe9a8';
       /* V12 FIX: 6px at a +16 inset, the same inset the message
        * text uses, so the dialog art corner studs do not strike
@@ -2283,7 +2283,7 @@
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(hints[0], MSG_BOX.x + 16, MSG_BOX.y + MSG_BOX.h - 26);
-      if (hints[1]) { ctx.fillText(hints[1], MSG_BOX.x + 16, MSG_BOX.y + MSG_BOX.h - 16); }
+      if (hints[1]) { ctx.fillText(hints[1], MSG_BOX.x + 16, MSG_BOX.y + MSG_BOX.h - 18); }
       ctx.restore();
     }
 
@@ -2321,9 +2321,9 @@
         var bt = row.battler;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.font = 'bold 6px monospace';
+        ctx.font = 'bold 7px monospace'; /* V186: FOE/YOU first glyph read clipped at 6px/x+8 */
         ctx.fillStyle = '#d9a441';
-        ctx.fillText(row.tag, x + 8, ry + 1);
+        ctx.fillText(row.tag, x + 12, ry + 1);
         ctx.font = 'bold 8px monospace';
         var name = bt.displayName + '  Lv ' + bt.level;
         if (wide && bt.types && bt.types.length) {
@@ -2447,7 +2447,7 @@
        * visible: the band stops 4 px short of every edge. */
       if ((!state.busy && !state.over && !b.introActive && PANEL_HINTS[b.panel]) || b.pressWait || b.introActive) {
         ctx.fillStyle = '#10131a';
-        ctx.fillRect(MSG_BOX.x + 4, MSG_BOX.y + MSG_BOX.h - 32, MSG_BOX.w - 8, 28);
+        ctx.fillRect(MSG_BOX.x + 12, MSG_BOX.y + MSG_BOX.h - 32, MSG_BOX.w - 24, 20); /* V186: band inside 12px frame art, was overpainting it */
       }
       drawPanelHint(ctx);
       /* V14 PRESS PROMPTS: while a narration or victory line waits,
@@ -2487,7 +2487,7 @@
       var vS = (Math.sin((now / 400) * Math.PI) + 1) / 2;
       ctx.save();
       ctx.globalAlpha = 0.35 + 0.65 * vS;
-      ctx.fillText('v', MSG_BOX.x + MSG_BOX.w - 14, MSG_BOX.y + MSG_BOX.h - 14 + Math.sin((now / 400) * Math.PI) * -1);
+      ctx.fillText('v', MSG_BOX.x + MSG_BOX.w - 20, MSG_BOX.y + MSG_BOX.h - 22 + Math.sin((now / 400) * Math.PI) * -1);
       ctx.restore();
       ctx.restore();
       b.hitRects = [];

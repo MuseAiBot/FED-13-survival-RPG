@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v185';
+  var BUILD_ITERATION = 'v202';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -8364,6 +8364,25 @@
         ]
       });
     })();
+    /* V189 SKY GALLEON TYPES: Git-FED reference canon. Blimp is
+     * wholesale one armored body with NO boat part. Sail and hot
+     * air are the boat hull types. Same text in overworld fallback. */
+    entries.push({
+      id: 'skyGalleons',
+      title: 'Sky Galleon Types',
+      sub: 'Blimp, Sail, Hot Air.',
+      lines: [
+        'Three Sky Galleon types cross the sky lanes.',
+        'BLIMP: wholesale, one armored blimp body. NO boat part.',
+        'Blimp defense is high. Fleets buy them wholesale.',
+        'SAIL: boat hull, mast and rigging, gears inside the hull, wings.',
+        'Sail Galleons are customizable to a degree. Great speed, usually first.',
+        'HOT AIR: clear at a glance. Multicolored balloon, glowing sigils.',
+        'Hot Air boat hull hangs below the balloon. Wider battlefield movement, higher evasiveness.',
+        'Only Sail and Hot Air have boat hulls. A Blimp never does.',
+        'The first Galleon out of Saltquay flew white and gold sails.'
+      ]
+    });
     /* V84 E-31: Cutscenes section. Same text as the overworld
      * Grimoire entry: one entry for the whole section, with the
      * seen clips attached for the sub-list. The clips live in a
@@ -10114,11 +10133,72 @@
     }
     return null;
   }
+
+  function drawSkyGalleonTypesIcon(ctx, x, y, size) {
+    /* V190: three separate types in divided cells, not one stacked
+     * totem. Blimp alone on top with empty space below it, no boat
+     * part. Sail hull with wings bottom left. Balloon over boat
+     * bottom right. Local 40x40 coords. */
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size / 40, size / 40);
+    ctx.strokeStyle = 'rgba(217,164,65,0.55)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(2, 14.5); ctx.lineTo(38, 14.5);
+    ctx.moveTo(20.5, 15); ctx.lineTo(20.5, 38);
+    ctx.stroke();
+    /* BLIMP: armored body alone, nothing hanging below. */
+    ctx.fillStyle = '#c98a4a';
+    ctx.beginPath(); ctx.moveTo(6, 7); ctx.lineTo(2.5, 3.5); ctx.lineTo(2.5, 10.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#7a4a22';
+    ctx.beginPath(); ctx.ellipse(20, 7, 15, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(20, 7, 15, 4.5, 0, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#3f7a5a';
+    ctx.fillRect(12.5, 2, 3, 10); ctx.fillRect(18.5, 2, 3, 10); ctx.fillRect(24.5, 2, 3, 10);
+    ctx.fillStyle = '#d9a441'; ctx.fillRect(5, 6.5, 30, 1);
+    ctx.restore();
+    /* SAIL: mast, sail, wings, boat hull with gear inside. */
+    ctx.strokeStyle = '#f2e8c8'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(10, 17); ctx.lineTo(10, 31); ctx.stroke();
+    ctx.fillStyle = '#f2e8c8';
+    ctx.beginPath(); ctx.moveTo(11, 18); ctx.lineTo(17, 27); ctx.lineTo(11, 27); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d9a441';
+    ctx.beginPath(); ctx.moveTo(9, 20); ctx.lineTo(4, 27); ctx.lineTo(9, 27); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#c98a4a'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(4, 31); ctx.lineTo(1.5, 26.5);
+    ctx.moveTo(16, 31); ctx.lineTo(18.5, 26.5);
+    ctx.stroke();
+    ctx.fillStyle = '#6b3f1d';
+    ctx.beginPath(); ctx.moveTo(3, 31); ctx.lineTo(17, 31); ctx.lineTo(14, 36); ctx.lineTo(6, 36); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffd75e'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(10, 33.5, 1.8, 0, Math.PI * 2); ctx.stroke();
+    /* HOT AIR: striped balloon with sigil, ropes, boat below. */
+    ctx.save();
+    ctx.beginPath(); ctx.arc(30, 22, 6, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#b84a6b'; ctx.fillRect(24, 16, 3, 12); ctx.fillRect(33, 16, 3, 12);
+    ctx.fillStyle = '#3f7a8a'; ctx.fillRect(27, 16, 3, 12);
+    ctx.fillStyle = '#d9a441'; ctx.fillRect(30, 16, 3, 12);
+    ctx.restore();
+    ctx.strokeStyle = '#ffd75e'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(30, 22, 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#f2e8c8';
+    ctx.beginPath();
+    ctx.moveTo(26, 27); ctx.lineTo(25, 33);
+    ctx.moveTo(34, 27); ctx.lineTo(35, 33);
+    ctx.stroke();
+    ctx.fillStyle = '#6b3f1d';
+    ctx.beginPath(); ctx.moveTo(24, 33); ctx.lineTo(36, 33); ctx.lineTo(33, 37); ctx.lineTo(27, 37); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
   function drawGrimoirePortrait(ctx, entry, x, y, size) {
     var path = grimoirePortraitFor(entry);
     ctx.fillStyle = '#14142a';
     ctx.fillRect(x, y, size, size);
-    if (path) {
+    if (entry && entry.id === 'skyGalleons') {
+      drawSkyGalleonTypesIcon(ctx, x, y, size);
+    } else if (path) {
       drawImageOrNull(ctx, path, x, y, size, size);
     } else {
       drawGrimoireBookIcon(ctx, x + Math.floor(size / 2) - 8, y + Math.floor(size / 2) - 10, 16, 20, '#d9a441', GRIMOIRE_PARCHMENT);
@@ -10331,8 +10411,11 @@
         }
       } else {
         drawText(bottomCtx, 'GRIMOIRE', 10, 8, '#e8c838', '11px monospace');
-        for (var j2 = 0; j2 < entries.length; j2++) {
-          var ey = 24 + j2 * 21;
+        var win2 = 7;
+        var start2 = 0;
+        if (entries.length > win2) { start2 = Math.max(0, Math.min(grimoireSel - 3, entries.length - win2)); }
+        for (var j2 = start2; j2 < Math.min(entries.length, start2 + win2); j2++) {
+          var ey = 24 + (j2 - start2) * 21;
           var eSel = (j2 === grimoireSel);
           if (eSel) {
             bottomCtx.fillStyle = '#e8c838';
@@ -10364,7 +10447,7 @@
         var pagesD2 = Math.max(1, Math.ceil(allD2.length / 9));
         hint = (pagesD2 > 1 && (grimoireDetailPage || 0) < pagesD2 - 1) ? 'B: next page ' + ((grimoireDetailPage || 0) + 1) + '/' + pagesD2 + '  X: back' : 'B: back to the list  X: back';
       } else {
-        hint = 'A: open  B or X: back to the menu';
+        hint = 'A: open  B or X: back to the menu'; /* V191: engine Grimoire returns to menu; overworld footer says field */
       }
       drawBottomHint(bottomCtx, hint);
       drawTextBox(bottomCtx);

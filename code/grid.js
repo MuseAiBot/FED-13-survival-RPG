@@ -95,8 +95,8 @@
   var GRID_OX = 128; /* screen x of tile (0, 0) center */
   var GRID_OY = 50;
   /* V182 BIGGER MAP: field drawn 1.25x, board 240x120 on 256x192. */
-  var FIELD_SCALE = 1.25;
-  var FIELD_CX = 128, FIELD_CY = 104, FIELD_FX = 128, FIELD_FY = 98;  /* screen y of tile (0, 0) top. 50, not 24: the battle
+  var FIELD_SCALE = 1.32; /* V187 spacing: board 253 wide */
+  var FIELD_CX = 128, FIELD_CY = 101, FIELD_FX = 128, FIELD_FY = 98; /* V187 */  /* screen y of tile (0, 0) top. 50, not 24: the battle
    * log strip sits at the top of the bottom screen (y 0-14), and the
    * grid must start low enough that no unit chrome reaches it. The
    * topmost tile has py 50, so its HP bar sits at y 20-23, its active
@@ -461,14 +461,75 @@
   function asset(name) { return 'assets/' + name; }
 
   /* Iso math. Fixed angled view, no rotation, no zoom. */
+  /* V187 VIEW ANGLE: 4 isometric angles. Logic coords never
+   * change; only the view transform rotates. viewCoords maps a
+   * logical tile to view-grid coords, inverseViewCoords maps
+   * back. currentViewAngle mirrors b.viewAngle for the many
+   * tileToScreen call sites that have no battle handle; it is
+   * synced in drawBottomScreen, handleTap, handleKey and
+   * handlePress before any transform runs. */
+  var currentViewAngle = 0;
+  function viewCoords(x, y, a) {
+    a = (a === undefined ? currentViewAngle : a) & 3;
+    if (a === 1) { return { x: y, y: (GRID_N - 1) - x }; }
+    if (a === 2) { return { x: (GRID_N - 1) - x, y: (GRID_N - 1) - y }; }
+    if (a === 3) { return { x: (GRID_N - 1) - y, y: x }; }
+    return { x: x, y: y };
+  }
+  function inverseViewCoords(vx, vy, a) {
+    a = (a === undefined ? currentViewAngle : a) & 3;
+    if (a === 1) { return { x: (GRID_N - 1) - vy, y: vx }; }
+    if (a === 2) { return { x: (GRID_N - 1) - vx, y: (GRID_N - 1) - vy }; }
+    if (a === 3) { return { x: vy, y: (GRID_N - 1) - vx }; }
+    return { x: vx, y: vy };
+  }
+  function viewDepth(x, y) { var v = viewCoords(x, y); return v.x + v.y; }
+  function rotateFacing(f, a) {
+    a = (a === undefined ? currentViewAngle : a) & 3;
+    var vec = { 0: [0, 1], 1: [-1, 0], 2: [1, 0], 3: [0, -1] }[f] || [0, 1];
+    var vx = vec[0], vy = vec[1];
+    if (a === 1) { var t1 = vx; vx = vy; vy = -t1; }
+    else if (a === 2) { vx = -vx; vy = -vy; }
+    else if (a === 3) { var t3 = vx; vx = -vy; vy = t3; }
+    if (vx === 1) { return DIR.RIGHT; }
+    if (vx === -1) { return DIR.LEFT; }
+    if (vy === -1) { return DIR.UP; }
+    return DIR.DOWN;
+  }
+  function syncViewAngle(b) {
+    currentViewAngle = ((b && b.viewAngle) || 0) & 3;
+    return currentViewAngle;
+  }
+  function rotateView(b, dir) {
+    if (!b || b.ended) { return; }
+    b.viewAngle = (((b.viewAngle || 0) + dir) % 4 + 4) % 4;
+    syncViewAngle(b);
+    b.units.forEach(function (u) {
+      var pp = tileToScreen(u.x, u.y); u.px = pp.x; u.py = pp.y;
+    });
+    gridSfx('menu-move');
+  }
+  function screenDeltaToLogical(dx, dy) {
+    /* V187: arrows keep their angle-0 meaning in view space,
+     * then inverse-rotate to logical, so Right always moves
+     * the cursor toward screen right at every angle. */
+    var vx = dx, vy = dy;
+    var a = currentViewAngle & 3;
+    if (a === 1) { return { x: -vy, y: vx }; }
+    if (a === 2) { return { x: -vx, y: -vy }; }
+    if (a === 3) { return { x: vy, y: -vx }; }
+    return { x: vx, y: vy };
+  }
   function tileToScreen(x, y) {
+    var v = viewCoords(x, y);
     return {
-      x: GRID_OX + (x - y) * (TILE_W / 2),
-      y: GRID_OY + (x + y) * (TILE_H / 2) - heightAt(null, x, y) * HEIGHT_STEP
+      x: GRID_OX + (v.x - v.y) * (TILE_W / 2),
+      y: GRID_OY + (v.x + v.y) * (TILE_H / 2) - heightAt(null, x, y) * HEIGHT_STEP
     };
   }
   function flatTileToScreen(x, y) {
-    return { x: GRID_OX + (x - y) * (TILE_W / 2), y: GRID_OY + (x + y) * (TILE_H / 2) };
+    var v = viewCoords(x, y);
+    return { x: GRID_OX + (v.x - v.y) * (TILE_W / 2), y: GRID_OY + (v.x + v.y) * (TILE_H / 2) };
   }
   function screenToTile(px, py) {
     /* V11: taps map from the diamond CENTER, not the top vertex.
@@ -476,21 +537,33 @@
      * sees is centered 8px below it, and the old inverse (with no -1
      * on dy) rounded a center tap to a neighboring tile: tapping the
      * middle of blue tile (4,3) selected (5,4), so tap-to-move never
-     * moved. With dy shifted by one half-tile, every tile center and
-     * every top vertex round-trips to its own tile. */
+     * moved. With dy shifted by one half-tile, every tile center
+     * round-trips to its own tile. V196: top vertices do NOT round
+     * trip on raised tiles (nearest-center picking gives the point
+     * to the screen-behind neighbor); confirm feeds the center. */
     /* V179: raised diamond pick, front tiles first. */
-    for (var sum = 10; sum >= 0; sum--) {
-      for (var tx = 0; tx < GRID_N; tx++) {
-        var ty = sum - tx;
-        if (ty < 0 || ty >= GRID_N) continue;
+    var bestTile = null, bestDist = 1e9, bestDepth = -1;
+    for (var tx = 0; tx < GRID_N; tx++) {
+      for (var ty = 0; ty < GRID_N; ty++) {
         var tp = tileToScreen(tx, ty);
         if (Math.abs(px - tp.x) / (TILE_W / 2) + Math.abs(py - (tp.y + TILE_H / 2)) / (TILE_H / 2) <= 1) {
-          return { x: tx, y: ty };
+          /* V187: nearest diamond center wins, front depth
+           * breaks ties. Front-most alone stole center taps
+           * from low tiles behind raised front tiles at
+           * rotated angles (35/36 round-trip). */
+          var dist187 = Math.abs(px - tp.x) / (TILE_W / 2) + Math.abs(py - (tp.y + TILE_H / 2)) / (TILE_H / 2);
+          var dep = viewDepth(tx, ty);
+          if (dist187 < bestDist - 0.001 || (Math.abs(dist187 - bestDist) <= 0.001 && dep > bestDepth)) {
+            bestDist = dist187; bestDepth = dep; bestTile = { x: tx, y: ty };
+          }
         }
       }
     }
-    var dx = (px - GRID_OX) / (TILE_W / 2);
-    var dy = (py - GRID_OY) / (TILE_H / 2) - 1;
+    if (bestTile) { return bestTile; }
+    var vdx = (px - GRID_OX) / (TILE_W / 2);
+    var vdy = (py - GRID_OY) / (TILE_H / 2) - 1;
+    var inv = inverseViewCoords((vdx + vdy) / 2, (vdy - vdx) / 2);
+    var dx = inv.x - inv.y, dy = inv.x + inv.y;
     /* V81 E-17: Math.round of a small negative yields -0, which
      * survives clamp and key() even though -0 === 0. Normalize
      * -0 to +0 here, so the cursor never carries a negative zero. */
@@ -919,18 +992,18 @@
     ctx.beginPath(); ctx.ellipse(sx, sy + 2, 11, 4, 0, 0, Math.PI * 2); ctx.fill();
     /* Chibi body: big head, short body. */
     ctx.fillStyle = color;
-    ctx.beginPath(); ctx.arc(sx, y - 18, 8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(sx - 6, y - 12, 12, 10);
+    ctx.beginPath(); ctx.arc(sx, y - 15, 7, 0, Math.PI * 2); ctx.fill(); /* V187 */
+    ctx.fillRect(sx - 5, y - 10, 10, 9);
     ctx.fillStyle = accent;
-    ctx.fillRect(sx - 6, y - 12, 12, 3);
+    ctx.fillRect(sx - 5, y - 10, 10, 3); /* V187 */
     /* Eyes. */
     ctx.fillStyle = '#202020';
-    ctx.fillRect(sx - 4, y - 20, 2, 3);
-    ctx.fillRect(sx + 2, y - 20, 2, 3);
+    ctx.fillRect(sx - 4, y - 17, 2, 3);
+    ctx.fillRect(sx + 2, y - 17, 2, 3);
     /* Side marker: player units get a blue base ring, foes a red one. */
     ctx.strokeStyle = unit.side === 'player' ? '#3a7ae8' : '#e84a3a';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(sx, sy + 2, 13, 5, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(sx, sy + 2, 11, 4, 0, 0, Math.PI * 2) /* V187 */; ctx.stroke();
     /* V20 U8/U11: the name label is NOT drawn here any more. It used
      * to be drawn under the token inside the sprite pass, so a
      * sprite drawn later (a foe standing in front) covered it, and
@@ -972,10 +1045,28 @@
     ctx.lineJoin = 'round';
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#101010';
-    var maxW = 56; /* V185: plate max 60 field px, was 74 */
-    ctx.font = 'bold 7px monospace';
-    if (ctx.measureText(label).width > maxW) { ctx.font = 'bold 6px monospace'; }
-    if (ctx.measureText(label).width > maxW) { ctx.font = 'bold 5px monospace'; }
+    var maxW = 48; /* V187 compact plate, was 56 */
+    /* V186: shorten the display name before shrinking type.
+     * 5px field type was illegible and long names still
+     * truncated. Candidates keep the distinguishing word:
+     * Saltwake Cutthroat Captain Bram reads Cutthroat,
+     * Maren Saltwright of the Long Shore reads M. Saltwright.
+     * Full name still shows in turn list and status box. */
+    ctx.font = 'bold 6px monospace';
+    if (ctx.measureText(label).width > maxW) {
+      var words186 = label.split(' ');
+      if (words186.length > 1) {
+        var cands186 = [words186[0] + ' ' + words186[1],
+          words186[0].charAt(0) + '. ' + words186[1],
+          words186[1], words186[0]];
+        for (var ci186 = 0; ci186 < cands186.length; ci186++) {
+          if (ctx.measureText(cands186[ci186]).width <= maxW) {
+            label = cands186[ci186]; break;
+          }
+        }
+      }
+    }
+    ctx.font = 'bold 6px monospace'; /* V187 quiet plate type */
     if (ctx.measureText(label).width > maxW) {
       while (label.length > 1 && ctx.measureText(label + '...').width > maxW) {
         label = label.slice(0, -1);
@@ -983,59 +1074,98 @@
       label = label + '...';
     }
     var labelW = ctx.measureText(label).width;
-    var halfW = labelW / 2 + 2;
+    var halfW = labelW / 2 + 4; /* V194 first glyph clears side tick */
     var anchorX = sx;
-    var anchorY = sy + 15;
+    var anchorY = sy + 13; /* V187 */
     var lxFinal = anchorX;
     var baseY = anchorY;
     if (placed) {
-      var dys = [0, 11, -11];
-      var dxs = [0, -10, 10];
+      var dys = [0, -12, 12, -24, 24, -36, 36]; /* V197: 12 = plate 11 + gutter; outer ring breaks cluster pigeonhole */
+      var dxs = [0, -8, 8, -16, 16, -24, 24, -32, 32]; /* V194: wider sideways ring for dense clusters */
       var bestScore = null;
       for (var yi = 0; yi < dys.length; yi++) {
         var tryY = anchorY + dys[yi];
-        if (tryY > 143 || tryY < 46) { continue; }
+        if (tryY > 140 || tryY < 40) { continue; } /* V187 */
         for (var xi = 0; xi < dxs.length; xi++) {
           var tryX = anchorX + dxs[xi];
-          if (tryX - halfW < 28) { tryX = 28 + halfW; }
-          if (tryX + halfW > 228) { tryX = 228 - halfW; }
+          if (tryX - halfW < 35) { tryX = 35 + halfW; } /* V191 scale-aware */
+          if (tryX + halfW > 221) { tryX = 221 - halfW; } /* V191 scale-aware */
           var score = Math.abs(dys[yi]) * 2 + Math.abs(tryX - anchorX) * 1.5 +
             (dys[yi] > 0 ? 8 : 0); /* V185: prefer up onto own tile, not down into neighbor */
           for (var pi = 0; pi < placed.length; pi++) {
             var q = placed[pi];
+            if (!q.soft && q.tx === unit.x && q.ty === unit.y) { continue; } /* V192: own target seed must not exile own plate; V197 soft sprite boxes still count */
             var xo = Math.min(tryX + halfW, q.x1) - Math.max(tryX - halfW, q.x0);
             var yo = (q.y0 !== undefined)
               ? Math.min(tryY + 2, q.y1) - Math.max(tryY - 9, q.y0)
               : 11 - Math.abs(tryY - q.y);
-            if (xo > 0 && yo > 0) { score += xo * yo * 10; }
+            /* V194: 2px gutter. Edge-touching seams scored clean
+             * before, so plate tails joined into one bar. */
+            if (q.soft) {
+              /* V197: soft sprite avoidance. Covering a sprite body
+               * costs by overlap area, so a deploy plate steps aside
+               * when a cheap candidate exists, but never exiles
+               * itself to an empty tile in a boxed-in cluster
+               * (V186 hard seeding regression). Plate-vs-plate
+               * below stays hard. */
+              if (xo > 0 && yo > 0) { score += xo * yo * 2; }
+            } else if (xo > -2 && yo > -2) { score += 10000 + (xo + 2) * (yo + 2) * 20; }
           }
           if (bestScore === null || score < bestScore) {
             bestScore = score; baseY = tryY; lxFinal = tryX;
           }
         }
       }
-      placed.push({ x0: lxFinal - halfW, x1: lxFinal + halfW, y: baseY });
     }
-    if (baseY > 143) { baseY = 143; }
-    if (lxFinal - halfW < 28) { lxFinal = 28 + halfW; }
-    if (lxFinal + halfW > 228) { lxFinal = 228 - halfW; }
-    /* Leader tick back to the feet when nudged off anchor. */
+    if (baseY > 140) { baseY = 140; } /* V187 */
+    /* V186: edge clamp leaves camera-pan margin (was 28..228,
+     * 3 screen px, clipped during pan). Record the painted
+     * box after clamping, not before. */
+    if (lxFinal - halfW < 35) { lxFinal = 35 + halfW; } /* V191: fx24 = screen -9 */
+    if (lxFinal + halfW > 221) { lxFinal = 221 - halfW; } /* V191 */
+    if (placed) {
+      placed.push({ x0: lxFinal - halfW, x1: lxFinal + halfW, y: baseY, y0: baseY - 9, y1: baseY + 2, plate: 1 }); /* V197 real box, 11 tall; V199 plate tag for tick clip */
+    }
+    ctx.fillStyle = 'rgba(8,10,18,0.88)'; /* V197: firmer so diamond tips do not ghost through the plate edge */
+    ctx.fillRect(lxFinal - halfW, baseY - 9, halfW * 2, 11); /* V197: 1px top padding, glyph tops clear */
+    /* V186: identity color rides the top bar, glyphs are
+     * cream. Red Maren text on black was low contrast. */
+    ctx.fillStyle = identityUnitColor(unit);
+    ctx.fillRect(lxFinal - halfW, baseY - 9, halfW * 2, 1); /* V197 */
+    ctx.fillStyle = unit.side === 'player' ? '#3a7ae8' : '#e84a3a';
+    ctx.fillRect(lxFinal - halfW, baseY - 9, 3, 11); /* V197 */
+    /* Leader tick back to the feet when nudged off anchor,
+     * drawn after the plate so it is never covered by it.
+     * V199: clip the tick against earlier plate boxes (V193
+     * evenodd trick). The angle-3 stripe through S. Lookout
+     * was the lower Cutthroat plate's tick, not a tree trunk:
+     * props paint under plates, ticks painted over them. */
     if (Math.abs(lxFinal - anchorX) > 2 || Math.abs(baseY - anchorY) > 2) {
-      ctx.strokeStyle = 'rgba(8,10,18,0.65)';
+      ctx.save();
+      if (placed) {
+        ctx.beginPath();
+        ctx.rect(-100, -100, 500, 400);
+        for (var qi199 = 0; qi199 < placed.length - 1; qi199++) {
+          var qp199 = placed[qi199];
+          if (qp199.plate) {
+            ctx.rect(qp199.x0 - 1, qp199.y0 - 1, (qp199.x1 - qp199.x0) + 2, (qp199.y1 - qp199.y0) + 2);
+          }
+        }
+        ctx.clip('evenodd');
+      }
+      ctx.strokeStyle = 'rgba(255,233,168,0.85)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(lxFinal, baseY - 10);
+      ctx.moveTo(lxFinal, baseY - 10); /* V197 */
       ctx.lineTo(sx, sy + 6);
       ctx.stroke();
+      ctx.restore();
     }
-    ctx.fillStyle = 'rgba(8,10,18,0.78)';
-    ctx.fillRect(lxFinal - halfW, baseY - 9, halfW * 2, 11);
-    ctx.fillStyle = unit.side === 'player' ? '#3a7ae8' : '#e84a3a';
-    ctx.fillRect(lxFinal - halfW, baseY - 9, halfW * 2, 2);
     ctx.strokeText(label, lxFinal, baseY);
-    ctx.fillStyle = identityUnitColor(unit);
+    ctx.fillStyle = '#fff8e8';
     ctx.fillText(label, lxFinal, baseY);
     ctx.restore();
+    return { x0: lxFinal - halfW, x1: lxFinal + halfW, y0: baseY - 9, y1: baseY + 2 }; /* V197 plate box */
   }
 
   /* ------------------------------------------------------------------ */
@@ -1275,15 +1405,16 @@
     ctx.globalAlpha = 0.75 + 0.25 * Math.sin((now + unitPhase(unit)) / 500);
     ctx.strokeStyle = unit.side === 'player' ? '#3a7ae8' : '#e84a3a';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(sx, sy + 2, 13, 5, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(sx, sy + 2, 11, 4, 0, 0, Math.PI * 2) /* V187 */; ctx.stroke();
     ctx.restore();
     if (!imageReady(img)) {
       drawUnitToken(ctx, unit, sx, sy, bob);
       return;
     }
-    var row = Math.min(unit.facing, 3);
+    var face187 = rotateFacing(unit.facing);
+    var row = Math.min(face187, 3);
     var mirror = false;
-    if (unit.facing === DIR.LEFT) { row = DIR.RIGHT; mirror = true; }
+    if (face187 === DIR.LEFT) { row = DIR.RIGHT; mirror = true; }
     var cx = sx + dx;
     var cy = sy + dy + bob;
     /* V43: lunge speed streaks. Three short lines trail behind a
@@ -1311,11 +1442,11 @@
     }
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(cx, cy - 10);
+    ctx.translate(cx, cy - 8); /* V187 */
     if (rot !== 0) { ctx.rotate(rot); }
     ctx.scale(mirror ? -(1 + landSquash * 0.12) : (1 + landSquash * 0.12), 1 - landSquash * 0.18);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, col * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H, -FRAME_W / 2, -FRAME_H / 2, FRAME_W, FRAME_H);
+    ctx.drawImage(img, col * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H, -12, -12, 24, 24); /* V187 */
     ctx.restore();
     /* Hit flash: white blink while the hit reaction shakes. V12: a
      * longer, brighter blink so the hit reads at a glance. V43: a
@@ -1326,7 +1457,7 @@
         ctx.save();
         ctx.globalAlpha = fa;
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(cx - FRAME_W / 2, cy - FRAME_H + 6, FRAME_W, FRAME_H);
+        ctx.fillRect(cx - 12, cy - 20, 24, 24); /* V187 */
         ctx.restore();
       }
     }
@@ -1354,16 +1485,17 @@
     ctx.globalAlpha = 0.75 + 0.25 * Math.sin((now + unitPhase(unit)) / 500);
     ctx.strokeStyle = unit.side === 'player' ? '#3a7ae8' : '#e84a3a';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(sx, sy + 2, 13, 5, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(sx, sy + 2, 11, 4, 0, 0, Math.PI * 2) /* V187 */; ctx.stroke();
     ctx.restore();
     /* Sheet layout: rows are directions, columns are poses. A sheet
      * shorter than 6 columns falls back to the idle column. */
     var cols = Math.max(1, Math.floor(img.naturalWidth / FRAME_W));
     var rows = Math.max(1, Math.floor(img.naturalHeight / FRAME_H));
     var col = Math.min(frame, cols - 1);
-    var row = Math.min(unit.facing, rows - 1);
+    var face187 = rotateFacing(unit.facing); /* V187 */
+    var row = Math.min(face187, rows - 1);
     var mirror = false;
-    if (unit.facing === DIR.LEFT && rows < 4) { row = DIR.RIGHT; mirror = true; }
+    if (face187 === DIR.LEFT && rows < 4) { row = DIR.RIGHT; mirror = true; }
     /* V11: attack lunge toward the facing, same 8px lunge the starter
      * sprites already play, so Bondkin and foes lunge too. V43: the
      * lunge winds back first, then snaps out, and a hit shakes the
@@ -1383,8 +1515,8 @@
     if (frame === POSE.HIT && poseAge < 300) {
       hitOff = hitPoseOffset(unit, now, poseAge);
     }
-    var dx = sx - FRAME_W / 2 + lungeX + hitOff.x;
-    var dy = sy - FRAME_H + 6 + bob + lungeY + hitOff.y;
+    var dx = sx - 12 + lungeX + hitOff.x; /* V187 sprite 24px */
+    var dy = sy - 20 + bob + lungeY + hitOff.y;
     /* V43: lunge speed streaks trailing behind the sprite. */
     if ((frame === POSE.ATTACK || frame === POSE.CAST) && lap > 0.25 && lap < 1) {
       var streakA = (1 - lap) * 0.5;
@@ -1413,7 +1545,7 @@
       ctx.scale(-1, 1);
     }
     ctx.drawImage(img, col * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H,
-      dx, dy, FRAME_W, FRAME_H);
+      dx, dy, 24, 24); /* V187 */
     ctx.restore();
     /* V11: hit flash on every unit, not only starters. V12: longer
      * and brighter, so the hit reads at a glance. V43: smooth
@@ -1424,7 +1556,7 @@
         ctx.save();
         ctx.globalAlpha = fa;
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(dx, dy, FRAME_W, FRAME_H);
+        ctx.fillRect(dx, dy, 24, 24); /* V187 */
         ctx.restore();
       }
     }
@@ -1631,7 +1763,7 @@
 
     var wildlife = makeUnit({
       name: starter.name, kind: 'Wildlife', side: 'player',
-      x: 0, y: 2, facing: DIR.RIGHT,
+      x: 0, y: 1, facing: DIR.RIGHT, /* V187 spread start */
       hp: canonicalWildlifeMaxHp(starter.name, 5), level: 5, speed: starter.speed, atk: starter.atk, move: starter.move,
       color: starter.color, accent: starter.accent,
       sheet: cfg.starterSprite || starter.sheet || null,
@@ -1642,7 +1774,7 @@
     var bondkin = makeUnit({
       name: bondkinName, kind: 'Bondkin', bloodline: blood.id,
       totem: blood.totem, job: blood.job, side: 'player',
-      x: 0, y: 3, facing: DIR.RIGHT,
+      x: 0, y: 4, facing: DIR.RIGHT, /* V187 spread start */
       hp: canonicalBondkinMaxHp(blood.id, 5), level: 5, speed: blood.speed, atk: blood.atk, move: blood.move,
       color: blood.color, accent: blood.accent, sheet: blood.sheet,
       /* V14 LEAF CUT: the Elf Bondkin carries her signature move. */
@@ -1881,7 +2013,7 @@
       onEnd: (typeof onEnd === 'function') ? onEnd : null,
       roster: roster,
       units: units,
-      phase: 'deploy',      /* deploy, intro, turn, move, action, target, facing, enemy, anim, dialogue, won, lost */
+      phase: 'deploy', viewAngle: 0, /* V187 4 view angles, logic unchanged */
       endPressed: false,    /* V14: a confirm press or tap on the VICTORY / DEFEAT banner. */
       round: 1,
       order: [],
@@ -2064,7 +2196,7 @@
     return out;
   }
 
-  function addFloat(b, unit, text, color, size, yOff) {
+  function addFloat(b, unit, text, color, size, yOff, stackOff) {
     var p = tileToScreen(unit.x, unit.y);
     /* V12: yOff stacks floats downward from the anchor, so the damage
      * number, the facing label and KO never print on top of each other.
@@ -2081,7 +2213,24 @@
      * The shift depends only on the tile, so the damage, facing and
      * KO floats on one unit move together and keep their stacking. */
     var shift = Math.max(0, 104 - p.y);
-    b.floats.push({ x: p.x, y: p.y - 30 + (yOff || 0) + shift, text: String(text), color: color || '#ffffff', t: 0, size: size || 10 });
+    var y199 = p.y - 30 + (yOff || 0) + shift;
+    var floorY199 = 0;
+    if (stackOff != null) {
+      /* V199: park REVIVED/heal below the prompt strip and the
+       * map/lawless plates. Those bands are screen px; the old
+       * field-space clear line landed inside prompt line 2 at
+       * FIELD_SCALE 1.32, so the full-alpha REVIVED plate sat
+       * on the prompt and the heal faded across the map plate.
+       * Convert the plate-top target back to a field baseline:
+       * fieldY = 98 + (screenY - 101) / FIELD_SCALE. Spawn 6
+       * field px below the floor so it still rises into park. */
+      var screenX199 = 128 + (p.x - 128) * FIELD_SCALE;
+      var overPlate199 = screenX199 - 35 < 112;
+      var topScreen199 = overPlate199 ? (b.lawless ? 59 : 45) : 32;
+      floorY199 = 98 + (topScreen199 - 101) / FIELD_SCALE + (size || 10) + 2 + stackOff;
+      if (y199 < floorY199 + 6) { y199 = floorY199 + 6; }
+    }
+    b.floats.push({ x: p.x, y: y199, text: String(text), color: color || '#ffffff', t: 0, size: size || 10, floorY: floorY199 });
   }
   function addEffect(b, fxName, unit, size) {
     var p = tileToScreen(unit.x, unit.y);
@@ -2293,11 +2442,11 @@
     return dmg;
   }
 
-  function healUnit(b, caster, target, amount, fxName) {
+  function healUnit(b, caster, target, amount, fxName, stackOff) {
     var healed = Math.min(amount, target.maxHp - target.hp);
     target.hp += healed;
     if (fxName) { addEffect(b, fxName, target, 48); }
-    addFloat(b, target, '+' + healed, '#3ae84a', 12);
+    addFloat(b, target, '+' + healed, '#3ae84a', 12, 0, stackOff || 0); /* V199 parked below prompt/plates */
     log(b, caster.name + ' heals ' + target.name + ' for ' + healed + ' HP.');
     /* V41 AUDIO: a real heal plays the cure sound. */
     if (healed > 0) { gridSfx('heal'); }
@@ -2572,7 +2721,7 @@
     b.pending = null;
     var canCombo = unit.kind === 'Bondkin' && unit.pathPoints >= COMBO_PP_COST;
     openMenu(b, unit.name + ' - Command', [
-      { label: 'Move', desc: 'Step to a blue tile.', disabled: unit.hasMoved, reason: 'Already moved this turn.', run: function () { startMove(b, unit); } },
+      { label: 'Move', desc: 'Move this unit.', /* V187 no blue-tile line before Move is picked */ disabled: unit.hasMoved, reason: 'Already moved this turn.', run: function () { startMove(b, unit); } },
       { label: 'Action', desc: unit.kind === 'Wildlife' ? 'Attack a foe next to you.' : 'Attack, spells, or heal.', disabled: unit.hasActed, reason: 'Already acted this turn.', run: function () { openActionMenu(b, unit); } },
       { label: 'Combo' + (canCombo ? ' (' + COMBO_PP_COST + ' PP)' : ' (Bondkin)'),
         desc: 'Bondkin team attack. Costs 2 PP.',
@@ -2622,12 +2771,14 @@
   }
 
   function startMove(b, unit) {
+    clearNotice(b); /* V197: no stale refusal rides into a new phase */
     b.phase = 'move';
     b.moveTiles = moveRange(b, unit);
     log(b, unit.name + ': pick a blue tile to move to. B cancels.');
   }
 
   function startTargeting(b, unit, pending) {
+    clearNotice(b); /* V197: stale notice dies at target entry; empty-target refuse below sets a fresh one */
     b.phase = 'target';
     b.pending = pending;
     b.targetTiles = [];
@@ -2662,6 +2813,22 @@
       refuse(b, 'No target in range for ' + pending.name + '.');
       return;
     }
+    /* V197: seed the cursor on a valid target tile. It used to
+     * stay on the caster, so the readout opened with the
+     * refusal-sounding "Not a foe. Pick a red tile." and the
+     * first Enter/A confirm was always refused. Cure prefers a
+     * KO or wounded ally over a full-HP one. */
+    var seedTile197 = b.targetTiles[0];
+    if (pending.kind === 'cure') {
+      for (var si197 = 0; si197 < b.targetTiles.length; si197++) {
+        var su197 = null;
+        for (var sj197 = 0; sj197 < b.units.length; sj197++) {
+          if (b.units[sj197].x === b.targetTiles[si197].x && b.units[sj197].y === b.targetTiles[si197].y) { su197 = b.units[sj197]; break; }
+        }
+        if (su197 && (!su197.alive || su197.hp < su197.maxHp)) { seedTile197 = b.targetTiles[si197]; break; }
+      }
+    }
+    b.cursor = { x: seedTile197.x, y: seedTile197.y };
     log(b, pending.name + (pending.kind === 'cure' ? ': pick an ally to heal or revive. B cancels.' : ': pick a red tile. B cancels.'));
   }
 
@@ -2674,9 +2841,11 @@
       refuse(b, 'Combo needs a foe within 2 tiles.');
       return;
     }
+    clearNotice(b); /* V197 */
     b.phase = 'target';
     b.pending = { kind: 'combo', name: 'Combo', range: 2, fx: 'fx_sparkle', cost: 0 };
     b.targetTiles = foes.map(function (f) { return { x: f.x, y: f.y }; });
+    b.cursor = { x: b.targetTiles[0].x, y: b.targetTiles[0].y }; /* V197: cursor on a foe at entry, not the caster */
     log(b, 'Combo: pick a red tile. Nearby Bondkin join in.');
   }
 
@@ -2800,16 +2969,21 @@
     b.phase = 'anim';
     b.targetTiles = [];
     unit.mp -= pending.cost;
-    if (!target.alive) {
-      target.alive = true; target.hp = Math.min(target.maxHp, pending.power);
-      target.dispHp = target.hp; target.dispHpGhost = target.hp;
+    var wasKO = !target.alive;
+    if (wasKO) {
+      /* V190: revive flags only, HP stays 0. The heal below is the
+       * single HP grant, so its printed amount equals the HP
+       * actually restored (0 to full on a 30 HP ally prints 30,
+       * not the old second-chunk 14). */
+      target.alive = true; target.hp = 0;
+      target.dispHp = 0; target.dispHpGhost = 0;
       target.fading = false; target.fainting = false; target.lawlessKO = false; target.pose = POSE.IDLE;
       log(b, target.name + ' is revived. Lawless death avoided.');
-      addFloat(b, target, 'REVIVED', '#3ae84a', 11);
+      addFloat(b, target, 'REVIVED', '#3ae84a', 11, -17, 0); /* V191: above +heal float; V199 parked stack top */
     }
     unit.pose = POSE.CAST;
     await sleepScaled(b, 300);
-    healUnit(b, unit, target, pending.power, pending.fx);
+    healUnit(b, unit, target, wasKO ? pending.power * 2 : pending.power, pending.fx, wasKO ? 17 : 0); /* V199 heal parks under REVIVED */
     unit.pose = POSE.IDLE;
     await sleepScaled(b, 500);
     unit.hasActed = true;
@@ -3066,7 +3240,7 @@
       var rd185 = (root.FED13 && root.FED13.overworld && root.FED13.overworld.state)
         ? (root.FED13.overworld.state.realmDay || 1) : 1;
       var ph185 = ['DAY', 'DUSK', 'NIGHT', 'DAWN'][(((rd185 - 1) % 4) + 4) % 4];
-      drawText(ctx, ph185, 104, 27, '#a8c8e8', true, 9);
+      drawText(ctx, ph185, 104, 27, { DAY: '#ffe98a', DAWN: '#ffb37a', DUSK: '#ff9a5a', NIGHT: '#9ab8ff' }[ph185], true, 10); /* V186 phase color, was dim blue-grey */
     } catch (e185) {}
     drawText(ctx, 'Round ' + b.round, 150, 27, '#ffffff', false, 9);
     drawSpeedButton(b, ctx, now);
@@ -3145,7 +3319,23 @@
         ctx.lineWidth = 1;
         ctx.strokeRect(2.5 + slideX, y - 9.5, SCREEN_W - 5, 15);
       }
-      var label = mark + u.name + '  ' + u.kind;
+      /* V186: long names shorten in the turn list too
+       * (Maren Saltwright of the Long Shore truncated). */
+      var turnName186 = String(u.name || '');
+      ctx.font = (isActive ? 'bold ' : '') + '10px monospace';
+      if (ctx.measureText(mark + turnName186).width > 126) {
+        var tw186 = turnName186.split(' ');
+        if (tw186.length > 1) {
+          var tc186 = [tw186[0] + ' ' + tw186[1],
+            tw186[0].charAt(0) + '. ' + tw186[1], tw186[1]];
+          for (var ti186 = 0; ti186 < tc186.length; ti186++) {
+            if (ctx.measureText(mark + tc186[ti186]).width <= 126) {
+              turnName186 = tc186[ti186]; break;
+            }
+          }
+        }
+      }
+      var label = mark + turnName186 + '  ' + u.kind;
       /* GRID-FIX: a long name plus kind runs into the HP label at
        * x142 ("Saltwake Cutthroat MankindHP 30/30" had a 2px gap).
        * Shorten the kind to a 4-letter abbreviation with a dot
@@ -3155,21 +3345,21 @@
       ctx.font = (isActive ? 'bold ' : '') + '10px monospace';
       if (ctx.measureText(label).width > 126) {
         var labelKind = String(u.kind || '').slice(0, 4);
-        label = mark + u.name + '  ' + labelKind + '.';
+        label = mark + turnName186 + '  ' + labelKind + '.';
         while (labelKind.length > 1 && ctx.measureText(label).width > 126) {
           labelKind = labelKind.slice(0, -1);
-          label = mark + u.name + '  ' + labelKind + '.';
+          label = mark + turnName186 + '  ' + labelKind + '.';
         }
         if (ctx.measureText(label).width > 126) {
           /* The name alone is too long for name plus kind at 10px:
            * drop the kind. It still shows in the status box for
            * the active unit. */
-          label = mark + u.name;
+          label = mark + turnName186;
         }
         if (ctx.measureText(label).width > 126) {
           /* Last resort, a very long name: trim it with "...".
            * The full name still shows in the status box. */
-          var labelName = String(u.name || '');
+          var labelName = turnName186;
           while (labelName.length > 1 && ctx.measureText(mark + labelName + '...').width > 126) {
             labelName = labelName.slice(0, -1);
           }
@@ -3292,7 +3482,7 @@
         }
         drawCentered(ctx, 'DEPLOY YOUR UNITS', 128, 134, '#ffe98a', true, 11);
         drawCentered(ctx, depP + ' of yours against ' + depF + (depF === 1 ? ' foe' : ' foes'), 128, 150, '#ffffff', false, 8);
-        drawCentered(ctx, 'Tap a unit, then a bright green tile.', 128, 162, '#ffffff', false, 8);
+        drawCentered(ctx, 'Tap a unit, then a glowing lime tile.', 128, 162, '#ffffff', false, 8);
         drawCentered(ctx, 'Press Start when ready.', 128, 174, '#a8c8e8', false, 8);
       } else {
         drawText(ctx, 'No active unit.', 8, 140, '#a8a8c8', false, 8);
@@ -3366,12 +3556,12 @@
      * sits fully inside the box now (baseline y120, clear of the
      * trim) and the body text drops with it to y132, still clear
      * of the continue hint at the bottom. */
-    drawText(ctx, speaker, 8, 120, identitySpeakerColor(speaker), true, 9);
-    wrapText(ctx, line.text, 8, 132, SCREEN_W - 16, 11, '#ffffff');
+    drawText(ctx, speaker, 14, 120, identitySpeakerColor(speaker), true, 9); /* V188: x 8 to 14, first glyph clears dialogue box trim */
+    wrapText(ctx, line.text, 14, 132, SCREEN_W - 28, 11, '#ffffff'); /* V188 same inset, wrap width follows */
     /* V94 M10: the continue hint was dim blue breathing down to
      * 35 percent alpha. It is full cream text now, steady, with
      * only the 1px bob left for life. */
-    drawText(ctx, 'B: next', 210, 186 + Math.round(Math.sin(now / 400 * Math.PI)), '#ffe9a8', false, 8);
+    drawText(ctx, 'B: next', 204, 186 + Math.round(Math.sin(now / 400 * Math.PI)), '#ffe9a8', false, 8);
   }
 
   function wrapText(ctx, text, x, y, maxW, lineH, color) {
@@ -3922,8 +4112,13 @@
           ctx.fillRect(lx - 17 + bi * 8, ly - 26 + (bi % 2) * 4, 5, 2);
         }
       } else if (/doors|chess/.test(feat)) {
-        ctx.fillStyle = mixHex(cliff, '#000000', 0.15);
+        /* V191: solid wood landmark door, same fix as tile prop.
+         * Near-black fill left a floating accent frame center-top. */
+        ctx.fillStyle = '#4a3420';
         ctx.fillRect(lx - 16, ly - 34, 32, 36);
+        ctx.fillStyle = '#5c4228';
+        ctx.fillRect(lx - 14, ly - 32, 13, 32); ctx.fillRect(lx + 1, ly - 32, 13, 32);
+        ctx.fillStyle = '#2a1e12'; ctx.fillRect(lx - 18, ly + 1, 36, 3);
         ctx.strokeStyle = accent; ctx.lineWidth = 2;
         ctx.strokeRect(lx - 12.5, ly - 30.5, 25, 32);
         ctx.beginPath(); ctx.moveTo(lx, ly - 30); ctx.lineTo(lx, ly + 2); ctx.stroke();
@@ -3981,6 +4176,7 @@
   }
 
   function drawBottomScreen(b, now) {
+    syncViewAngle(b); /* V187 */
     var ctx = b.bottomCtx;
     ctx.fillStyle = '#0e1a12';
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
@@ -4000,6 +4196,7 @@
     var camY = (b.cam ? (b.cam.oy || 0) : 0) + sh.y;
     /* V182 backdrop unscaled full bleed, then field scaled. */
     drawBattleBackdrop(ctx, b, now);
+    ctx.fillStyle = 'rgba(6,10,8,0.34)'; ctx.fillRect(0, 0, SCREEN_W, SCREEN_H); /* V187 quiet backdrop, board first */
     ctx.translate(FIELD_CX + camX, FIELD_CY + camY);
     if (sh.rot) { ctx.rotate(sh.rot); }
     ctx.scale(FIELD_SCALE, FIELD_SCALE);
@@ -4037,13 +4234,10 @@
     drawFieldBorder(ctx, b.mapTheme || 'grass', 'shadow');
     var pal184 = mapPalette(b.battleMap);
     var tileOrder = [];
-    for (var dsum = 0; dsum <= 10; dsum++) {
-      for (var tx0 = 0; tx0 < GRID_N; tx0++) {
-        var ty0 = dsum - tx0;
-        if (ty0 < 0 || ty0 >= GRID_N) continue;
-        tileOrder.push([tx0, ty0]);
-      }
+    for (var tx0 = 0; tx0 < GRID_N; tx0++) {
+      for (var ty0 = 0; ty0 < GRID_N; ty0++) { tileOrder.push([tx0, ty0]); }
     }
+    tileOrder.sort(function (p, q) { return viewDepth(p[0], p[1]) - viewDepth(q[0], q[1]); }); /* V187 */
     tileOrder.forEach(function (t) {
       var kind = (b.terrain && b.terrain[t[1]] && b.terrain[t[1]][t[0]]) || 'grass';
       drawTerrainTile(ctx, t[0], t[1], kind, now, pal184, heightAt(b, t[0], t[1]));
@@ -4051,10 +4245,13 @@
     tileOrder.forEach(function (t) {
       var x = t[0], y = t[1];
       var hh = heightAt(b, x, y), tp2 = tileToScreen(x, y);
+      var vc187 = viewCoords(x, y);
+      var nbY187 = inverseViewCoords(vc187.x, vc187.y + 1);
+      var nbX187 = inverseViewCoords(vc187.x + 1, vc187.y);
       var faces = [
-        { n: (y + 1 < GRID_N ? heightAt(b, x, y + 1) : -1), pts: [[tp2.x - 16, tp2.y + 8], [tp2.x, tp2.y + 16]], f: 0.5 },
-        { n: (x + 1 < GRID_N ? heightAt(b, x + 1, y) : -1), pts: [[tp2.x, tp2.y + 16], [tp2.x + 16, tp2.y + 8]], f: 0.78 }
-      ];
+        { n: (vc187.y + 1 < GRID_N ? heightAt(b, nbY187.x, nbY187.y) : -1), pts: [[tp2.x - 16, tp2.y + 8], [tp2.x, tp2.y + 16]], f: 0.5 },
+        { n: (vc187.x + 1 < GRID_N ? heightAt(b, nbX187.x, nbX187.y) : -1), pts: [[tp2.x, tp2.y + 16], [tp2.x + 16, tp2.y + 8]], f: 0.78 }
+      ]; /* V187 view-space risers */
       faces.forEach(function (fc) {
         var diff = (fc.n < 0) ? hh + 1 : hh - fc.n;
         if (diff <= 0) return;
@@ -4086,9 +4283,12 @@
         ctx.stroke();
       });
       /* Corner post line at the front vertex. */
+      var vcF187 = viewCoords(x, y);
+      var nbFY187 = inverseViewCoords(vcF187.x, vcF187.y + 1);
+      var nbFX187 = inverseViewCoords(vcF187.x + 1, vcF187.y);
       var frontDiff = Math.max(
-        (y + 1 < GRID_N ? hh - heightAt(b, x, y + 1) : hh + 1),
-        (x + 1 < GRID_N ? hh - heightAt(b, x + 1, y) : hh + 1));
+        (vcF187.y + 1 < GRID_N ? hh - heightAt(b, nbFY187.x, nbFY187.y) : hh + 1),
+        (vcF187.x + 1 < GRID_N ? hh - heightAt(b, nbFX187.x, nbFX187.y) : hh + 1)); /* V187 */
       if (frontDiff > 0) {
         ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 1;
         ctx.beginPath();
@@ -4108,6 +4308,7 @@
           (b.active && b.active.x === x && b.active.y === y) ||
           b.moveTiles.some(function (mt) { return mt.x === x && mt.y === y; }) ||
           b.targetTiles.some(function (tt) { return tt.x === x && tt.y === y; });
+        if (decision) { /* V187 digits only where deciding */
         ctx.font = 'bold 6px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = decision ? 'rgba(30,24,6,0.85)' : 'rgba(10,12,20,0.55)';
         ctx.beginPath(); ctx.ellipse(tp2.x + 11, tp2.y + 5, 3.6, 3.1, 0, 0, Math.PI * 2); ctx.fill();
@@ -4115,6 +4316,7 @@
         ctx.fillStyle = decision ? '#ffe98a' : '#ffffff';
         ctx.fillText(String(hh), tp2.x + 11, tp2.y + 5);
         ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+        }
       }
       if (blockedAt(b, x, y)) {
         var feat = (b.battleMap && b.battleMap.feature) || '';
@@ -4162,14 +4364,33 @@
           ctx.strokeStyle = 'rgba(60,30,16,0.45)'; ctx.lineWidth = 1;
           ctx.beginPath(); ctx.moveTo(tp2.x - 8, tp2.y - 2); ctx.lineTo(tp2.x + 8, tp2.y - 2); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(tp2.x - 9, tp2.y + 4); ctx.lineTo(tp2.x + 9, tp2.y + 4); ctx.stroke();
-        } else if (/doors|chess|books/.test(feat)) {
-          ctx.fillStyle = mixHex(pal184.top, '#14101f', 0.45);
+        } else if (/books/.test(feat)) {
+          /* V191: library prop is a grounded book stack, not a
+           * hollow door frame floating on the tile. */
+          ctx.fillStyle = '#3a2a1c'; ctx.fillRect(tp2.x - 9, tp2.y - 13, 18, 23);
+          var sp191 = [pal184.accent, '#c83a3a', '#3a6fd8', '#3a9a4a'];
+          for (var sh191 = 0; sh191 < 2; sh191++) {
+            var sy191 = tp2.y - 11 + sh191 * 11;
+            for (var bk191 = 0; bk191 < 4; bk191++) {
+              ctx.fillStyle = sp191[(sh191 + bk191) % sp191.length];
+              ctx.fillRect(tp2.x - 7 + bk191 * 4, sy191, 3, 8);
+            }
+            ctx.fillStyle = '#4a3420'; ctx.fillRect(tp2.x - 8, sy191 + 8, 16, 2);
+          }
+          ctx.fillStyle = '#2a1e12'; ctx.fillRect(tp2.x - 10, tp2.y + 9, 20, 2);
+        } else if (/doors|chess/.test(feat)) {
+          /* V191: solid wood door fill + sill. The old near-black
+           * fill vanished on dark maps, leaving a floating frame. */
+          ctx.fillStyle = '#4a3420';
           ctx.fillRect(tp2.x - 8, tp2.y - 12, 16, 22);
+          ctx.fillStyle = '#5c4228';
+          ctx.fillRect(tp2.x - 7, tp2.y - 11, 6, 20); ctx.fillRect(tp2.x + 1, tp2.y - 11, 6, 20);
           ctx.strokeStyle = pal184.accent; ctx.lineWidth = 1;
           ctx.strokeRect(tp2.x - 6.5, tp2.y - 10.5, 13, 20);
           ctx.beginPath(); ctx.moveTo(tp2.x, tp2.y - 10); ctx.lineTo(tp2.x, tp2.y + 10); ctx.stroke();
           ctx.fillStyle = pal184.accent;
           ctx.fillRect(tp2.x - 3, tp2.y - 1, 2, 2); ctx.fillRect(tp2.x + 1, tp2.y - 1, 2, 2);
+          ctx.fillStyle = '#2a1e12'; ctx.fillRect(tp2.x - 10, tp2.y + 9, 20, 2);
         } else {
           var wall = pal184.snow ? '#ece4d2' : mixHex(pal184.top, '#e8dcc0', 0.6);
           ctx.fillStyle = wall; ctx.fillRect(tp2.x - 9, tp2.y - 5, 18, 15);
@@ -4273,11 +4494,18 @@
     b.targetTiles.forEach(function (t) {
       /* V43: target tiles pulse as a wave phased by tile, and the
        * white crosshair slowly rocks and breathes, so a target
-       * reads as locked on instead of painted on. */
+       * reads as locked on instead of painted on.
+       * V186: Cure targets paint green with a plus, not the
+       * attack red X over an ally sprite. */
+      var cureMark186 = b.pending && b.pending.kind === 'cure';
       var targetPulse = 0.78 + 0.12 * Math.sin(now / 150 + t.x * 0.7 + t.y * 0.5) + promptWave(t.x, t.y);
-      drawTile(ctx, t.x, t.y, 'rgba(255,60,50,' + Math.min(0.95, targetPulse).toFixed(2) + ')', '#ff5040');
+      if (cureMark186) {
+        drawTile(ctx, t.x, t.y, 'rgba(60,220,120,' + Math.min(0.9, targetPulse).toFixed(2) + ')', '#2aff7a');
+      } else {
+        drawTile(ctx, t.x, t.y, 'rgba(255,60,50,' + Math.min(0.95, targetPulse).toFixed(2) + ')', '#ff5040');
+      }
       var tp = tileToScreen(t.x, t.y);
-      ctx.strokeStyle = '#ff2a1a';
+      ctx.strokeStyle = cureMark186 ? '#2aff7a' : '#ff2a1a';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(tp.x, tp.y);
@@ -4298,8 +4526,13 @@
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-6, -6); ctx.lineTo(6, 6);
-      ctx.moveTo(6, -6); ctx.lineTo(-6, 6);
+      if (cureMark186) {
+        ctx.moveTo(0, -6); ctx.lineTo(0, 6);
+        ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
+      } else {
+        ctx.moveTo(-6, -6); ctx.lineTo(6, 6);
+        ctx.moveTo(6, -6); ctx.lineTo(-6, 6);
+      }
       ctx.stroke();
       ctx.restore();
     });
@@ -4382,20 +4615,54 @@
      * A fainting starter Wildlife keeps drawing through its faint animation.
      * V12: a fading KO unit keeps drawing too, until its fade clears. */
     var drawList = b.units.filter(function (u) { return (u.alive || u.fainting || u.fading) && !u.offField; });
-    drawList.sort(function (a, c) { return (a.x + a.y) - (c.x + c.y); });
-    /* V185 NAMEPLATE OCCLUSION: labels draw inside this depth
-     * loop, right after each unit sprite and HP bar, so a front
-     * sprite correctly covers a rear unit plate instead of the
-     * rear plate painting over the front head. placedLabels is
-     * seeded with target-marker boxes (V155) so a label never
-     * settles under the red crosshair. */
+    drawList.sort(function (a, c) { return viewDepth(a.x, a.y) - viewDepth(c.x, c.y); }); /* V187 */
+    /* V197 NAMEPLATE ORDER: sprites paint in this depth loop,
+     * then target diamonds, then plates after all sprites
+     * (V186/V193, so plate text is never occluded). placedLabels
+     * is seeded with target-marker boxes (V155) and soft sprite
+     * boxes (V197) so deploy plates step off sprite bodies. */
     var placedLabels = [];
     b.targetTiles.forEach(function (t) {
       var mp = tileToScreen(t.x, t.y);
-      placedLabels.push({ x0: mp.x - 11, x1: mp.x + 11, y: mp.y + 11 });
+      placedLabels.push({ x0: mp.x - 11, x1: mp.x + 11, y: mp.y + 11, tx: t.x, ty: t.y }); /* V192 own-seed identity */
     });
-    drawList.forEach(function (u2) {
-      placedLabels.push({ x0: u2.px - 12, x1: u2.px + 12, y0: u2.py - 18, y1: u2.py + 6 });
+    /* V197: soft sprite-box seeding. Hard seeding (pre-V186)
+     * shoved rear plates off their owner onto empty tiles; soft
+     * area penalty in drawUnitLabel only steps a plate aside
+     * when a cheap candidate exists. Deploy shows every player
+     * plate at once, so adjacent deploy plates covered the
+     * sprite behind them. Sprite box: px+-12, py-12..py+12. */
+    drawList.forEach(function (u) {
+      placedLabels.push({ x0: u.px - 12, x1: u.px + 12, y0: u.py - 12, y1: u.py + 12, soft: 1, tx: u.x, ty: u.y });
+    });
+    if (b.menu && b.menu.title === 'Action') {
+      placedLabels.push({ x0: 156, x1: 222, y0: 51, y1: 127 }); /* V192 ABILITIES panel, field coords */
+    }
+    /* V198: seed the screen-space map/lawless plates (drawn after
+     * the field, top-left) as a hard obstacle in field coords, so a
+     * top-row plate steps down or right instead of sliding under
+     * the ELDERGROVE RINGS plate at angle 2. Screen rect x4..112,
+     * y28..43 (lawless y28..57) converted through FIELD_SCALE. */
+    if (b.battleMap) {
+      placedLabels.push({ x0: 34, x1: 116, y0: 42, y1: b.lawless ? 65 : 54 });
+    }
+    /* V198: seed blocked-prop trunks and fallen-unit KO markers as
+     * hard obstacles, so a plate never sits with a tree trunk or
+     * the red KO text crossing its first glyph (angle 3 Lookout,
+     * KO Cutthroat). Trunk box only, canopy stays paint. */
+    for (var px198 = 0; px198 < GRID_N; px198++) {
+      for (var py198 = 0; py198 < GRID_N; py198++) {
+        if (blockedAt(b, px198, py198)) {
+          var pp198 = tileToScreen(px198, py198);
+          placedLabels.push({ x0: pp198.x - 3, x1: pp198.x + 3, y0: pp198.y - 16, y1: pp198.y + 11 });
+        }
+      }
+    }
+    b.units.forEach(function (u) {
+      if (!u.alive && !u.fainting && !u.fading && !u.offField) {
+        var kp198 = tileToScreen(u.x, u.y);
+        placedLabels.push({ x0: kp198.x + 5, x1: kp198.x + 17, y0: kp198.y - 14, y1: kp198.y - 3 }); /* V198 corner badge box */
+      }
     });
     drawList.forEach(function (u) {
       /* V12: the KO fade wraps the whole unit, ring, sprite and HP bar. */
@@ -4408,7 +4675,7 @@
        * and alpha, and a gold chevron floats above the HP bar, so the
        * active unit is findable without reading any text. */
       if (b.active && u.id === b.active.id) {
-        var ringR = 15 + 1.5 * Math.sin(now / 240);
+        var ringR = 12 + 1.5 * Math.sin(now / 240); /* V187 */
         ctx.save();
         ctx.globalAlpha = 0.7 + 0.3 * Math.sin(now / 240);
         ctx.strokeStyle = '#ffe98a';
@@ -4418,7 +4685,7 @@
         ctx.save();
         ctx.globalAlpha = 0.7 + 0.3 * Math.sin(now / 300);
         ctx.fillStyle = '#ffe98a';
-        var chevY = u.py - 27 + Math.round(Math.sin(now / 300) * 2);
+        var chevY = u.py - 21 + Math.round(Math.sin(now / 300) * 2); /* V187 */
         ctx.beginPath();
         ctx.moveTo(u.px - 4, chevY);
         ctx.lineTo(u.px + 4, chevY);
@@ -4433,19 +4700,19 @@
        * outline, touching the head, centered on the tile x.
        * The old py - 30 bar floated ownerless over the
        * backdrop. Ghost segment still trails the live bar. */
-      var hpW = 14; /* V185: head-width bar, was 20 floating wide */
+      var hpW = 10; /* V187 quiet HP bar, was 14 */
       ctx.fillStyle = '#101018';
-      ctx.fillRect(u.px - hpW / 2 - 1, u.py - 22, hpW + 2, 4);
+      ctx.fillRect(u.px - hpW / 2 - 1, u.py - 16, hpW + 2, 4); /* V187 */
       ctx.fillStyle = '#202028';
-      ctx.fillRect(u.px - hpW / 2, u.py - 21, hpW, 2);
+      ctx.fillRect(u.px - hpW / 2, u.py - 15, hpW, 2);
       var ghostW = Math.max(0, Math.round(hpW * dispHpGhost(u) / u.maxHp));
       var liveW = Math.max(0, Math.round(hpW * dispHp(u) / u.maxHp));
       if (ghostW > liveW) {
         ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx.fillRect(u.px - hpW / 2, u.py - 21, ghostW, 2);
+        ctx.fillRect(u.px - hpW / 2, u.py - 15, ghostW, 2);
       }
       ctx.fillStyle = hpColor(dispHp(u), u.maxHp);
-      ctx.fillRect(u.px - hpW / 2, u.py - 21, liveW, 2);
+      ctx.fillRect(u.px - hpW / 2, u.py - 15, liveW, 2);
       if (b.active && u.id === b.active.id) {
         /* V13: the active marker sits right of the HP bar, not left:
          * with the menu anchored away from the active unit, the left
@@ -4453,20 +4720,11 @@
          * V43: the marker pulses with the ring. */
         ctx.save();
         ctx.globalAlpha = 0.6 + 0.4 * Math.sin(now / 240);
-        drawText(ctx, '>', u.px + 10, u.py - 18, '#ffe98a', true, 9);
+        drawText(ctx, '>', u.px + 10, u.py - 12, '#ffe98a', true, 9); /* V187 */
         ctx.restore();
       }
-      drawUnitLabel(ctx, u, u.px, u.py + 8, placedLabels);
       ctx.restore();
     });
-
-    /* V20 U8/U11: name labels for every unit, in one pass after all
-     * sprites. Drawn last among the units, a label can never be
-     * hidden behind a sprite standing in front of it, and sheet
-     * and starter units get the same label token units had. The
-     * placed list lets drawUnitLabel shift stacked labels apart. */
-    /* V185: labels moved into the depth loop above. */
-
     /* V115 FIX B: target markers, second pass, on top of the units.
      * The first pass (above) draws the red fill, diamond outline,
      * ground ring and crosshair BEFORE the unit sprites, and the
@@ -4480,8 +4738,9 @@
      * with the same V43 rock and breathe, so the target is
      * unmistakable even where the sprite covers the diamond. */
     b.targetTiles.forEach(function (t) {
+      var cureMark186 = b.pending && b.pending.kind === 'cure'; /* V186 */
       var tp = tileToScreen(t.x, t.y);
-      ctx.strokeStyle = '#ff2a1a';
+      ctx.strokeStyle = cureMark186 ? '#2aff7a' : '#ff2a1a';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(tp.x, tp.y);
@@ -4502,11 +4761,108 @@
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-6, -6); ctx.lineTo(6, 6);
-      ctx.moveTo(6, -6); ctx.lineTo(-6, 6);
+      if (cureMark186) {
+        ctx.moveTo(0, -6); ctx.lineTo(0, 6);
+        ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
+      } else {
+        ctx.moveTo(-6, -6); ctx.lineTo(6, 6);
+        ctx.moveTo(6, -6); ctx.lineTo(-6, 6);
+      }
       ctx.stroke();
       ctx.restore();
     });
+
+    /* V193 NAMEPLATE PASS: labels paint after all sprites AND after
+     * the V115 target diamond second pass (moved above this pass),
+     * so a rotated cluster diamond or crosshair can no longer
+     * paint over a nameplate middle at angles 1-3. Target stays
+     * readable: red fill first pass, diamond second pass, then a
+     * clipped diamond/ring/cross redraw outside the plate boxes
+     * below. V186: labels paint after all sprites,
+     * rear to front. Depth-loop labels were occluded by the
+     * front sprite in normal adjacency ("..wake Cutthroat").
+     * Plates sit at feet level, so a rear plate covers only
+     * front legs, never a head or HP bar. */
+    var plateBoxes193 = [];
+    drawList.forEach(function (u) {
+      /* V187 declutter: FFTA-clean field. Always-on plates over
+       * every unit read as a lobby pileup. A plate shows only
+       * where identity is being decided: the active unit, the
+       * unit under the cursor, target-tile units while
+       * targeting, and player units while deploying. Full names
+       * stay in turn list, status box and cursor readout. */
+      var showPlate187 = (b.active && u.id === b.active.id) ||
+        (b.cursor && u.x === b.cursor.x && u.y === b.cursor.y) ||
+        (b.phase === 'deploy' && u.side === 'player') ||
+        (b.phase === 'target' && b.targetTiles.some(function (t) { return t.x === u.x && t.y === u.y; }));
+      if (!showPlate187) { return; }
+      ctx.save();
+      if (u.fading) { ctx.globalAlpha = 1 - clamp((now - (u.faintT || now)) / 600, 0, 1); }
+      plateBoxes193.push(drawUnitLabel(ctx, u, u.px, u.py + 8, placedLabels));
+      ctx.restore();
+    });
+    /* V191: KO target plate. drawList excludes KO units, so a Cure
+     * target on the ground had no nameplate in the readout shot. */
+    if (b.phase === 'target') {
+      b.units.forEach(function (u) {
+        if (u.alive || u.offField || u.fading || u.fainting) { return; }
+        if (!b.targetTiles.some(function (t) { return t.x === u.x && t.y === u.y; })) { return; }
+        var kp191 = tileToScreen(u.x, u.y);
+        plateBoxes193.push(drawUnitLabel(ctx, u, kp191.x, kp191.y + 8, placedLabels));
+      });
+    }
+
+    /* V193 TARGET READBACK: redraw diamond, ground ring and
+     * crosshair clipped to everything except the painted plate
+     * boxes, so the target outline reads around the plate while
+     * no stroke crosses the plate middle or its glyphs. */
+    if (plateBoxes193.length && b.targetTiles.length) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-100, -100, 500, 400);
+      plateBoxes193.forEach(function (pb193) {
+        ctx.rect(pb193.x0 - 3, pb193.y0 - 3, (pb193.x1 - pb193.x0) + 6, (pb193.y1 - pb193.y0) + 6); /* V197: 3px gutter, 2px stroke no longer abuts plate edge */
+      });
+      ctx.clip('evenodd');
+      b.targetTiles.forEach(function (t) {
+        var cureMark193 = b.pending && b.pending.kind === 'cure';
+        var tp193 = tileToScreen(t.x, t.y);
+        ctx.strokeStyle = cureMark193 ? '#2aff7a' : '#ff2a1a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tp193.x, tp193.y);
+        ctx.lineTo(tp193.x + TILE_W / 2, tp193.y + TILE_H / 2);
+        ctx.lineTo(tp193.x, tp193.y + TILE_H);
+        ctx.lineTo(tp193.x - TILE_W / 2, tp193.y + TILE_H / 2);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(tp193.x, tp193.y + TILE_H / 2, 14, 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(tp193.x, tp193.y + 8);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (cureMark193) {
+          ctx.moveTo(0, -6); ctx.lineTo(0, 6);
+          ctx.moveTo(-6, 0); ctx.lineTo(6, 0);
+        } else {
+          ctx.moveTo(-6, -6); ctx.lineTo(6, 6);
+          ctx.moveTo(6, -6); ctx.lineTo(-6, 6);
+        }
+        ctx.stroke();
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    /* V20 U8/U11: name labels for every unit, in one pass after all
+     * sprites. Drawn last among the units, a label can never be
+     * hidden behind a sprite standing in front of it, and sheet
+     * and starter units get the same label token units had. The
+     * placed list lets drawUnitLabel shift stacked labels apart. */
+    /* V186: labels paint in the pass above, after sprites. */
 
     /* V43: ground rings and dust puffs. Rings expand on an ease-out
      * and fade; dust rises and fades. Both spawn on landings, KOs,
@@ -4529,11 +4885,12 @@
       ctx.restore();
     });
 
-    /* KO markers for fallen units stay visible on their tile, once the
-     * faint animation has finished. V12: not while the fade is playing. */
+    /* V198: KO marker as a corner badge at the tile top-right,
+     * seeded in placedLabels, so it stays visible without ever
+     * crossing plate glyphs below the tile. */
     b.units.filter(function (u) { return !u.alive && !u.fainting && !u.fading && !u.offField; }).forEach(function (u) {
       var p = tileToScreen(u.x, u.y);
-      drawText(ctx, 'KO', p.x - 8, p.y + 4, '#ff5a4a', true, 9);
+      drawText(ctx, 'KO', p.x + 6, p.y - 5, '#ff5a4a', true, 9);
     });
 
     /* Spell and attack effects. */
@@ -4614,47 +4971,7 @@
       ctx.restore();
     });
 
-    /* Damage numbers: bold white with a dark outline, healing green.
-     * V11: heavy hits draw bigger. V12: every number sits on a dark
-     * plate, so it reads against sky, field or flash alike. V43:
-     * every float pops in with an overshoot scale, drifts up on an
-     * ease-out instead of a flat rise, heavy hits carry a white
-     * flash plate behind the number, and KO floats shudder. */
-    b.floats.forEach(function (f) {
-      var rise = f.t * 18;
-      var fsize = f.size || 10;
-      ctx.save();
-      ctx.font = 'bold ' + fsize + 'px monospace';
-      ctx.textAlign = 'center';
-      /* V12: pin the baseline, same as drawText. The engine leaves
-       * 'top' on this canvas, which put the dark plate above the
-       * glyphs instead of behind them. */
-      ctx.textBaseline = 'alphabetic';
-      var fw = ctx.measureText(f.text).width;
-      var fbase = f.y - rise;
-      var popScale = 1;
-      if (f.t < 0.15) { popScale = 1 + 0.35 * (1 - easeOutCubic(f.t / 0.15)); }
-      var floatX = f.x;
-      if (f.text === 'KO') { floatX += Math.sin(f.t * 40) * 1.5 * (1 - f.t); }
-      ctx.translate(floatX, fbase);
-      ctx.scale(popScale, popScale);
-      if (fsize >= 16 && f.t < 0.2) {
-        ctx.globalAlpha = (1 - f.t / 0.2) * 0.5;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-fw / 2 - 5, -fsize - 4, fw + 10, fsize + 9);
-      }
-      ctx.globalAlpha = (1 - f.t * 0.7) * 0.92;
-      ctx.fillStyle = '#101018';
-      ctx.fillRect(-fw / 2 - 3, -fsize - 2, fw + 6, fsize + 5);
-      ctx.globalAlpha = 1 - f.t * 0.7;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#101010';
-      ctx.strokeText(f.text, 0, 0);
-      ctx.fillStyle = f.color;
-      ctx.fillText(f.text, 0, 0);
-      ctx.restore();
-    });
-
+    /* V192: floats draw after map/lawless plates below, so REVIVED is never behind the banner. */
     /* Weather overlays: rain streaks, fog drift. */
     drawWeather(ctx, b, now);
     ctx.restore();
@@ -4676,8 +4993,10 @@
       ctx.font = 'bold 7px monospace';
       var mapLabel = String(b.battleMap.name || '').toUpperCase();
       if (ctx.measureText(mapLabel).width > 76) { ctx.font = 'bold 6px monospace'; }
-      if (ctx.measureText(mapLabel).width > 80) {
-        while (mapLabel.length > 1 && ctx.measureText(mapLabel + '...').width > 80) {
+      /* V186: cap 96 so the longest map name fits at 6px
+       * (CORALPORT TRENCH THRONE truncated at 80). */
+      if (ctx.measureText(mapLabel).width > 96) {
+        while (mapLabel.length > 1 && ctx.measureText(mapLabel + '...').width > 96) {
           mapLabel = mapLabel.slice(0, -1);
         }
         mapLabel = mapLabel + '...';
@@ -4735,7 +5054,7 @@
      * line used to sit under PRESS ENTER TO OPEN COMMANDS for
      * the whole first turn. Paint-side guard only. */
     if (!b.notice && b.phase !== 'deploy' && b.phase !== 'start' &&
-        /Place your units, then press START BATTLE\.|pick a bright green tile|placed\.|stays put\./.test(msgText)) {
+        /Place your units, then press START BATTLE\.|pick a glowing lime tile|placed\.|stays put\./.test(msgText)) {
       msgText = '';
     }
     var msgColor = b.notice ? '#ffb3a8' : '#ffffff';
@@ -4817,6 +5136,68 @@
         ctx.fillText(logLine, 4, logY);
       }
     }
+    ctx.restore();
+
+    /* V197: floats paint AFTER the prompt/log strip below, so a
+     * REVIVED float rising into the strip band stays readable
+     * instead of sliding behind it (V192 already put floats over
+     * the map/lawless plates; the strip was the last cover).
+     * Stacking and rise unchanged; the fading plate briefly
+     * covers part of the prompt line, then clears. */
+    ctx.save();
+    ctx.translate(FIELD_CX + camX, FIELD_CY + camY);
+    if (sh.rot) { ctx.rotate(sh.rot); }
+    ctx.scale(FIELD_SCALE, FIELD_SCALE);
+    ctx.translate(-FIELD_FX, -FIELD_FY);
+    /* Damage numbers: bold white with a dark outline, healing green.
+     * V11: heavy hits draw bigger. V12: every number sits on a dark
+     * plate, so it reads against sky, field or flash alike. V43:
+     * every float pops in with an overshoot scale, drifts up on an
+     * ease-out instead of a flat rise, heavy hits carry a white
+     * flash plate behind the number, and KO floats shudder. */
+    b.floats.forEach(function (f) {
+      var rise = f.t * 18;
+      var fsize = f.size || 10;
+      ctx.save();
+      ctx.font = 'bold ' + fsize + 'px monospace';
+      ctx.textAlign = 'center';
+      /* V12: pin the baseline, same as drawText. The engine leaves
+       * 'top' on this canvas, which put the dark plate above the
+       * glyphs instead of behind them. */
+      ctx.textBaseline = 'alphabetic';
+      var fw = ctx.measureText(f.text).width;
+      /* V197: plate top never clips the canvas top late in rise
+       * (screen top >= 1: fbase >= fsize + 25 field px). */
+      var fbase = Math.max(f.y - rise, f.floorY || 0, fsize + 25); /* V199 park floor */
+      var popScale = 1;
+      if (f.t < 0.15) { popScale = 1 + 0.35 * (1 - easeOutCubic(f.t / 0.15)); }
+      var floatX = f.x;
+      if (f.text === 'KO') { floatX += Math.sin(f.t * 40) * 1.5 * (1 - f.t); }
+      ctx.translate(floatX, fbase);
+      ctx.scale(popScale, popScale);
+      if (fsize >= 16 && f.t < 0.2) {
+        ctx.globalAlpha = (1 - f.t / 0.2) * 0.5;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-fw / 2 - 5, -fsize - 4, fw + 10, fsize + 9);
+      }
+      /* V198: REVIVED holds full alpha through its rise, fading
+       * only in the last 0.3s. The shared 1-t*0.7 fade left the
+       * risen frame at ~0.3 alpha over the prompt line, dimmed
+       * to unreadable (v197 lane 5 frame). Other floats unchanged. */
+      var fa198 = (f.text === 'REVIVED' || f.floorY) /* V199 heal holds alpha too */
+        ? (f.t < 1.0 ? 1 : Math.max(0, 1 - (f.t - 1.0) / 0.3))
+        : 1 - f.t * 0.7;
+      ctx.globalAlpha = fa198 * 0.92;
+      ctx.fillStyle = '#101018';
+      ctx.fillRect(-fw / 2 - 3, -fsize - 2, fw + 6, fsize + 5);
+      ctx.globalAlpha = fa198;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#101010';
+      ctx.strokeText(f.text, 0, 0);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, 0, 0);
+      ctx.restore();
+    });
     ctx.restore();
 
     /* V15 MENU STRIP: while a menu is open the menu strip takes
@@ -4938,23 +5319,23 @@
      * "Start: end deployment" in every phase and "Tap a tile to
      * move" on the victory and defeat banners. */
     var helpPhase = b ? b.phase : '';
-    var helpLine1 = 'Arrows/WASD: move cursor  A/Z/Enter: select';
-    var helpLine2 = 'X: menu  F: speed 1x/2x/4x';
+    var helpLine1 = 'Arrows/WASD: cursor  A/Z/Enter: select'; /* V194 tail clear of rotate buttons */
+    var helpLine2 = 'X: menu  F: speed  Q/E: rotate view'; /* V187 */
     var tapLine = '';
     if (helpPhase === 'deploy') {
       helpLine1 = 'Arrows/WASD: cursor  A/Z/Enter: pick/place';
-      helpLine2 = 'B: clear pick  X: menu  Start: start battle';
-      tapLine = 'Bright green outlined tiles: deploy zone.';
+      helpLine2 = 'B: clear pick  X: menu  Start: battle'; /* V194 */
+      tapLine = 'Glowing lime outlined tiles: deploy zone.';
     } else if (helpPhase === 'turn') {
       helpLine1 = 'Arrows/WASD: move cursor  Enter: commands';
-      helpLine2 = 'X: menu  F: speed 1x/2x/4x';
+      helpLine2 = 'X: menu  F: speed  Q/E: rotate'; /* V187 */
       tapLine = 'Pick Move, Action, Combo or Wait.';
     } else if (helpPhase === 'move') {
       helpLine1 = 'Arrows/WASD: move cursor  A/Z/Enter: move';
       helpLine2 = 'B: back to commands  F: speed 1x/2x/4x';
       tapLine = 'Step to a blue tile.';
     } else if (helpPhase === 'target') {
-      helpLine1 = 'Arrows/WASD: move cursor  A/Z/Enter: confirm';
+      helpLine1 = 'Arrows/WASD: cursor  A/Z/Enter: confirm'; /* V194 was 44 chars, tail under rotate button */
       helpLine2 = 'B: back  F: speed 1x/2x/4x';
       tapLine = (b.pending && b.pending.kind === 'cure') ? 'Pick an ally to heal.' : 'Pick a red tile.';
     } else if (helpPhase === 'facing') {
@@ -4987,6 +5368,19 @@
     }
     ctx.fillText(helpLine1, 4, 167);
     ctx.fillText(helpLine2, 4, 177);
+    /* V187 on-screen rotate controls, right end of help band. */
+    if (b) {
+      b._rotBtnL = { x: 214, y: 166, w: 18, h: 22 };
+      b._rotBtnR = { x: 234, y: 166, w: 18, h: 22 };
+      ctx.save();
+      ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      [b._rotBtnL, b._rotBtnR].forEach(function (r, i) {
+        ctx.fillStyle = 'rgba(30,40,60,0.95)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.strokeStyle = '#ffe98a'; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+        ctx.fillStyle = '#ffe98a'; ctx.fillText(i === 0 ? '<' : '>', r.x + r.w / 2, r.y + r.h / 2 + 1);
+      });
+      ctx.restore();
+    }
     ctx.fillStyle = '#a8c8e8';
     /* V20 U5: the deploy instruction lives once, in the gold header
      * prompt. The help strip used to repeat it word for word, so
@@ -5008,7 +5402,7 @@
       if (curName.length > 20) { curName = curName.slice(0, 17) + '...'; }
       tapLine = 'Cursor: ' + curName + '  HP ' + Math.max(0, curUnit.hp) + '/' + curUnit.maxHp +
         '  MP ' + curUnit.mp + '/' + curUnit.mpMax;
-    } else if (b && b.phase === 'deploy') { tapLine = 'Bright green outlined tiles: deploy zone.'; }
+    } else if (b && b.phase === 'deploy') { tapLine = 'Glowing lime outlined tiles: deploy zone.'; }
     else if (b && (b.phase === 'move' || b.phase === 'target' || b.phase === 'enemy' || b.phase === 'anim' || b.phase === 'facing') && b.active) {
       /* V53: the move/target instruction renders exactly once, in
        * the gold prompt line of the log strip. The old lines here
@@ -5123,7 +5517,7 @@
     if (b.phase === 'won' || b.phase === 'lost') { return null; }
     if (b.dialogue) { return 'PRESS B OR TAP TO CONTINUE'; }
     switch (b.phase) {
-      case 'deploy': return 'TAP A UNIT, THEN A BRIGHT GREEN TILE';
+      case 'deploy': return 'TAP A UNIT, THEN A GLOWING LIME TILE';
       case 'turn': {
         if (!b.menu) { return 'PRESS ENTER TO OPEN COMMANDS'; }
         if (b.menu.title === 'Action') {
@@ -5136,7 +5530,10 @@
           });
           return 'PICK AN ACTION: ' + names.join(', ');
         }
-        return 'PICK A COMMAND: MOVE, ACTION, COMBO, WAIT';
+        var cmdNames = b.menu.items.map(function (it) {
+          return String(it.label || '').split(' (')[0].split(' - ')[0].toUpperCase();
+        });
+        return 'PICK A COMMAND: ' + cmdNames.join(', '); /* V192 names Flee too */
       }
       case 'move': return 'PICK A BLUE TILE TO MOVE - B TO CANCEL';
       case 'target': {
@@ -5196,9 +5593,11 @@
     var pred;
     if (p.kind === 'cure') {
       if (t.side === 'player' && !t.alive) {
-        pred = 'Cure revives ' + t.name + '.';
+        pred = 'Cure revives ' + t.name + ' for ' + Math.min(t.maxHp, p.power * 2) + ' HP.'; /* V190: matches actual restored */
+      } else if (t.side === 'player' && t.hp >= t.maxHp) {
+        pred = t.name + ' is already at full HP.'; /* V186, was Cure heals ~0 */
       } else if (t.side === 'player') {
-        pred = 'Cure heals ~' + Math.min(p.power, t.maxHp - t.hp) + ' HP.';
+        pred = 'Cure heals ' + Math.min(p.power, t.maxHp - t.hp) + ' HP.';
       } else {
         pred = 'Cure only heals allies, not foes.';
       }
@@ -5222,7 +5621,7 @@
   }
 
   var GUIDE_PAGES = [
-    { step: 'STEP 1 - DEPLOY', lines: ['Tap one of your units, then tap', 'a bright green tile to place it.', 'When both are placed, press', 'START BATTLE.'] },
+    { step: 'STEP 1 - DEPLOY', lines: ['Tap one of your units, then tap', 'a glowing lime tile to place it.', 'When both are placed, press', 'START BATTLE.'] },
     { step: 'STEP 2 - YOUR TURN', lines: ['Pick Move, Action, Combo or', 'Wait from the menu.', 'Move first, then attack. Or', 'attack first, then move.'] },
     { step: 'STEP 3 - ATTACK', lines: ['Pick Action, then Attack, then', 'tap a red tile.', 'Side hits deal +50%. Back hits', 'deal x2. F changes speed.'] }
   ];
@@ -5455,17 +5854,36 @@
     /* V179 FFTA GBA style abilities panel on the right with MP
      * costs, portrait/status already bottom-left on top screen. */
     if (m && m.title === 'Action') {
-      ctx.fillStyle = 'rgba(24,20,38,0.92)'; ctx.fillRect(176, 36, 76, 100);
-      ctx.strokeStyle = '#e8c838'; ctx.lineWidth = 1; ctx.strokeRect(176.5, 36.5, 75, 99);
+      /* V191: pin alphabetic baseline. The engine leaves 'top' on
+       * this canvas, so the title hung 8px lower and the selected
+       * highlight painted over its lower half (ARTI TTIES garble).
+       * Panel widened 76 to 84 so Leaf Cut - 8 MP fits inside. */
+      ctx.save();
+      ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(24,20,38,0.92)'; ctx.fillRect(168, 36, 84, 100);
+      ctx.strokeStyle = '#e8c838'; ctx.lineWidth = 1; ctx.strokeRect(168.5, 36.5, 83, 99);
       ctx.font = 'bold 8px monospace'; ctx.fillStyle = '#ffe98a';
-      ctx.fillText('ABILITIES', 182, 48);
+      ctx.fillText('ABILITIES', 174, 48);
       m.items.forEach(function(it, ii){
         var yy = 62 + ii*15;
-        if (ii === m.sel) { ctx.fillStyle = '#3a5a8a'; ctx.fillRect(180, yy-9, 68, 13); }
+        if (ii === m.sel) { ctx.fillStyle = '#3a5a8a'; ctx.fillRect(172, yy-9, 76, 13); }
         ctx.font = '8px monospace';
         ctx.fillStyle = it.disabled ? '#666a78' : '#ffffff';
-        ctx.fillText(it.label, 182, yy);
+        ctx.fillText(it.label, 174, yy);
       });
+      ctx.restore();
+      /* V192: panel is the only Action item surface. Panel rows
+       * are the tap cells; bottom band carries hint only, no
+       * duplicate item strip. */
+      m._cells = m.items.map(function(it, ii) {
+        return { idx: ii, x: 168, y: 53 + ii * 15, w: 84, h: 15 };
+      });
+      ctx.fillStyle = 'rgba(16,24,38,0.90)';
+      ctx.fillRect(0, 164, SCREEN_W, 28);
+      ctx.strokeStyle = '#ffe98a'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, 164.5); ctx.lineTo(SCREEN_W, 164.5); ctx.stroke();
+      drawText(ctx, m.hint || 'Left/Right pick - Enter select - B back', 6, 182, '#a8c8e8', false, 8);
+      return;
     }
     ctx.fillStyle = 'rgba(16,24,38,0.90)';
     ctx.fillRect(0, 164, SCREEN_W, 28);
@@ -5657,6 +6075,7 @@
   }
 
   function handleTap(b, px, py) {
+    syncViewAngle(b); /* V187 */
     /* V14 PRESS PROMPTS: a tap on the victory / defeat banner
      * dismisses it. This runs before the ended guard: the banner
      * wait is the only input live after the battle ends. */
@@ -5670,6 +6089,8 @@
     /* V145 D1: a tap is meaningful input, it clears the old refusal.
      * A tap that is itself refused sets a fresh notice below. */
     clearNotice(b);
+    if (!b.menu && pointIn(b._rotBtnL, px, py)) { rotateView(b, -1); return; } /* V187 */
+    if (!b.menu && pointIn(b._rotBtnR, px, py)) { rotateView(b, 1); return; }
     if (b.phase === 'deploy' && pointIn(b._deployBtn, px, py)) { deployStart(b); return; }
     if ((b.phase === 'move' || b.phase === 'target') && pointIn(b._promptPill, px, py)) {
       b.promptPulse = b.animClock;
@@ -5682,7 +6103,28 @@
     var fx = FIELD_FX + (px - FIELD_CX) / FIELD_SCALE;
     var fy = FIELD_FY + (py - FIELD_CY) / FIELD_SCALE;
     var tile = screenToTile(fx, fy);
-    if (!tile) { return; }
+    if (!tile) {
+      /* V191: sprite-body tap above every diamond still selects
+       * in deploy (sprite stands above its tile). */
+      if (b.phase === 'deploy' && !b.selectedDeploy) {
+        var nb191 = null, nd191 = 1e9;
+        b.units.forEach(function (cu) {
+          if (!cu.alive || cu.offField || cu.side !== 'player') { return; }
+          var cp191 = tileToScreen(cu.x, cu.y);
+          var dx191 = Math.abs(fx - cp191.x), dy191 = fy - (cp191.y + 8);
+          if (dx191 <= 13 && dy191 >= -30 && dy191 <= 8) {
+            var d191 = dx191 + Math.abs(dy191 + 11);
+            if (d191 < nd191) { nd191 = d191; nb191 = cu; }
+          }
+        });
+        if (nb191) {
+          b.cursor = { x: nb191.x, y: nb191.y };
+          b.selectedDeploy = nb191;
+          log(b, nb191.name + ': pick a glowing lime tile.');
+        }
+      }
+      return;
+    }
     b.cursor = tile;
     if (b.phase === 'deploy') {
       var sel = b.selectedDeploy;
@@ -5692,7 +6134,7 @@
           b.selectedDeploy = null;
           log(b, sel.name + ' stays put.');
         } else if (tile.x > 1) {
-          refuse(b, 'Deploy on a bright green outlined tile.');
+          refuse(b, 'Deploy on a glowing lime outlined tile.');
         } else if (occupant) {
           refuse(b, 'That deploy tile is occupied.');
         } else if (tile.x <= 1 && !occupant) {
@@ -5710,7 +6152,23 @@
         }
       } else {
         var u = unitAt(b, tile.x, tile.y);
-        if (u && u.side === 'player') { b.selectedDeploy = u; log(b, u.name + ': pick a bright green tile.'); }
+        if (!u || u.side !== 'player') {
+          /* V191: sprite-body snap. The sprite stands above its
+           * tile center, so a tap on the body mapped to the tile
+           * behind and refused. Nearest player sprite box wins. */
+          var best191 = null, bestD191 = 1e9;
+          b.units.forEach(function (cu) {
+            if (!cu.alive || cu.offField || cu.side !== 'player') { return; }
+            var cp191 = tileToScreen(cu.x, cu.y);
+            var dx191 = Math.abs(fx - cp191.x), dy191 = fy - (cp191.y + 8);
+            if (dx191 <= 13 && dy191 >= -30 && dy191 <= 8) {
+              var d191 = dx191 + Math.abs(dy191 + 11);
+              if (d191 < bestD191) { bestD191 = d191; best191 = cu; }
+            }
+          });
+          if (best191) { u = best191; b.cursor = { x: u.x, y: u.y }; }
+        }
+        if (u && u.side === 'player') { b.selectedDeploy = u; log(b, u.name + ': pick a glowing lime tile.'); }
         else { refuse(b, 'Tap one of your units first.'); }
       }
       return;
@@ -5738,6 +6196,14 @@
         }
       }
       if (!target) { return; }
+      /* V201: Cure on a living full-HP ally refuses before any
+       * mutation, no MP or action loss, stay in targeting so a
+       * wounded or KO ally can still be picked. KO falls through
+       * to the revive branch in doCure. */
+      if (b.pending && b.pending.kind === 'cure' && target.alive && target.hp >= target.maxHp) {
+        refuse(b, 'Already at full HP. Pick another ally.');
+        return;
+      }
       var unit = b.active;
       var pending = b.pending;
       if (pending.kind === 'attack') { doAttack(b, unit, target); }
@@ -5753,6 +6219,7 @@
   }
 
   function handleKey(b, ev) {
+    syncViewAngle(b); /* V187 */
     /* V14 PRESS PROMPTS: a confirm key on the victory / defeat
      * banner dismisses it. This runs before the ended guard. */
     /* V48 M9: Z is a confirm key on the grid, like Enter, Space
@@ -5768,6 +6235,8 @@
     if (b.ended) { return; }
     var k = ev.key;
     if (k === 'f' || k === 'F') { cycleSpeed(b); return; }
+    if (k === 'q' || k === 'Q') { rotateView(b, -1); return; } /* V187 */
+    if (k === 'e' || k === 'E') { rotateView(b, 1); return; }
     /* V107 B-ADVANCE: B advances grid dialogue text, one tap per
      * line. A (Enter, Space, A, Z) does nothing while the dialogue
      * is showing: it only confirms unit facing and commands, never
@@ -5822,9 +6291,15 @@
         var p = tileToScreen(b.cursor.x, b.cursor.y);
         /* V183: handleTap expects screen coords and inverse-scales;
          * tileToScreen is field space, so forward-transform first
-         * or confirm lands about one tile up-left of the cursor. */
+         * or confirm lands about one tile up-left of the cursor.
+         * V196: tileToScreen returns the diamond TOP VERTEX; confirm
+         * must feed the tile CENTER (p.y + TILE_H/2), same point a
+         * touch center tap picks. The top vertex sits on its own
+         * diamond boundary (distance 1.0), so on a tile raised above
+         * the screen-behind neighbor, nearest-center picking stole
+         * the confirm to that neighbor at every rotation angle. */
         handleTap(b, FIELD_CX + (p.x - FIELD_FX) * FIELD_SCALE,
-                     FIELD_CY + (p.y - FIELD_FY) * FIELD_SCALE);
+                     FIELD_CY + (p.y + TILE_H / 2 - FIELD_FY) * FIELD_SCALE);
       }
       return;
     }
@@ -5844,9 +6319,10 @@
       ev.preventDefault();
       return;
     }
+    var ld187 = screenDeltaToLogical(dx, dy); /* V187 screen-relative cursor */
     b.cursor = {
-      x: clamp(b.cursor.x + dx, 0, GRID_N - 1),
-      y: clamp(b.cursor.y + dy, 0, GRID_N - 1)
+      x: clamp(b.cursor.x + ld187.x, 0, GRID_N - 1),
+      y: clamp(b.cursor.y + ld187.y, 0, GRID_N - 1)
     };
     ev.preventDefault();
   }
@@ -5879,9 +6355,12 @@
     if (a === 'a' || a === 'enter' || a === 'z') { return 'confirm'; }
     if (a === 'b' || a === 'escape' || a === 'esc') { return 'cancel'; }
     if (a === 'speed' || a === 'ff' || a === 'fastforward' || a === 'fast-forward') { return 'speed'; }
+    if (a === 'q' || a === 'rotate-left' || a === 'rotateleft') { return 'rotate-left'; } /* V187 */
+    if (a === 'e' || a === 'rotate-right' || a === 'rotateright') { return 'rotate-right'; }
     if (a === 'x') { return 'menu'; }
     if (a === 'up' || a === 'down' || a === 'left' || a === 'right' ||
-        a === 'confirm' || a === 'cancel' || a === 'menu' || a === 'start') { return a; }
+        a === 'confirm' || a === 'cancel' || a === 'menu' || a === 'start' ||
+        a === 'rotate-left' || a === 'rotate-right') { return a; } /* V187 */
     return null;
   }
 
@@ -5928,6 +6407,7 @@
 
   function handlePress(b, action) {
     if (!b) { return; }
+    syncViewAngle(b); /* V187 */
     action = normalizeAction(action);
     if (!action) { return; }
     /* V14 PRESS PROMPTS: a confirm or START press on the victory /
@@ -5939,6 +6419,8 @@
     }
     if (b.ended) { return; }
     if (action === 'speed') { cycleSpeed(b); return; }
+    if (action === 'rotate-left') { rotateView(b, -1); return; } /* V187 */
+    if (action === 'rotate-right') { rotateView(b, 1); return; }
     /* V33: a confirm press during the trial title card skips the
      * hold (the card itself still shows for the press). */
     if (b.trialCardAt && (action === 'confirm' || action === 'start')) { b.trialCardSkip = true; return; }
@@ -5991,9 +6473,10 @@
       else if (action === 'right') { dx = 1; }
       else if (action === 'up') { dy = -1; }
       else if (action === 'down') { dy = 1; }
+      var ldP187 = screenDeltaToLogical(dx, dy); /* V187 */
       b.cursor = {
-        x: clamp(b.cursor.x + dx, 0, GRID_N - 1),
-        y: clamp(b.cursor.y + dy, 0, GRID_N - 1)
+        x: clamp(b.cursor.x + ldP187.x, 0, GRID_N - 1),
+        y: clamp(b.cursor.y + ldP187.y, 0, GRID_N - 1)
       };
       return;
     }
@@ -6005,9 +6488,15 @@
         var p = tileToScreen(b.cursor.x, b.cursor.y);
         /* V183: handleTap expects screen coords and inverse-scales;
          * tileToScreen is field space, so forward-transform first
-         * or confirm lands about one tile up-left of the cursor. */
+         * or confirm lands about one tile up-left of the cursor.
+         * V196: tileToScreen returns the diamond TOP VERTEX; confirm
+         * must feed the tile CENTER (p.y + TILE_H/2), same point a
+         * touch center tap picks. The top vertex sits on its own
+         * diamond boundary (distance 1.0), so on a tile raised above
+         * the screen-behind neighbor, nearest-center picking stole
+         * the confirm to that neighbor at every rotation angle. */
         handleTap(b, FIELD_CX + (p.x - FIELD_FX) * FIELD_SCALE,
-                     FIELD_CY + (p.y - FIELD_FY) * FIELD_SCALE);
+                     FIELD_CY + (p.y + TILE_H / 2 - FIELD_FY) * FIELD_SCALE);
       }
       return;
     }
@@ -6049,9 +6538,9 @@
             u.x = trialSpots[i].x;
             u.y = trialSpots[i].y;
           } else {
-            u.x = i % 2;
-            u.y = 1 + i * 2;
-            if (u.y >= GRID_N) { u.y = GRID_N - 1; }
+            var spots187 = [{x:0,y:1},{x:0,y:5},{x:1,y:3},{x:1,y:0},{x:0,y:3},{x:1,y:5}]; /* distinct screen-x, no stack */
+            var sp187 = spots187[i % spots187.length];
+            u.x = sp187.x; u.y = sp187.y; /* V187 spread deploy */
           }
           var p = tileToScreen(u.x, u.y);
           u.px = p.x; u.py = p.y;
@@ -6724,7 +7213,7 @@
      * V104 FIX 1: press rides along too, same shape as the module
      * load stamp below, so window.__g.press is a function before
      * and during a battle, never a crash. */
-    if (typeof window !== 'undefined') { window.__g = { battle: b, press: __gPress, BATTLE_MAPS: BATTLE_MAPS, FIELD_SCALE: FIELD_SCALE, heightAt: heightAt, moveRange: moveRange, findPath: findPath, newBattle: newBattle }; }
+    if (typeof window !== 'undefined') { window.__g = { battle: b, press: __gPress, BATTLE_MAPS: BATTLE_MAPS, FIELD_SCALE: FIELD_SCALE, heightAt: heightAt, moveRange: moveRange, findPath: findPath, newBattle: newBattle, tileToScreen: tileToScreen, screenToTile: screenToTile, rotateView: rotateView, viewCoords: viewCoords }; /* V187 */ }
     /* V78 A3: the probe reads window.__g.battle.result, but b.result
      * was unset until finishBattle ran, so a probe read mid-battle
      * saw undefined instead of a result. Stamp a start result now,
