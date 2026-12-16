@@ -13481,7 +13481,7 @@
       ctx.moveTo(hub206x - 3.2, hub206y - 3.2); ctx.lineTo(hub206x + 3.2, hub206y + 3.2);
       ctx.moveTo(hub206x + 3.2, hub206y - 3.2); ctx.lineTo(hub206x - 3.2, hub206y + 3.2);
       ctx.stroke(); ctx.lineCap = 'butt';
-      ctx.fillStyle = '#f6e8c2'; ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 0.8;
+      ctx.fillStyle = '#ffd76a'; ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 1.15; /* V207 ghost contrast */
       [[1,-1],[-1,-1],[-1,1],[1,1]].forEach(function(d206){
         var tx206 = hub206x + d206[0]*4.6, ty206 = hub206y + d206[1]*4.6;
         var px206 = -d206[1], py206 = d206[0];
@@ -13714,10 +13714,12 @@
     ctx.lineCap = 'butt';
   }
   function drawRealmRoamer(ctx, rx, ry) {
-    /* V202: 0.72 scale about the anchor, node art stays visible. */
+    /* V207: 0.60 scale about the anchor. FFTA opposing clan
+     * symbol is a small marker, not a second pictogram; at
+     * 0.72 it half-covered Gatehollow/Hollowmoot ghosts. */
     ctx.save();
     ctx.translate(rx, ry);
-    ctx.scale(0.72, 0.72);
+    ctx.scale(0.60, 0.60);
     ctx.translate(-rx, -ry);
     /* V121 REALM MAP: bigger rival soldier, about 20px tall with
      * helmet, plume and spear. Reads as a character, not a dot.
@@ -13799,7 +13801,7 @@
       ctx.beginPath(); ctx.arc(rx, ry, 11.5, a0 * Math.PI, (a0 + 0.5) * Math.PI); ctx.stroke();
     });
     ctx.lineCap = 'butt';
-    ctx.restore(); /* V202 roamer scale */
+    ctx.restore(); /* V207 roamer scale */
   }
   /* V172 BADGE: tiny type badge at a sprite foot (audit part01
    * #4 second half). Walker and roamer sprites cover their node
@@ -14315,10 +14317,12 @@
     ctx.lineCap = 'butt';
   }
   function drawRealmRoamer(ctx, rx, ry) {
-    /* V202: 0.72 scale about the anchor, node art stays visible. */
+    /* V207: 0.60 scale about the anchor. FFTA opposing clan
+     * symbol is a small marker, not a second pictogram; at
+     * 0.72 it half-covered Gatehollow/Hollowmoot ghosts. */
     ctx.save();
     ctx.translate(rx, ry);
-    ctx.scale(0.72, 0.72);
+    ctx.scale(0.60, 0.60);
     ctx.translate(-rx, -ry);
     /* V121 REALM MAP: bigger rival soldier, about 20px tall with
      * helmet, plume and spear. Reads as a character, not a dot.
@@ -14400,7 +14404,7 @@
       ctx.beginPath(); ctx.arc(rx, ry, 11.5, a0 * Math.PI, (a0 + 0.5) * Math.PI); ctx.stroke();
     });
     ctx.lineCap = 'butt';
-    ctx.restore(); /* V202 roamer scale */
+    ctx.restore(); /* V207 roamer scale */
   }
   /* V172 BADGE: tiny type badge at a sprite foot (audit part01
    * #4 second half). Walker and roamer sprites cover their node
@@ -16264,15 +16268,16 @@
        * core right at the feet, so it reads standing on the
        * node disc, not pasted over the pictogram. Shadow
        * only; sprite position untouched. */
-      /* V202 ROAMER SHOULDER: rival marker shrinks to 0.72 and
-       * stands at the node NW shoulder (-8,-6), FFTA style, so
-       * the node pictogram stays visible instead of swallowed.
-       * Shadow follows the scaled feet. Type badge unchanged. */
+      /* V207 ROAMER SHOULDER: rival marker shrinks to 0.60 and
+       * stands higher on the node NW shoulder (-8,-9), FFTA
+       * opposing-clan-symbol style, so the ghost pictogram
+       * and ring stay readable under it. Shadow follows the
+       * scaled feet. Type badge and logic unchanged. */
       ctx.fillStyle = 'rgba(40,26,8,0.22)';
-      ctx.beginPath(); ctx.ellipse(rp.x - 8, rp.y + 2.3, 6.5, 2.0, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(rp.x - 8, rp.y - 1.8, 5.4, 1.7, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(32,20,6,0.52)';
-      ctx.beginPath(); ctx.ellipse(rp.x - 8, rp.y + 1.9, 4.0, 1.2, 0, 0, Math.PI * 2); ctx.fill();
-      drawRealmRoamer(ctx, rp.x - 8, rp.y - 6);
+      ctx.beginPath(); ctx.ellipse(rp.x - 8, rp.y - 2.1, 3.3, 1.0, 0, 0, Math.PI * 2); ctx.fill();
+      drawRealmRoamer(ctx, rp.x - 8, rp.y - 9);
       drawRealmTypeBadge(ctx, rp.x + (r.node === 'dreamrest' ? -10.5 : 10.5), rp.y + 10, REALM_NODES[r.node].type); /* V194 Dreamrest badge SW foot, clear of Hollowmoot oak */
     });
     /* The walker: pulsing gold ring plus the player sprite,
