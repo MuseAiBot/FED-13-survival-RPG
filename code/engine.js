@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v208';
+  var BUILD_ITERATION = 'v209';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -10386,7 +10386,7 @@
       drawGrimoirePortrait(topCtx, shownForPortrait, 14, 50, 40);
       var titlePx = 11;
       topCtx.font = 'bold ' + titlePx + 'px monospace';
-      while (titlePx > 9 && topCtx.measureText(pageTitle).width > W - 62 - 14) {
+      while (titlePx > 8 && topCtx.measureText(pageTitle).width > W - 62 - 14) {
         titlePx--;
         topCtx.font = 'bold ' + titlePx + 'px monospace';
       }

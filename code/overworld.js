@@ -1472,7 +1472,13 @@
     if (x >= row.length) return '#';
     return row.charAt(x);
   }
+  /* V209 FED SOLIDITY: stalls and crowd figures are solid tiles.
+   * Overlay art only, map chars and ground art unchanged. Arch,
+   * banners, lantern strings and center runner stay walkable.
+   * Crowd figure moved (7,7) to (4,5) so no sealed west pocket. */
+  var FED_SOLID = { '5,5':1,'6,5':1,'12,5':1,'13,5':1,'5,8':1,'6,8':1,'12,8':1,'13,8':1,'8,6':1,'8,7':1,'4,5':1,'8,8':1,'11,8':1 };
   function isWalkable(map, x, y) {
+    if (map === MAPS.saltquay && FED_SOLID[x + ',' + y]) return false;
     return !SOLID[tileAt(map, x, y)];
   }
 
@@ -1742,7 +1748,7 @@
         ]
       },
       {
-        id: 'townMarket', sheet: 'townsfolk_b', name: 'Saltquay Townsfolk', x: 13, y: 8, dir: 'down',
+        id: 'townMarket', sheet: 'townsfolk_b', name: 'Saltquay Townsfolk', x: 13, y: 9, dir: 'down',
         roam: { x0: 12, y0: 8, x1: 14, y1: 9 },
         lines: [
           'Townsfolk: The Saltquay market sells food, rope, lanterns, and Snare Orbs for the road.',
@@ -1751,14 +1757,16 @@
         ],
         // V84 E-31 PROGRESSION: after the trial win the harbor tax
         // is gone and the market prices fell. Line 2 carries it.
+        // V209: corruption line kept post-Trial 1, never overwritten.
         linesDone: [
           'Townsfolk: The Saltquay market sells food, rope, lanterns, and Snare Orbs for the road.',
           'Townsfolk: Maren is beaten, and the harbor tax is gone. The market prices fell this morning.',
+          'Townsfolk: Festival bright, crowds everywhere. Still, one lantern burns violet and nobody claims the black pennant. The 13 corrupt slow.',
           'Townsfolk: Buy Orbs before you leave town. Wild creatures will not wait for you to come back.'
         ]
       },
       {
-        id: 'mirelle2', sheet: 'mirelle', name: 'Warden Mirelle Voss', x: 6, y: 8, dir: 'right',
+        id: 'mirelle2', sheet: 'mirelle', name: 'Warden Mirelle Voss', x: 7, y: 8, dir: 'right',
         roam: { x0: 4, y0: 7, x1: 8, y1: 9 },
         lines: [
           'Warden Mirelle Voss: You made it to Saltquay at dawn, Mankind level 5. The prologue ends here.',
@@ -3658,6 +3666,8 @@
     if (!s || typeof s.x !== 'number' || typeof s.y !== 'number' ||
         s.x < 0 || s.x >= map.rows[0].length ||
         s.y < 0 || s.y >= map.rows.length) { s = map.start; }
+    /* V209: old save inside a FED stall/crowd tile loads on lane. */
+    if (mapId === 'saltquay' && FED_SOLID[s.x + ',' + s.y]) { s = { x: 9, y: 7, dir: s.dir || 'down' }; }
     state.player.x = s.x; state.player.y = s.y;
     state.player.px = s.x * TILE; state.player.py = s.y * TILE;
     state.player.fromX = s.x; state.player.fromY = s.y;
@@ -12311,7 +12321,7 @@
     } else if (clipDetailOpen || state.grimoireDetail >= 0) {
       /* Detail view, entry or clip summary: one parchment card
        * with the framed portrait, navy title, grey sub, gold
-       * divider and detail lines. The title shrinks 11px to 9px
+       * divider and detail lines. The title shrinks 11px to 8px
        * to fit, the same as the engine Grimoire. */
       var pageTitle, pageSub, pageLines;
       if (clipDetailOpen) {
@@ -12334,7 +12344,7 @@
       drawGrimoirePortrait(ctx, shownForPortrait, 14, 46, 40);
       var titlePx = 11;
       ctx.font = 'bold ' + titlePx + 'px monospace';
-      while (titlePx > 9 && ctx.measureText(pageTitle).width > VIEW_W - 62 - 14) {
+      while (titlePx > 8 && ctx.measureText(pageTitle).width > VIEW_W - 62 - 14) {
         titlePx--;
         ctx.font = 'bold ' + titlePx + 'px monospace';
       }
@@ -16796,7 +16806,7 @@
 
 
   /* V208 FED DISTRICT: Federal Entertainment District, Saltquay
-   * center. Visual only, no collision, service, price, or mechanic.
+   * center. Stalls and crowd solid since v209, no service, price, or mechanic.
    * Stalls, banners, lanterns, crowd silhouettes and festival
    * props fill the plaza around the center street. Subtle FED-XIV
    * corruption: violet lantern, black pennant, dark street cracks
@@ -16829,7 +16839,7 @@
       ctx.fillStyle = '#2fae8f'; ctx.fillRect(sx + 19, sy + 10, 3, 3); ctx.fillStyle = '#f5e6c8'; ctx.fillRect(sx + 25, sy + 10, 3, 3);
     });
     // Crowd silhouettes at plaza edges, heads and shoulders only.
-    var crowd = [[8,6,'#24304a'],[8,7,'#5a2438'],[11,6,'#1f4a44'],[11,7,'#4a3418'],[7,7,'#34244a'],[12,7,'#243a5a'],[8,8,'#4a2430'],[11,8,'#1c2c3c']];
+    var crowd = [[8,6,'#24304a'],[8,7,'#5a2438'],[11,6,'#1f4a44'],[11,7,'#4a3418'],[4,5,'#34244a'],[12,7,'#243a5a'],[8,8,'#4a2430'],[11,8,'#1c2c3c']];
     crowd.forEach(function (c, idx) {
       var cx = X(c[0]) + (idx % 2 ? 11 : 5), cy = Y(c[1]) + 7 + (idx % 3);
       ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(cx, cy + 8, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
