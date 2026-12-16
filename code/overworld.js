@@ -5212,9 +5212,16 @@
      * every press stays instant; a hold chains at 180ms, then at
      * normal step pace. */
     if (dir && !fromPress) {
+      /* V204: heldStepped is marked when a step actually starts
+       * (tryStep success below) and heldSince restamps then, so the
+       * 180ms window anchors to first step start. Anchored to
+       * keydown, any fade-in or load delay over 30ms erased the
+       * post-step margin and a tap chained a second tile before its
+       * release dispatched (play hour Dec 16 03:45, first tap after
+       * interior teleport). Marking here also consumed the flag on
+       * presses the fade gate then dropped. */
       var pressAge = (state.heldSince && state.heldSince[dir]) ? Date.now() - state.heldSince[dir] : 9999;
       if (state.heldStepped && state.heldStepped[dir] && pressAge < 180) dir = null;
-      else if (state.heldStepped) state.heldStepped[dir] = true;
     }
     // V94 W8: a stale step carry dies with the idle moment. Only a
     // step chained in the same frame may spend it.
@@ -5265,6 +5272,13 @@
       } else {
         // A step got through, so no push is building against anyone.
         state._pushNpc = null; state._pushSince = 0;
+        /* V204 TAP ANCHOR: first started step of a held press stamps
+         * the repeat-delay clock. Bumps never reach here, so
+         * tap-into-door behavior is unchanged. */
+        if (state.held && state.held[dir] && state.heldStepped && !state.heldStepped[dir]) {
+          state.heldStepped[dir] = true;
+          if (state.heldSince) state.heldSince[dir] = Date.now();
+        }
       }
     }
   }
@@ -7218,7 +7232,7 @@
         var dCx = sx + 6 + ((tx + ty) % 3) * 2;
         var dCy = sy + 7 + ((tx + ty) % 3) * 2;
         var dRx = 5 + ((tx + 2 * ty) % 3);
-        ctx.fillStyle = 'rgba(140,175,210,' + (0.70 + ((tx * 2 + ty) % 3) * 0.08).toFixed(2) + ')';
+        ctx.fillStyle = 'rgba(110,150,200,' + (0.78 + ((tx * 2 + ty) % 3) * 0.07).toFixed(2) + ')'; /* V204 drift shadow deeper, mounds read on the snowfield */
         ctx.beginPath(); ctx.ellipse(dCx, dCy + 2, dRx + 1, 2, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.92)';
         ctx.beginPath(); ctx.ellipse(dCx, dCy, dRx, 5, 0, 0, Math.PI * 2); ctx.fill();
@@ -7257,19 +7271,20 @@
         /* V151 PATH: packed ice-blue fill, clearly darker than
          * the near-white snowfield, so the track reads at a
          * glance like a Pokemon snow route. */
-        /* V167 PATH (audit part03 #1): paler packed snow, much
-         * less saturated blue, so the walkable track never reads
-         * as the same ice as the solid ponds. Footprints carry
-         * the texture. */
-        ctx.fillStyle = ((Math.floor(ty / 2) + tx) % 2 === 0) ? '#e8eff6' : '#dfe9f2';
+        /* V204 PATH: packed blue-grey one clear step darker than the
+         * #eaf3fc snowfield. V167 paled it to within a few RGB points
+         * of the field and the track vanished (Dreamrest washed).
+         * Still far paler and less saturated than pond ice, so the
+         * V167 no-ice-confusion intent stands. Footprints on top. */
+        ctx.fillStyle = ((Math.floor(ty / 2) + tx) % 2 === 0) ? '#c9d9ea' : '#bcd0e6';
         ctx.fillRect(sx, sy, TILE, TILE);
         var fpShade = 2 + ((tx + ty) % 2);
         if (isGrassChar(tileAt(m, tx - 1, ty))) {
-          ctx.fillStyle = 'rgba(130,160,195,0.38)';
+          ctx.fillStyle = 'rgba(100,140,190,0.55)'; /* V204 path edge firmer */
           ctx.fillRect(sx, sy, fpShade, TILE);
         }
         if (isGrassChar(tileAt(m, tx + 1, ty))) {
-          ctx.fillStyle = 'rgba(130,160,195,0.38)';
+          ctx.fillStyle = 'rgba(100,140,190,0.55)'; /* V204 path edge firmer */
           ctx.fillRect(sx + 16 - fpShade, sy, fpShade, TILE);
         }
         /* V152 PATH ENDS: the side path strips ended in flat
@@ -7281,7 +7296,7 @@
          * instead of stopping at a ruler edge. A pale crack
          * sparkle on some tiles breaks the flat fill. */
         if (isGrassChar(tileAt(m, tx, ty - 1))) {
-          ctx.fillStyle = 'rgba(130,160,195,0.38)';
+          ctx.fillStyle = 'rgba(100,140,190,0.55)'; /* V204 path edge firmer */
           ctx.fillRect(sx, sy, TILE, fpShade);
           ctx.fillStyle = '#eaf3fc';
           ctx.fillRect(sx, sy, 3, 2);
@@ -7289,7 +7304,7 @@
           ctx.fillRect(sx + 6 + ((tx + ty) % 3), sy, 2, 1);
         }
         if (isGrassChar(tileAt(m, tx, ty + 1))) {
-          ctx.fillStyle = 'rgba(130,160,195,0.38)';
+          ctx.fillStyle = 'rgba(100,140,190,0.55)'; /* V204 path edge firmer */
           ctx.fillRect(sx, sy + 16 - fpShade, TILE, fpShade);
           ctx.fillStyle = '#eaf3fc';
           ctx.fillRect(sx, sy + 14, 3, 2);
@@ -16120,6 +16135,12 @@
         n.type === 'forest' ? '#bcd89a' :
         n.type === 'river' ? '#aecfe8' : '#eed9a8'; /* V193 deeper disc tints, east pictograms stop washing out */
       ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.fill();
+      if (!seen) { /* V204 GHOST GROUND: pale wash greys the disc only, so the
+        * silhouette stays legible while visited saturated disc vs ghost
+        * washed disc reads instantly, Pokemon greyed-but-known. */
+        ctx.fillStyle = 'rgba(238,232,214,0.38)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.fill();
+      }
       /* V158 NODES: top light arc on the disc and a darker
        * under-ring on visited nodes, ring depth without moving
        * the ring, hit area or pictogram. */
@@ -16131,7 +16152,7 @@
        * every node reads as an inked FFTA ring marker pinned
        * on the chart instead of a flat coloured circle. Ring
        * radius, pictogram and hit area are unchanged. */
-      ctx.strokeStyle = seen ? 'rgba(74,50,24,0.70)' : 'rgba(58,44,24,0.95)'; /* V193 unvisited ink edge firmer */
+      ctx.strokeStyle = 'rgba(74,50,24,0.70)'; /* V204 ghost ink edge matches visited, identity carries the node */
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(p.x, p.y, 9.3, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = 'rgba(255,252,238,0.9)';
@@ -16168,7 +16189,7 @@
         ctx.save();
         ctx.translate(p.x, p.y + 1);
         ctx.scale(1.28, 1.28);
-        ctx.globalAlpha = 0.62; /* V203 ghost readable at node size */
+        ctx.globalAlpha = 0.82; /* V204 ghost silhouette legible at 1x, wash disc carries the unvisited read */
         drawRealmIcon(ctx, n.type, 0, -1, id);
         ctx.restore();
         ctx.globalAlpha = 0.5;
@@ -16176,21 +16197,16 @@
         ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = 'rgba(74,58,36,0.85)'; /* V193 */
+        ctx.strokeStyle = 'rgba(74,58,36,0.50)'; /* V204 dashed ring softened, stops crossing the pictogram as a target */
         ctx.lineWidth = 1;
         ctx.setLineDash([2, 2]);
         ctx.beginPath(); ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
-        /* V166 UNVISITED: a faint mist swirl inside the grey
-         * disc, the unknown-place fog read, instead of a blank
-         * parchment circle. No text and no pictogram, the v132
-         * blank-ring call stands; ring and hit area unchanged. */
-        ctx.strokeStyle = 'rgba(58,44,24,0.95)'; /* V193 mist ink */
-        ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(p.x, p.y - 1, 3.4, Math.PI * 0.9, Math.PI * 2.1); ctx.stroke();
-        ctx.beginPath(); ctx.arc(p.x, p.y + 1.5, 2.2, Math.PI * 1.9, Math.PI * 3.1); ctx.stroke();
-        ctx.fillStyle = 'rgba(58,44,24,0.9)'; /* V193 */
-        ctx.beginPath(); ctx.arc(p.x, p.y + 0.2, 0.9, 0, Math.PI * 2); ctx.fill();
+        /* V204: V166 mist swirl and centre dot deleted. At full ink
+         * over the ghost pictogram they were the darkest marks on the
+         * node and every unvisited place read as the same spiral
+         * target (play hour Dec 16 03:45). The washed disc, half
+         * ring and dashed ring carry the unknown read now. */
         drawRealmLabel(ctx, n.name, p.x, p.y, n.label, n.dy, '#38280f', n.gap); /* V193 unvisited label ink dark */
       }
     });

@@ -1126,7 +1126,7 @@
     if (placed) {
       placed.push({ x0: lxFinal - halfW, x1: lxFinal + halfW, y: baseY, y0: baseY - 9, y1: baseY + 2, plate: 1 }); /* V197 real box, 11 tall; V199 plate tag for tick clip */
     }
-    ctx.fillStyle = 'rgba(8,10,18,0.88)'; /* V197: firmer so diamond tips do not ghost through the plate edge */
+    ctx.fillStyle = '#080a12'; /* V204: opaque plate, diamond tip can never ghost through the edge at any angle or nudge */
     ctx.fillRect(lxFinal - halfW, baseY - 9, halfW * 2, 11); /* V197: 1px top padding, glyph tops clear */
     /* V186: identity color rides the top bar, glyphs are
      * cream. Red Maren text on black was low contrast. */
@@ -4821,7 +4821,7 @@
       ctx.beginPath();
       ctx.rect(-100, -100, 500, 400);
       plateBoxes193.forEach(function (pb193) {
-        ctx.rect(pb193.x0 - 3, pb193.y0 - 3, (pb193.x1 - pb193.x0) + 6, (pb193.y1 - pb193.y0) + 6); /* V197: 3px gutter, 2px stroke no longer abuts plate edge */
+        ctx.rect(pb193.x0 - 5, pb193.y0 - 5, (pb193.x1 - pb193.x0) + 10, (pb193.y1 - pb193.y0) + 10); /* V204: 5px gutter, redrawn tip stops clear of the plate */
       });
       ctx.clip('evenodd');
       b.targetTiles.forEach(function (t) {
