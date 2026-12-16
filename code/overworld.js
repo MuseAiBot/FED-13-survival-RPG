@@ -12620,7 +12620,7 @@
       desc: 'Reedbridge: river crossing, ferries.' },
     dunewell: { x: 196, y: 152, name: 'Dunewell', type: 'desert', label: 'left', dy: 8, gap: 14,
       desc: 'Dunewell: dunes and a deep well.' },
-    hollowmoot: { x: 228, y: 66, name: 'Hollowmoot', type: 'forest', label: 'left', dy: -5, gap: 22, /* V193: gap 33 to 22, plaque ends x206 beside its own disc (ring starts x219), leader shortens from about 23px to about 12px so the plaque reads Hollowmoot, not Dreamrest/Reedbridge. Plaque y60-70 clears Dreamrest y41-51 and Reedbridge y77-87. Node unmoved. V190 dy -5 kept. */
+    hollowmoot: { x: 228, y: 66, name: 'Hollowmoot', type: 'forest', label: 'left', dy: -5, gap: 19, /* V210 gap 22 to 19, plaque tight to ring like the rest of the east cluster */ /* V193: gap 33 to 22, plaque ends x206 beside its own disc (ring starts x219), leader shortens from about 23px to about 12px so the plaque reads Hollowmoot, not Dreamrest/Reedbridge. Plaque y60-70 clears Dreamrest y41-51 and Reedbridge y77-87. Node unmoved. V190 dy -5 kept. */
       desc: 'Hollowmoot: old forest, moot oak.' }
   };
   var REALM_EDGES = [
@@ -13500,10 +13500,10 @@
     } else if (id === 'barleyford') {
       /* V206 diagonal X windmill, one bold FFTA silhouette.
        * Tapered cream sails, thin ink, negative space between. */
-      ctx.fillStyle = '#6a4a2c';
-      ctx.beginPath(); ctx.moveTo(cx + 1.2, cy + 6); ctx.lineTo(cx + 2.2, cy - 1);
-      ctx.lineTo(cx + 4.2, cy - 1); ctx.lineTo(cx + 5.2, cy + 6); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.0; ctx.stroke();
+      ctx.fillStyle = '#54371e'; /* V210 tower wider and darker for 1x read */
+      ctx.beginPath(); ctx.moveTo(cx + 0.8, cy + 6); ctx.lineTo(cx + 1.9, cy - 1);
+      ctx.lineTo(cx + 4.5, cy - 1); ctx.lineTo(cx + 5.6, cy + 6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.3; ctx.stroke();
       ctx.fillStyle = '#ffd76a'; ctx.fillRect(cx + 2.7, cy + 2.5, 1.2, 1.6);
       var hub206x = cx + 3.2, hub206y = cy - 3.6;
       ctx.strokeStyle = '#4a2e18'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
@@ -13511,18 +13511,18 @@
       ctx.moveTo(hub206x - 3.2, hub206y - 3.2); ctx.lineTo(hub206x + 3.2, hub206y + 3.2);
       ctx.moveTo(hub206x + 3.2, hub206y - 3.2); ctx.lineTo(hub206x - 3.2, hub206y + 3.2);
       ctx.stroke(); ctx.lineCap = 'butt';
-      ctx.fillStyle = '#ffd76a'; ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 1.15; /* V207 ghost contrast */
+      ctx.fillStyle = '#f0ae2e'; ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 1.4; /* V210 amber sails, gold washed out on the pale plain disc at 1x */
       [[1,-1],[-1,-1],[-1,1],[1,1]].forEach(function(d206){
         var tx206 = hub206x + d206[0]*4.6, ty206 = hub206y + d206[1]*4.6;
         var px206 = -d206[1], py206 = d206[0];
         ctx.beginPath();
-        ctx.moveTo(hub206x + px206*0.4, hub206y + py206*0.4);
-        ctx.lineTo(tx206 + px206*1.0, ty206 + py206*1.0);
-        ctx.lineTo(tx206 - px206*0.9, ty206 - py206*0.9);
-        ctx.lineTo(hub206x - px206*0.4, hub206y - py206*0.4);
+        ctx.moveTo(hub206x + px206*0.55, hub206y + py206*0.55); /* V210 sails wider, same length */
+        ctx.lineTo(tx206 + px206*1.5, ty206 + py206*1.5);
+        ctx.lineTo(tx206 - px206*1.4, ty206 - py206*1.4);
+        ctx.lineTo(hub206x - px206*0.55, hub206y - py206*0.55);
         ctx.closePath(); ctx.fill(); ctx.stroke();
       });
-      ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(hub206x, hub206y, 0.9, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(hub206x, hub206y, 1.2, 0, Math.PI*2); ctx.fill(); /* V210 hub bolder */
     }
     ctx.restore();
   }
@@ -14545,9 +14545,9 @@
     /* V176 SEA: pale teal FFTA chart water, mint shallows at
      * the top deepening south, instead of deep navy that read
      * as a dark frame. Land paints over inland overlap. */
-    seaGrad.addColorStop(0, '#7fb4b4');
-    seaGrad.addColorStop(0.55, '#5f9aac');
-    seaGrad.addColorStop(1, '#467e96');
+    seaGrad.addColorStop(0, '#7fb0c8'); /* V210 sea hue teal to FFTA chart blue, same lightness steps */
+    seaGrad.addColorStop(0.55, '#5f92b4');
+    seaGrad.addColorStop(1, '#467496');
     ctx.fillStyle = seaGrad;
     ctx.fillRect(PX, PY, PW, PH);
     /* Wave marks across the whole canvas; the landmass paints
@@ -15941,12 +15941,20 @@
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
       ctx.strokeStyle = '#b03a24'; /* V195 FFTA red route */
       ctx.lineWidth = 1.6;
+      /* V210 ROUTES: FFTA dashed segments on routes touching an
+       * unvisited node, solid red once both ends are known, so
+       * known country reads at a glance like the ghost rings.
+       * Bed and casing stay solid, geometry untouched. */
+      var routeKnown210 = ((state.visitedMaps || {})[REALM_EDGES[ei][0]] || state.realmNode === REALM_EDGES[ei][0]) &&
+        ((state.visitedMaps || {})[REALM_EDGES[ei][1]] || state.realmNode === REALM_EDGES[ei][1]);
+      ctx.setLineDash(routeKnown210 ? [] : [4, 3]);
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
+      ctx.setLineDash([]);
       /* V159 ROADS, V161 curve: FFTA route waypoint dots,
        * cream beads with a dark rim every 16px, kept clear of
        * both node rings, now sampled on the bowed curve so
        * the beads sit on the painted road. */
-      for (var rd2 = 16; rd2 < rlen - 12; rd2 += 16) {
+      for (var rd2 = 16; routeKnown210 && rd2 < rlen - 12; rd2 += 16) { /* V210 no beads on dashed unknown routes */
         var rt = rd2 / rlen, ru = 1 - rt;
         var rpx = ru * ru * a.x + 2 * ru * rt * rcx + rt * rt * b.x;
         var rpy = ru * ru * a.y + 2 * ru * rt * rcy + rt * rt * b.y;
