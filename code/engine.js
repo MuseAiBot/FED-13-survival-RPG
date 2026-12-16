@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v212';
+  var BUILD_ITERATION = 'v213';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -4770,6 +4770,7 @@
                 /* Trial Battle 1 pays the Main Mission 1 bounty on the win:
                  * the one reward allowed to land the wallet at 1,000,000 Cr. */
                 if (b.rewardCr) { addCr(b.rewardCr, true); }
+                try{ if(window.FED13.jobs){window.FED13.jobs.awardParty(state,80);(state.party||[]).forEach(function(m){if(m.titleCounters!==undefined||String(m.kind||'').toLowerCase()==='bondkin'){m.titleCounters=m.titleCounters||{};m.titleCounters.wins=(m.titleCounters.wins||0)+1;m.titleCounters.trialWins=(m.titleCounters.trialWins||0)+1;window.FED13.jobs.checkTitles(m);}});} }catch(e){}
                 runNext(i + 1);
               } else { done(false); }
             });
@@ -8445,6 +8446,42 @@
 
   /* ---------- PARTY ---------- */
   var partySel = 0;
+
+  /* V213 JOBS DRAFT: 72 jobs, equip teaching items, AP mastery, titles. */
+  var jobsSel=0;
+  function jobsBondkin(){var p=state.party||[];for(var i=0;i<p.length;i++){if(String(p[i].kind||'').toLowerCase()==='bondkin')return p[i];}return null;}
+  screens.jobs={
+    enter:function(data){screens.jobs._returnTo=(data&&data.returnTo)||'menu';jobsSel=0;},
+    onPress:function(a){if(textBox.active)return;var J=window.FED13.jobs;if(!J){setScreen('menu');return;}
+      var list=J.data.jobs;
+      if(a==='up')jobsSel=(jobsSel+list.length-1)%list.length;
+      else if(a==='down')jobsSel=(jobsSel+1)%list.length;
+      else if(a==='left')jobsSel=(jobsSel+list.length-10)%list.length;
+      else if(a==='right')jobsSel=(jobsSel+10)%list.length;
+      else if(a==='cancel'||a==='menu')setScreen(screens.jobs._returnTo||'menu');
+      else if(a==='confirm'){var m=jobsBondkin();var job=list[jobsSel];
+        if(!m){showText(['No Bondkin in the party yet. Jobs are Bondkin only.']);return;}
+        J.ensure(m);
+        if(!J.unlocked(m,job)){showText([job.name+' is locked for '+(m.bloodline||'this Bondkin')+'.','Master A skills from worn items to unlock higher tiers.']);return;}
+        m.jobId=job.name;J.equipJobItems(m);saveGame();
+        showText([m.name+' is now a '+job.name+'.','Teaching items equipped. Win battles to earn AP and master skills forever.']);}
+      else if(a==='start'){var m2=jobsBondkin();if(m2&&window.FED13.jobs){var learned=window.FED13.jobs.awardAP(m2,100);saveGame();showText(['Training AP +100 to worn skills.'].concat(learned.length?['Mastered: '+learned.join(', ')]:[]));}}
+    },
+    update:function(){textUpdate();},
+    draw:function(){var J=window.FED13.jobs;var m=jobsBondkin();
+      drawTopBanner(topCtx,'JOBS','72 jobs - 432 teaching items - 65 titles - DRAFT');
+      clearScreen(bottomCtx,'#0a0a1e');
+      if(!J){drawText(bottomCtx,'Jobs data missing.',10,20,'#fff');return;}
+      var list=J.data.jobs;var start=Math.max(0,Math.min(jobsSel-4,list.length-10));
+      drawText(bottomCtx,m?(m.name+' '+(m.bloodline||'')+' job: '+(m.jobId||'none')+' title: '+(m.equippedTitle||'none')):'No Bondkin yet',10,14,'#ffe98a','9px monospace');
+      for(var i=0;i<10;i++){var job=list[start+i];if(!job)break;var un=m&&J.unlocked(m,job);
+        drawText(bottomCtx,((start+i)===jobsSel?'> ':'  ')+job.name+' T'+job.tier+(job.exclusive?' exclusive':'')+(un?'':' locked'),10,32+i*14,(start+i)===jobsSel?'#e8c838':(un?'#ffffff':'#777799'),'10px monospace');}
+      var sel=list[jobsSel];var its=J.itemsForJob(sel.name);
+      drawText(topCtx,sel.name+' Tier '+sel.tier,10,52,'#e8c838','bold 13px monospace');
+      drawText(topCtx,'Bloodlines: '+sel.bloodlines.join(', '),10,70,'#c8c8e8','8px monospace');
+      its.forEach(function(it,i){drawText(topCtx,it.slot+': '+it.name+' teaches '+it.skill+' '+it.type+it.ap,10,88+i*13,'#ffffff','8px monospace');});
+      drawBottomHint(bottomCtx,'Up/Down job  A equip job  B back');}
+  };
   screens.party = {
     enter: function (data) {
       screens.party._returnTo = (data && data.returnTo) || 'overworld';
@@ -10494,7 +10531,7 @@
    * adding Quit to the overworld menu instead would need an
    * overworld.js edit, outside this file's scope. The confirmQuit
    * handler below stays as dead code in case Quit returns. */
-  var MENU_ITEMS = ['Party', 'Bag', 'Grimoire', 'Monster Bank', 'Save', 'Settings', 'World Tick'];
+  var MENU_ITEMS = ['Party', 'Jobs', 'Bag', 'Grimoire', 'Monster Bank', 'Save', 'Settings', 'World Tick'];
   /* V9-SYS: menu confirm mode. main, confirmSave (overwrite the save
    * on file), or confirmQuit (quit to title without saving). The
    * selection defaults to No, so an accidental A press changes
@@ -10531,6 +10568,7 @@
       else if (a === 'confirm') {
         var pick = MENU_ITEMS[menuSel];
         if (pick === 'Party') { setScreen('party', { returnTo: 'menu' }); }
+        else if (pick === 'Jobs') { setScreen('jobs', { returnTo: 'menu' }); }
         else if (pick === 'Bag') { setScreen('bag', { returnTo: 'menu' }); }
         else if (pick === 'Grimoire') { setScreen('grimoire', { returnTo: 'menu' }); }
         else if (pick === 'Monster Bank') {

@@ -2771,6 +2771,10 @@
         { label: 'Cure - 8 MP', desc: 'Heal an ally, range 3.', disabled: unit.mp < COST_BASIC, reason: 'Not enough MP for Cure.', run: function () { startTargeting(b, unit, { kind: 'cure', name: 'Cure', cost: COST_BASIC, range: 3, fx: 'fx_cure', power: 16 }); } }
       );
     }
+    if (unit.kind === 'Bondkin' && window.FED13 && window.FED13.jobs && window.FED13.state) {
+      var jm=(window.FED13.state.party||[]).filter(function(m){return String(m.kind||'').toLowerCase()==='bondkin';})[0];
+      if (jm) { window.FED13.jobs.usableSkills(jm).slice(0,6).forEach(function(sk){ items.push({label:sk.name+' - '+sk.mp+' MP',desc:sk.job+' skill'+(sk.mastered?' mastered':' borrowed')+', range 3.',disabled:unit.mp<sk.mp,reason:'Not enough MP.',run:function(){startTargeting(b,unit,{kind:'spell',name:sk.name,cost:sk.mp,range:sk.range,fx:'fx_slash',power:sk.power});}}); }); }
+    }
     if (unit.kind === 'Bondkin' && String(unit.bloodline || '').toLowerCase() === 'elf') {
       items.splice(3, 0, { label: 'Leaf Cut - 8 MP', desc: 'Sharp leaf slash, range 3.', disabled: unit.mp < COST_BASIC, reason: 'Not enough MP for Leaf Cut.', run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Leaf Cut', cost: COST_BASIC, range: 3, fx: 'fx_slash', power: 16 }); } });
     }
