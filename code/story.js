@@ -2972,6 +2972,34 @@
     next: null
   });
 
+
+  /* V212 TRIAL 2 DRAFT FOR GIT-FED REVISION: Aldous Vex chain. */
+  defineScene({id:'vexhall_ledger',chapter:10,title:'The Ledger Names Aldous',location:'Saltquay guild hall',background:asset('bg_hall.png'),onEnter:'markMarenLedgerSeen',lines:[
+    line('guildClerk','Guild Clerk Petra','Maren kept a ledger under the harbor tax books. Every sealed order that paid the pen is copied here.'),
+    narrate('Page after page of charters, calendars and sealed orders. One name signs the schedule behind them all.'),
+    line('guildmaster','Guildmaster Bram Hollis','Aldous Vex. Capricorn of the Thirteen. High steward of Vexhall, keeper of their headquarters charter.'),
+    line('player','You','Maren held the harbor. Aldous holds the calendar that told Maren when to squeeze it.'),
+    line('guildClerk','Guild Clerk Petra','The sky lane is charted to Drakescale. The Galleon road runs from the sky dock when you are ready.')
+  ],next:'vexhall_arrival'});
+  defineScene({id:'vexhall_arrival',chapter:10,title:'Arrival at Vexhall',location:'Vexhall, Drakescale',background:asset('bg_hall.png'),lines:[
+    narrate('The Galleon crosses the first sky lane. Below, Drakescale roads are checked at Umbragate, every cart stamped, every name written down.'),
+    narrate('Vexhall rises ahead: a sealed black stone citadel, no banners, no festival, only bells that ring on schedule.'),
+    line('player','You','No guild hall here. Missions come from Saltquay. This place runs on orders, and Aldous writes the order of the day.'),
+    narrate('Inside the steward hall, Bronzeguard drill in perfect formation. Aldous Vex waits on the Charter Dais, charter in hand.')
+  ],next:'vexhall_trial'});
+  defineScene({id:'vexhall_trial',chapter:10,title:'Trial Battle 2: Aldous Vex',location:'Vexhall Charter Dais',background:asset('bg_hall.png'),lines:[
+    line('player','You','Aldous Vex. Your sealed orders paid for Maren pen. Break the schedule, and the orders stop.'),
+    narrate('Aldous does not raise his voice. He raises the charter, and the Bronzeguard close formation around the dais.'),
+    narrate('Trial Battle 2. Beat Aldous and his Bronzeguard, and the steward schedule breaks for a day.')
+  ],battle:{id:'trial_battle_2',kind:'trial',trialNumber:2,opponent:'Aldous Vex',location:'Vexhall Charter Dais',mapId:'vexhall',rewardCr:0},next:'vexhall_aftermath'});
+  defineScene({id:'vexhall_aftermath',chapter:10,title:'The Schedule Breaks',location:'Vexhall steward hall',background:asset('bg_hall.png'),onEnter:'markTrial2Aftermath',lines:[
+    narrate('The charter falls. For one full day, no sealed order leaves Vexhall. Clerks stare at empty desks, then start talking.'),
+    narrate('The meeting calendar of the Thirteen lies open. The local Hollow pen breaks, and its forced Hollow Wildlife go free.'),
+    line('guildClerk','Guild Clerk Petra','You claimed the Vexbrand and the Blackstone Steward Robes from the dais stores. The outer wall patrol route is open, and with it the Dragon Knight gate.'),
+    narrate('One page is different. Orders pass through white rooms. Couriers come back with their memories wiped. The signature reads: Selene Whitehollow.'),
+    line('player','You','Dark corridors. Wyrmwing. Selene is next, and the next sky lane is open.')
+  ],next:null});
+
   /* ------------------------------------------------------------------ */
   /* Story order. Cold open first, then creation, school, grad, road,   */
   /* prologue, Saltquay road, Monster Bank, Saltquay arc, Main Mission 1. */
@@ -3386,6 +3414,8 @@
     /* V84 E-31 PROGRESSION: the morning-after guild scene plays
      * once. The flag is set on scene entry, so the guild door
      * falls back to the guildDone dialogue after it. */
+    markMarenLedgerSeen: function (state) { state.flags=state.flags||{}; state.flags.marenLedgerSeen=true; return state; },
+    markTrial2Aftermath: function (state) { state.flags=state.flags||{}; state.flags.trial2Complete=true; state.flags.skyLane2Open=true; state.flags.seleneNamed=true; state.flags.vexbrandClaimed=true; state.flags.blackstoneRobesClaimed=true; state.flags.dragonKnightUnlocked=true; return state; },
     markTaxLiftSeen: function (state) {
       state.flags = state.flags || {};
       state.flags.taxLiftSeen = true;
@@ -4654,7 +4684,8 @@
     mainMission1: 'job_board_mm1',
     skyGalleonDeparture: 'sky_galleon_departure',
     guildTaxLift: 'guild_tax_lift',
-    firstRide: 'first_ride_offer'
+    firstRide: 'first_ride_offer',
+    vexhallTrial2: 'vexhall_ledger'
   };
 
   /* FIX BATCH B3/B4: triggerSceneId resolves a trigger name to its
@@ -4690,7 +4721,8 @@
       } catch (e) { resume = null; }
       if (resume) { resolved = resume; }
     }
-    if (!resolved) { resolved = TRIGGER_SCENES[name] || null; }
+    if (name === 'vexhallTrial2') { try { var f=(FED13.state&&FED13.state.flags)||{}; resolved = f.trial2Complete ? null : (f.marenLedgerSeen ? 'vexhall_arrival' : 'vexhall_ledger'); } catch(e){} }
+    if (!resolved && name !== 'vexhallTrial2') { resolved = TRIGGER_SCENES[name] || null; }
     /* V84 E-31: the trigger fired, so the resolved scene is about
      * to play and its clips count as seen. The scene itself is
      * recorded again by playScene when the runner plays it; the
@@ -4725,6 +4757,7 @@
       return { ok: true, scene: null, note: 'Grimoire was picked at creation. No cutscene.' };
     }
     var sceneId = TRIGGER_SCENES[name];
+    if (name === 'vexhallTrial2') { var f2=s.flags||{}; sceneId = f2.trial2Complete ? null : (f2.marenLedgerSeen ? 'vexhall_arrival' : 'vexhall_ledger'); }
     if (name === 'saltquayArrival') {
       var resume = roadResumeSceneId(s);
       if (resume) { sceneId = resume; }

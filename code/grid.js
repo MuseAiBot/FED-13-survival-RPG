@@ -182,6 +182,7 @@
     return b.battleMap.blocked.some(function(t){return t[0]===x && t[1]===y;});
   }
   function pickBattleMap(cfg){
+    if(cfg && (cfg.mapId || cfg.battleMap)){ var w0=String(cfg.mapId||cfg.battleMap).toLowerCase(); for(var i0=0;i0<BATTLE_MAPS.length;i0++){ if(BATTLE_MAPS[i0].id===w0) return BATTLE_MAPS[i0]; } }
     if(cfg && cfg.trialBattle) return TRIAL_MAP;
     if(cfg && (cfg.mapId || cfg.battleMap)){
       var want = String(cfg.mapId || cfg.battleMap).toLowerCase();
@@ -250,7 +251,9 @@
   var ENEMIES = {
     saltwake_a: { name: 'Saltwake Cutthroat', sheet: 'g_saltwake_a.png', color: '#5a7a9a', accent: '#c8dce8', speed: 7, hp: 30, atk: 7, move: 4, job: 'Cutthroat' },
     saltwake_b: { name: 'Saltwake Lookout',   sheet: 'g_saltwake_b.png', color: '#8a6a9a', accent: '#e0c8f0', speed: 8, hp: 26, atk: 6, move: 4, job: 'Lookout' },
-    maren:      { name: 'Maren Saltwright',   sheet: 'g_maren.png',      color: '#2a4a6a', accent: '#a8d8f0', speed: 10, hp: 90, atk: 12, move: 4, job: 'Pisces of The Thirteen' }
+    maren:      { name: 'Maren Saltwright',   sheet: 'g_maren.png',      color: '#2a4a6a', accent: '#a8d8f0', speed: 10, hp: 90, atk: 12, move: 4, job: 'Pisces of The Thirteen' },
+    aldous:     { name: 'Aldous Vex', color: '#3a2a1a', accent: '#d9a441', speed: 9, hp: 80, atk: 9, move: 3, job: 'Capricorn of The Thirteen' },
+    bronzeguard:{ name: 'Bronzeguard', color: '#6a4a2a', accent: '#e8c838', speed: 7, hp: 20, atk: 6, move: 3, job: 'Bronzeguard' }
   };
 
   /* ------------------------------------------------------------------ */
@@ -1936,6 +1939,14 @@
     wildlife.offField = true;
     if (bondkin) { bondkin.offField = true; }
     maren.offField = true;
+    var foes=null;
+    if (cfg.trialNumber===2) {
+      var aldous=makeUnit({name:ENEMIES.aldous.name,kind:'Mankind',side:'enemy',x:5,y:2,facing:DIR.LEFT,hp:ENEMIES.aldous.hp,speed:ENEMIES.aldous.speed,atk:ENEMIES.aldous.atk,move:ENEMIES.aldous.move,color:ENEMIES.aldous.color,accent:ENEMIES.aldous.accent});
+      var g1=makeUnit({name:'Bronzeguard',kind:'Mankind',side:'enemy',x:5,y:1,facing:DIR.LEFT,hp:ENEMIES.bronzeguard.hp,speed:ENEMIES.bronzeguard.speed,atk:ENEMIES.bronzeguard.atk,move:ENEMIES.bronzeguard.move,color:ENEMIES.bronzeguard.color,accent:ENEMIES.bronzeguard.accent});
+      var g2=makeUnit({name:'Bronzeguard',kind:'Mankind',side:'enemy',x:5,y:4,facing:DIR.LEFT,hp:ENEMIES.bronzeguard.hp,speed:ENEMIES.bronzeguard.speed,atk:ENEMIES.bronzeguard.atk,move:ENEMIES.bronzeguard.move,color:ENEMIES.bronzeguard.color,accent:ENEMIES.bronzeguard.accent});
+      aldous.offField=true; g1.offField=true; g2.offField=true; foes=[aldous,g1,g2];
+      return { playerName: playerName, wildlife: wildlife, bondkin: bondkin, maren: aldous, boss: aldous, foes: foes };
+    }
     return { playerName: playerName, wildlife: wildlife, bondkin: bondkin, maren: maren };
   }
 
@@ -1996,7 +2007,7 @@
       /* V58 S1: a declined ask deploys no Bondkin, so the roster
        * carries bondkin null. Filter it out instead of deploying
        * a null unit. */
-      units = [roster.wildlife, roster.bondkin, roster.maren].filter(function (u) { return !!u; });
+      units = roster.foes ? [roster.wildlife, roster.bondkin].concat(roster.foes).filter(function(u){return !!u;}) : [roster.wildlife, roster.bondkin, roster.maren].filter(function (u) { return !!u; });
     } else if (cfg && cfg.coldOpen) {
       roster = makeColdOpenGridRoster(cfg);
       units = roster.defenders.concat([roster.maren]);
@@ -2350,7 +2361,7 @@
    * cannot wipe the party before round 4. */
   function isTrialWardMaren(b, target) {
     return !!(b && b.cfg && b.cfg.trialBattle && target &&
-      target.side === 'enemy' && target.name === ENEMIES.maren.name);
+      target.side === 'enemy' && target.name === ((b.cfg.trialNumber===2)?ENEMIES.aldous.name:ENEMIES.maren.name));
   }
   function applyTrialWard(b, target) {
     if (!isTrialWardMaren(b, target)) { return; }
@@ -2371,7 +2382,7 @@
     if (!b || !b.cfg || !b.cfg.trialBattle) { return; }
     for (var i = 0; i < b.units.length; i++) {
       var u = b.units[i];
-      if (u && u.side === 'enemy' && u.name === ENEMIES.maren.name && u.alive && u.hp > 1) {
+      if (u && u.side === 'enemy' && u.name === ((b.cfg.trialNumber===2)?ENEMIES.aldous.name:ENEMIES.maren.name) && u.alive && u.hp > 1) {
         u.hp = 1;
         // V68 TRIAL WARD: record the break on the battle object,
         // same reason as the hold above.
@@ -5234,12 +5245,12 @@
       ctx.textAlign = 'center';
       ctx.font = 'bold 16px monospace';
       ctx.fillStyle = '#e8c838';
-      ctx.fillText('TRIAL BATTLE 1', SCREEN_W / 2, 80 + cardDrop);
+      ctx.fillText((b.cfg&&b.cfg.trialNumber===2)?'TRIAL BATTLE 2':'TRIAL BATTLE 1', SCREEN_W / 2, 80 + cardDrop);
       ctx.fillStyle = '#e8c838';
       ctx.fillRect(SCREEN_W / 2 - 50 * cardIn, 86 + cardDrop, 100 * cardIn, 2);
       ctx.font = '10px monospace';
       ctx.fillStyle = 'rgba(232,200,56,' + bountyA.toFixed(2) + ')';
-      ctx.fillText('Maren Saltwright - 1,000,000 Cr', SCREEN_W / 2, 100 + cardDrop);
+      ctx.fillText((b.cfg&&b.cfg.trialNumber===2)?'Aldous Vex - Vexhall Charter Dais':'Maren Saltwright - 1,000,000 Cr', SCREEN_W / 2, 100 + cardDrop);
       ctx.textAlign = 'left';
       ctx.restore();
       ctx.restore();
@@ -6613,9 +6624,9 @@
     await showDialogue(b, [
       { speaker: 'Maren Saltwright', text: 'One year ago I broke your defense line without trying. Today you come back with a Wildlife and a Bondkin at your side.' },
       { speaker: 'You', text: 'This time I am not the last one standing alone.' },
-      { speaker: 'Maren Saltwright', text: 'Then show me. Trial Battle 1. Beat me, and the harbor Hollow pen breaks with me.' }
+      (b.cfg && b.cfg.trialNumber===2) ? { speaker: 'Aldous Vex', text: 'Trial Battle 2. Break my formation, and the schedule breaks with me.' } : { speaker: 'Maren Saltwright', text: 'Then show me. Trial Battle 1. Beat me, and the harbor Hollow pen breaks with me.' }
     ]);
-    log(b, 'Trial Battle 1. Maren Saltwright stands alone.');
+    log(b, (b.cfg&&b.cfg.trialNumber===2)?'Trial Battle 2. Aldous Vex and the Bronzeguard hold formation.':'Trial Battle 1. Maren Saltwright stands alone.');
   }
 
   /* V33 TRIAL ENTRANCE: Maren and the party walk in, reusing the
@@ -6633,7 +6644,7 @@
       b.units.forEach(function (u) { if (u.name === 'Maren Saltwright') { maren = u; } });
     }
     await showDialogue(b, [
-      { speaker: 'Maren Saltwright', text: 'One year ago I broke your defense line without trying. Today you come back with ' + (k ? 'a Wildlife and a Bondkin at your side.' : 'only your Wildlife at your side.') }
+      (b.cfg && b.cfg.trialNumber===2) ? { speaker: 'Aldous Vex', text: 'You are not on the schedule. The Bronzeguard will correct the calendar.' } : { speaker: 'Maren Saltwright', text: 'One year ago I broke your defense line without trying. Today you come back with ' + (k ? 'a Wildlife and a Bondkin at your side.' : 'only your Wildlife at your side.') }
     ]);
     if (maren) {
       if (!maren.sheet) { maren.sheet = ENEMIES.maren.sheet; maren.sheetImg = loadSheet(ENEMIES.maren.sheet); }

@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v211';
+  var BUILD_ITERATION = 'v212';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -4560,6 +4560,7 @@
       }
     });
   }
+  var trialMeta={n:1,name:'Maren Saltwright'};
   function showTrialResult(won, rewardCr, result, onDone) {
     trialResultRecord = {
       won: won, rewardCr: rewardCr || 0,
@@ -4601,7 +4602,7 @@
     update: function () { textUpdate(); },
     draw: function () {
       var d = trialCheckData || { hurt: [], down: [] };
-      drawTopBanner(topCtx, 'TRIAL BATTLE 1', 'Saltquay harbor hall. Maren Saltwright waits.');
+      drawTopBanner(topCtx, 'TRIAL BATTLE '+trialMeta.n, trialMeta.n===2?'Vexhall Charter Dais. Aldous Vex waits.':'Saltquay harbor hall. Maren Saltwright waits.');
       drawText(topCtx, 'Your party is hurt. A trial fought hurt', 10, 52, '#ffffff');
       drawText(topCtx, 'is a trial half lost before it starts.', 10, 66, '#ffffff');
       var y = 86;
@@ -4646,7 +4647,7 @@
     update: function () { textUpdate(); },
     draw: function () {
       var d = trialResultData || { won: false, rewardCr: 0, rounds: 0 };
-      drawTopBanner(topCtx, 'TRIAL BATTLE 1', 'Main Mission 1. Maren Saltwright.');
+      drawTopBanner(topCtx, 'TRIAL BATTLE '+trialMeta.n, trialMeta.n===2?'Aldous Vex. Capricorn of the Thirteen.':'Main Mission 1. Maren Saltwright.');
       drawText(topCtx, d.won ? 'VICTORY' : 'DEFEAT', 10, 52, d.won ? '#e8c838' : '#e84a3a', 'bold 20px monospace');
       drawImageOrNull(topCtx, 'assets/p_maren.png', 196, 48, 48, 48);
       drawPortraitFrame(topCtx, 196, 48, 48, 48);
@@ -4681,7 +4682,7 @@
         }
       }
       clearScreen(bottomCtx, '#0a0a1e');
-      drawText(bottomCtx, 'TRIAL BATTLE 1: ' + (d.won ? 'VICTORY' : 'DEFEAT'), 10, 10, d.won ? '#e8c838' : '#e84a3a', 'bold 12px monospace');
+      drawText(bottomCtx, 'TRIAL BATTLE '+trialMeta.n+': ' + (d.won ? 'VICTORY' : 'DEFEAT'), 10, 10, d.won ? '#e8c838' : '#e84a3a', 'bold 12px monospace');
       if (d.won) {
         /* V47: the bounty line is 44 chars, 264px at 10px, wider
          * than the 236px the screen allows, so its final "r" was
@@ -4731,11 +4732,12 @@
          * HP. The v15 instant re-run of mm1_accept is gone:
          * done(false) now returns the player to Saltquay through
          * the story hook. */
+        trialMeta={n:b.trialNumber||1,name:b.opponent||'Maren Saltwright'};
         runTrialPreCheck(function () {
           startGridBattle(null, function (result) {
             var won = !!(result && result.victory);
             if (!won) { healPartyFull(); }
-            showTrialResult(won, won ? (b.rewardCr || 0) : 0, result, function () {
+            showTrialResult(won, won ? (b.rewardCr || 0) : 0, result, function () { /*trial2*/
               if (won) {
                 /* V32 GUARD FIX: Trial Battle 1 is won only here, on the
                  * win dismiss of the trial result screen, the same
@@ -4754,7 +4756,7 @@
                  * re-entry never repeats it. Never set on a loss:
                  * the loss screen already says the party returns
                  * healed. */
-                setFlag('mainMission1Complete', true);
+                if ((b.trialNumber||1)===2) { setFlag('trial2Complete', true); setFlag('skyLane2Open', true); } else { setFlag('mainMission1Complete', true); }
                 setFlag('trialWinHealCue', true);
                 /* V58 S1: a trial win after a declined ask IS the join
                  * moment. Record it here, on the win dismiss, so the
@@ -4771,7 +4773,7 @@
                 runNext(i + 1);
               } else { done(false); }
             });
-          }, { trialBattle: true, map: 'harbor' });
+          }, { trialBattle: true, trialNumber: b.trialNumber||1, mapId: b.mapId||null, map: b.trialNumber===2?'vexhall':'harbor' });
         });
         return;
       }
@@ -7783,6 +7785,8 @@
        * battle, so it skips the first grid script and asking scene. */
       if (opts.trialBattle) {
         gcfg.trialBattle = true;
+        gcfg.trialNumber = opts.trialNumber || 1;
+        if (opts.mapId) { gcfg.mapId = opts.mapId; }
         gcfg.firstGridBattle = false;
       }
       /* FAST FORWARD: forward the reset hook so Trial, Elite Four,

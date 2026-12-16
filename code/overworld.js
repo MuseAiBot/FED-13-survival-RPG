@@ -4180,6 +4180,13 @@
         storyTrigger('skyGalleonDeparture', {});
         return;
       }
+      if (FED13.state.flags && FED13.state.flags.skyGalleonDeparted && !FED13.state.flags.trial2Complete) {
+        storyTrigger('vexhallTrial2', {}); return;
+      }
+      if (FED13.state.flags && FED13.state.flags.trial2Complete) {
+        openDialogue(['The sky dock. The next sky lane is open. Selene Whitehollow waits in the dark corridors of Wyrmwing.','Dock chart: Blimp has NO boat part. Sail and Hot Air have boat hulls.']);
+        state.dialogue.aAdvance = true; return;
+      }
       if (FED13.state.flags && FED13.state.flags.skyGalleonDeparted) {
         openDialogue(['The sky dock stands empty at dawn. The Galleon is gone, and the sky feels bigger for it.', 'Dock chart: Blimp has NO boat part. Sail and Hot Air have boat hulls.']);
         state.dialogue.aAdvance = true; /* V201 dock A/tap */
