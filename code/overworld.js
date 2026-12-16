@@ -4405,6 +4405,7 @@
     state.runHeld = false; // V94 W10: B never stays held across a mode exit
     state.heldWhen = {}; state.heldSeq = 0;
     state.heldSince = {}; state.heldStepped = {}; /* V203 tap repeat delay */
+    state.heldFade = {}; state.heldRepeat = {}; /* V205 fade-press repeat */
     state.menuNavLatch = false;
     // V58: the held visuals clear with the held state, so a blur or
     // mode exit never leaves a direction looking held. Visual only.
@@ -4418,8 +4419,18 @@
        * repeat keydowns re-stamp order but never reset the clock. */
       if (!state.heldSince) state.heldSince = {};
       if (!state.heldStepped) state.heldStepped = {};
+      if (!state.heldFade) state.heldFade = {};
+      if (!state.heldRepeat) state.heldRepeat = {};
       state.heldSince[dir] = Date.now();
       state.heldStepped[dir] = false;
+      /* V205: capture fade-press at stamp time, render clears
+       * _mapFadeIn when the fade completes. A press begun blind
+       * during fade-in gets a 300ms repeat delay at the anchor,
+       * so a 260ms fade-hold is exactly one tile with margin
+       * instead of the 75+180=255 vs 260 coin flip (play hour
+       * Dec 16 05:45, 7/18 one tile). Settled presses keep 180. */
+      state.heldFade[dir] = !!(state._mapFadeIn && Date.now() - state._mapFadeIn < FADE_IN_MS);
+      delete state.heldRepeat[dir];
     }
     state.held[dir] = true;
     state.heldWhen[dir] = ++state.heldSeq;
@@ -4430,6 +4441,8 @@
     if (state.heldWhen) delete state.heldWhen[dir];
     if (state.heldSince) delete state.heldSince[dir];
     if (state.heldStepped) delete state.heldStepped[dir];
+    if (state.heldFade) delete state.heldFade[dir];
+    if (state.heldRepeat) delete state.heldRepeat[dir];
     // V58: release the held visual with the held direction. Visual only.
     if (htmlDirBtns[dir]) htmlDirBtns[dir].classList.remove('is-held');
   }
@@ -5202,7 +5215,14 @@
      * tiles 3/4 dirs). The chain now waits one callback, the
      * release lands first, and a tap is exactly one tile. A real
      * hold chains next callback, about 16ms later. */
-    if (dir && stepStartFrame === loopFrame) { dir = null; }
+    if (dir && stepStartFrame === loopFrame) {
+      /* V205: a queued tap requeued by the fade gate was consumed
+       * again in the same frame's second substep and nulled here
+       * with pressDir already clear, losing the tap (play hour
+       * Dec 16 05:45, 1/14). Requeue it; pressDir is one step. */
+      if (fromPress) state.pressDir = dir;
+      dir = null;
+    }
     else if (dir) { stepStartFrame = loopFrame; }
     /* V203 TAP REPEAT DELAY: a held direction that already started
      * a step this press cannot chain until the press is 180ms old,
@@ -5221,7 +5241,8 @@
        * interior teleport). Marking here also consumed the flag on
        * presses the fade gate then dropped. */
       var pressAge = (state.heldSince && state.heldSince[dir]) ? Date.now() - state.heldSince[dir] : 9999;
-      if (state.heldStepped && state.heldStepped[dir] && pressAge < 180) dir = null;
+      var repeatMs = (state.heldRepeat && state.heldRepeat[dir]) || 180; /* V205 */
+      if (state.heldStepped && state.heldStepped[dir] && pressAge < repeatMs) dir = null;
     }
     // V94 W8: a stale step carry dies with the idle moment. Only a
     // step chained in the same frame may spend it.
@@ -5278,6 +5299,8 @@
         if (state.held && state.held[dir] && state.heldStepped && !state.heldStepped[dir]) {
           state.heldStepped[dir] = true;
           if (state.heldSince) state.heldSince[dir] = Date.now();
+          if (!state.heldRepeat) state.heldRepeat = {};
+          state.heldRepeat[dir] = (state.heldFade && state.heldFade[dir]) ? 300 : 180; /* V205 */
         }
       }
     }
@@ -11218,17 +11241,42 @@
        * on the intervening snow. Ponds stay the only deep blue. */
       if (mapId === 'dreamrest' && ch === '.' &&
           tileAt(m, tx - 1, ty) !== '.' && tileAt(m, tx + 1, ty) !== '.') {
-        ctx.fillStyle = ((tx + ty) % 2 === 0) ? '#e9f0f7' : '#e0eaf3';
+        /* V205 DREAMREST VALUE LADDER: V175 repainted these side
+         * columns #e9f0f7/#e0eaf3, within a few points of the
+         * #eaf3fc snowfield, undoing V154/V204 and leaving pale
+         * ghost rectangles (play hour Dec 16 05:45). Side track
+         * now sits one step below the centre path #c9d9ea, far
+         * paler than pond ice, with firm 2px edge ink, the
+         * Pokemon snow-route ladder: light field, mid track,
+         * dark edge. Paint only. */
+        /* V205b coordinator eye check: the darker slab read as a
+         * blue rectangle, worse. Isolated side tiles now blend
+         * into the snowfield value with no edge ink; footprint
+         * pairs alone mark the walked line, so no ghost
+         * rectangle can form. Centre track keeps the ladder. */
+        ctx.fillStyle = ((tx + ty) % 2 === 0) ? '#d9e7f3' : '#d0e0ef';
         ctx.fillRect(sx, sy, TILE, TILE);
-        ctx.fillStyle = 'rgba(130,160,195,0.35)';
-        ctx.fillRect(sx, sy, 1, TILE); ctx.fillRect(sx + 15, sy, 1, TILE);
         ctx.fillStyle = 'rgba(255,255,255,0.9)';
         ctx.fillRect(sx + 1, sy + 2, 3, 2); ctx.fillRect(sx + 12, sy + 11, 3, 2);
-        ctx.fillStyle = 'rgba(55,80,120,0.55)';
+        ctx.fillStyle = 'rgba(55,80,120,0.85)'; /* V205 prints match centre track ink */
         ctx.fillRect(sx + 5, sy + 3, 2, 3); ctx.fillRect(sx + 9, sy + 7, 2, 3);
         ctx.fillRect(sx + 5, sy + 11, 2, 3);
-        ctx.fillStyle = 'rgba(55,80,120,0.45)';
+        ctx.fillStyle = 'rgba(55,80,120,0.70)';
         ctx.fillRect(sx + 9, sy + 1, 2, 2); ctx.fillRect(sx + 9, sy + 13, 2, 2);
+      }
+      /* V205 DREAMREST EAVE: houses had no dark separator, so
+       * snow-capped blue roof and cream wall met pale snow and
+       * washed out. Wall row takes a slate eave line under the
+       * roof and a soft ground shadow, the outline rung every
+       * Pokemon snow town building carries. Paint only. */
+      if (mapId === 'dreamrest' && ch === 'H') {
+        var hbp205 = buildingBlockPos(m, ch, tx, ty);
+        if (hbp205.row === 1) {
+          ctx.fillStyle = '#3a4a63';
+          ctx.fillRect(sx, sy, TILE, 2);
+          ctx.fillStyle = 'rgba(58,74,99,0.45)';
+          ctx.fillRect(sx, sy + 14, TILE, 2);
+        }
       }
       if (mapId === 'dreamrest' && ch === ',' && (ty === 6 || ty === 7 || ty === 11) &&
           (tx === 4 || tx === 5 || tx === 7 || tx === 8 || tx === 11 || tx === 12 || tx === 14 || tx === 15)) {
@@ -13105,8 +13153,16 @@
        * to match town and mountain pictograms. */
       ctx.fillStyle = 'rgba(60,40,15,0.22)';
       ctx.beginPath(); ctx.ellipse(cx, cy + 6, 7, 1.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e8b03a';
-      ctx.beginPath(); ctx.arc(cx + 4, cy - 4, 2, 0, Math.PI * 2); ctx.fill();
+      /* V205 BARLEYFORD: plain icon minus the east details the
+       * windmill overlay covers. Two stacked pictograms in a
+       * 16px disc read as mud at 1x (play hour Dec 16 05:45);
+       * FFTA icons carry one bold silhouette. Sun, east wheat
+       * head and east grass tuft are Barleyford-deleted; west
+       * sheaf reads plain, east windmill reads place. */
+      if (id !== 'barleyford') {
+        ctx.fillStyle = '#e8b03a';
+        ctx.beginPath(); ctx.arc(cx + 4, cy - 4, 2, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.strokeStyle = '#7a9a4a';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -13119,7 +13175,7 @@
        * read of open worked ground. Inside the ring. */
       ctx.fillStyle = '#d9a441';
       ctx.beginPath(); ctx.ellipse(cx - 5, cy - 3.4, 1, 1.7, 0.3, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(cx + 5, cy - 3.4, 1, 1.7, -0.3, 0, Math.PI * 2); ctx.fill();
+      if (id !== 'barleyford') { ctx.beginPath(); ctx.ellipse(cx + 5, cy - 3.4, 1, 1.7, -0.3, 0, Math.PI * 2); ctx.fill(); }
       ctx.strokeStyle = 'rgba(90,120,50,0.5)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -13137,15 +13193,16 @@
       ctx.moveTo(cx, cy + 5); ctx.lineTo(cx, cy - 5);
       ctx.moveTo(cx + 2.2, cy + 5); ctx.lineTo(cx + 1.2, cy - 4);
       ctx.stroke();
-      ctx.fillStyle = '#c9932e';
-      ctx.beginPath(); ctx.ellipse(cx - 1.4, cy - 4.6, 1.1, 2, 0.25, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(cx, cy - 5.4, 1.1, 2.1, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(cx + 1.4, cy - 4.6, 1.1, 2, -0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#b57f1e'; /* V205 sheaf deeper, survives ghost wash */
+      ctx.strokeStyle = '#5a4416'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.ellipse(cx - 1.4, cy - 4.6, 1.1, 2, 0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx, cy - 5.4, 1.1, 2.1, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx + 1.4, cy - 4.6, 1.1, 2, -0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#7a3a1e';
       ctx.fillRect(cx - 2.4, cy + 1.4, 4.8, 1.6);
       ctx.strokeStyle = '#2e6b22';
       ctx.lineWidth = 1.6;
-      [-5, 5].forEach(function (dx) {
+      (id === 'barleyford' ? [-5] : [-5, 5]).forEach(function (dx) {
         ctx.beginPath();
         ctx.moveTo(cx + dx, cy + 4); ctx.lineTo(cx + dx - 2, cy - 2);
         ctx.moveTo(cx + dx, cy + 4); ctx.lineTo(cx + dx, cy - 3);
@@ -13424,16 +13481,16 @@
       ctx.beginPath(); ctx.moveTo(cx + 3, cy - 10); ctx.lineTo(cx + 8, cy - 8.8); ctx.lineTo(cx + 3, cy - 7.6);
       ctx.closePath(); ctx.fill();
     } else if (id === 'barleyford') {
-      ctx.fillStyle = '#8a6a4a';
+      ctx.fillStyle = '#6a4a2c'; /* V205 windmill dark silhouette */
       ctx.beginPath(); ctx.moveTo(cx + 3.4, cy + 6); ctx.lineTo(cx + 4.6, cy - 2);
       ctx.lineTo(cx + 6.2, cy - 2); ctx.lineTo(cx + 7, cy + 6); ctx.closePath(); ctx.fill();
       /* V194 windmill blades clear: pale casing, thick ink,
        * four cream pinwheel sail panels, tower outline. Bare
        * spokes read as a scratch; sails read as a windmill.
        * Same footprint, east sail clears label leader y104. */
-      ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.4; ctx.stroke(); /* V205 tower ink */
       ctx.lineCap = 'round';
-      [[2.6, 'rgba(246,232,196,0.9)'], [1.9, '#4a2e18']].forEach(function (pass194) {
+      [[1.9, '#4a2e18']].forEach(function (pass194) { /* V205 pale spoke casing deleted, mud source */
         ctx.strokeStyle = pass194[1]; ctx.lineWidth = pass194[0];
         ctx.beginPath();
         ctx.moveTo(cx + 5.4, cy - 5.4); ctx.lineTo(cx + 5.4, cy + 0.6);
@@ -13441,7 +13498,7 @@
         ctx.stroke();
       });
       ctx.lineCap = 'butt';
-      ctx.fillStyle = '#f6e8c2'; ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 0.8;
+      ctx.fillStyle = '#ecd28a'; ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2; /* V205 sails defined on washed disc */
       [[5.7, -5.4, 1.7, 2.4], [6.0, -2.1, 2.4, 1.7], [3.7, -1.8, 1.7, 2.4], [2.4, -4.1, 2.4, 1.7]]
         .forEach(function (s194) {
           ctx.fillRect(cx + s194[0], cy + s194[1], s194[2], s194[3]);
@@ -14025,16 +14082,16 @@
       ctx.beginPath(); ctx.moveTo(cx + 3, cy - 10); ctx.lineTo(cx + 8, cy - 8.8); ctx.lineTo(cx + 3, cy - 7.6);
       ctx.closePath(); ctx.fill();
     } else if (id === 'barleyford') {
-      ctx.fillStyle = '#8a6a4a';
+      ctx.fillStyle = '#6a4a2c'; /* V205 windmill dark silhouette */
       ctx.beginPath(); ctx.moveTo(cx + 3.4, cy + 6); ctx.lineTo(cx + 4.6, cy - 2);
       ctx.lineTo(cx + 6.2, cy - 2); ctx.lineTo(cx + 7, cy + 6); ctx.closePath(); ctx.fill();
       /* V194 windmill blades clear: pale casing, thick ink,
        * four cream pinwheel sail panels, tower outline. Bare
        * spokes read as a scratch; sails read as a windmill.
        * Same footprint, east sail clears label leader y104. */
-      ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.4; ctx.stroke(); /* V205 tower ink */
       ctx.lineCap = 'round';
-      [[2.6, 'rgba(246,232,196,0.9)'], [1.9, '#4a2e18']].forEach(function (pass194) {
+      [[1.9, '#4a2e18']].forEach(function (pass194) { /* V205 pale spoke casing deleted, mud source */
         ctx.strokeStyle = pass194[1]; ctx.lineWidth = pass194[0];
         ctx.beginPath();
         ctx.moveTo(cx + 5.4, cy - 5.4); ctx.lineTo(cx + 5.4, cy + 0.6);
@@ -14042,7 +14099,7 @@
         ctx.stroke();
       });
       ctx.lineCap = 'butt';
-      ctx.fillStyle = '#f6e8c2'; ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 0.8;
+      ctx.fillStyle = '#ecd28a'; ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2; /* V205 sails defined on washed disc */
       [[5.7, -5.4, 1.7, 2.4], [6.0, -2.1, 2.4, 1.7], [3.7, -1.8, 1.7, 2.4], [2.4, -4.1, 2.4, 1.7]]
         .forEach(function (s194) {
           ctx.fillRect(cx + s194[0], cy + s194[1], s194[2], s194[3]);
