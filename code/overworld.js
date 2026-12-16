@@ -48,6 +48,8 @@
   var VIEW_TILES_X = 16, VIEW_TILES_Y = 12;
   var FRAME = 32;             // overworld sprite canvas, 32x32
   var STEP_MS = 150;          // ms per tile step, DS walk pace (V107: was 170)
+  var loopFrame = 0;          // V203 rAF callback counter, tap guard below
+  var stepStartFrame = -1;    // V203 frame the last field step started in
   var RUN_STEP_MS = 110;      // ms per tile step while B is held, run pace (V94 W10)
   var FADE_IN_MS = 150;       // map fade-in after a door or exit, was 400 (V94 W5)
   // V94 W10: the step duration right now. B held runs at RUN_STEP_MS,
@@ -2751,7 +2753,7 @@
     var d = state.dialogue;
     if (!d) { state.mode = 'field'; return; }
     var line = d.lines[d.index];
-    if (d.shown < line.length) { d.shown = line.length; return; }
+    if (!d.aAdvance && d.shown < line.length) { d.shown = line.length; return; } /* V203 dock examine: one press, one page, even mid-typewriter */
     d.index++;
     d.shown = 0;
     if (d.index >= d.lines.length) {
@@ -4402,6 +4404,7 @@
     keyHold = null; // V202: a dropped hold never queues a tap step later
     state.runHeld = false; // V94 W10: B never stays held across a mode exit
     state.heldWhen = {}; state.heldSeq = 0;
+    state.heldSince = {}; state.heldStepped = {}; /* V203 tap repeat delay */
     state.menuNavLatch = false;
     // V58: the held visuals clear with the held state, so a blur or
     // mode exit never leaves a direction looking held. Visual only.
@@ -4410,6 +4413,14 @@
   // V27: stamp one held direction with its press order, so the most
   // recently pressed held direction wins over an older stuck one.
   function stampHeld(dir) {
+    if (!state.held[dir]) {
+      /* V203: fresh press clock for the tap repeat delay. Auto-
+       * repeat keydowns re-stamp order but never reset the clock. */
+      if (!state.heldSince) state.heldSince = {};
+      if (!state.heldStepped) state.heldStepped = {};
+      state.heldSince[dir] = Date.now();
+      state.heldStepped[dir] = false;
+    }
     state.held[dir] = true;
     state.heldWhen[dir] = ++state.heldSeq;
   }
@@ -4417,6 +4428,8 @@
   function clearHeldDir(dir) {
     state.held[dir] = false;
     if (state.heldWhen) delete state.heldWhen[dir];
+    if (state.heldSince) delete state.heldSince[dir];
+    if (state.heldStepped) delete state.heldStepped[dir];
     // V58: release the held visual with the held direction. Visual only.
     if (htmlDirBtns[dir]) htmlDirBtns[dir].classList.remove('is-held');
   }
@@ -4440,7 +4453,7 @@
     // advance (the cutscene skip stays a decision on A, not a B
     // advance). B never arms run here: there is no walking to run.
     if (state.mode === 'cinematic') {
-      if (code === 'Enter' || code === 'Space' || code === 'KeyZ') {
+      if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'KeyZ') {
         advanceCinematic();
         e.preventDefault();
       } else if (code === 'KeyB' && !e.repeat) {
@@ -4453,7 +4466,7 @@
       if (KEY_DIRS[code]) { e.preventDefault(); }
       // V9-ROADWALK: A skips the auto walk. Directions stay locked
       // while the walk runs, but the player is never stuck in it.
-      else if (code === 'Enter' || code === 'Space' || code === 'KeyZ') {
+      else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'KeyZ') {
         skipRoadWalk();
         e.preventDefault();
       }
@@ -4537,7 +4550,7 @@
       e.preventDefault();
       return;
     }
-    if (code === 'Enter' || code === 'Space' || code === 'KeyZ') {
+    if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'KeyZ') {
       /* V54-LOWS (c): Space is Start, and START in the field opens
        * the pause menu. Enter and Z still talk in the field. */
       if (code === 'Space' && state.mode === 'field') { openMenu(); e.preventDefault(); return; }
@@ -5178,8 +5191,31 @@
     // frozen mid-stride. This line closes that gap.
     if (!state.pressDir && !heldDirection()) p.frame = 0;
     var dir = null;
-    if (state.pressDir) { dir = state.pressDir; state.pressDir = null; }
+    var fromPress = false;
+    if (state.pressDir) { dir = state.pressDir; state.pressDir = null; fromPress = true; }
     else dir = heldDirection();
+    /* V203 TAP GUARD: at most one new field step starts per rAF
+     * callback. A long frame burns up to 250ms in substeps with no
+     * input event able to interleave, so a 70ms tap whose release
+     * queued behind rendering used to chain a second tile before
+     * pointerup/keyup dispatched (play hour Dec 16: touch tap 2
+     * tiles 3/4 dirs). The chain now waits one callback, the
+     * release lands first, and a tap is exactly one tile. A real
+     * hold chains next callback, about 16ms later. */
+    if (dir && stepStartFrame === loopFrame) { dir = null; }
+    else if (dir) { stepStartFrame = loopFrame; }
+    /* V203 TAP REPEAT DELAY: a held direction that already started
+     * a step this press cannot chain until the press is 180ms old,
+     * Pokemon tap-versus-hold. A 70ms tap then has a 110ms margin
+     * for its release to dispatch before any chain can start, on
+     * top of the one-step-per-callback guard above. First step of
+     * every press stays instant; a hold chains at 180ms, then at
+     * normal step pace. */
+    if (dir && !fromPress) {
+      var pressAge = (state.heldSince && state.heldSince[dir]) ? Date.now() - state.heldSince[dir] : 9999;
+      if (state.heldStepped && state.heldStepped[dir] && pressAge < 180) dir = null;
+      else if (state.heldStepped) state.heldStepped[dir] = true;
+    }
     // V94 W8: a stale step carry dies with the idle moment. Only a
     // step chained in the same frame may spend it.
     if (!dir) { p.stepCarry = 0; }
@@ -5187,7 +5223,7 @@
       // V94 W5: hold input until the map fade-in passes 50 percent.
       // A step pressed while the screen is still mostly black is
       // dropped, never queued, so the player never walks blind.
-      if (mapFadeInP() < 0.5) { p.stepCarry = 0; return; }
+      if (mapFadeInP() < 0.5) { p.stepCarry = 0; if (fromPress) state.pressDir = dir; return; } /* V203 queued tap survives fade-in */
       // Standing on an exit tile and pressing toward the exit is a
       // real attempt to pass the gate, even though the wall beyond
       // blocks a step: the north exit tile (9, 1) on the road has a
@@ -12502,7 +12538,7 @@
       desc: 'Saltquay: harbor town and guild hall.' },
     barleyford: { x: 30, y: 104, name: 'Barleyford', type: 'plain', label: 'right', dy: 0, gap: 20,
       desc: 'Barleyford: barley plains, wild roams.' },
-    reedbridge: { x: 216, y: 104, name: 'Reedbridge', type: 'river', label: 'left', dy: -26,
+    reedbridge: { x: 216, y: 104, name: 'Reedbridge', type: 'river', label: 'left', dy: -15, gap: 16, /* V203 plaque beside its own ring, was dy -26 up by Hollowmoot */
       desc: 'Reedbridge: river crossing, ferries.' },
     dunewell: { x: 196, y: 152, name: 'Dunewell', type: 'desert', label: 'left', dy: 8, gap: 14,
       desc: 'Dunewell: dunes and a deep well.' },
@@ -12720,6 +12756,13 @@
   }
   function realmArrive(to, prevNode) {
     state.realmNode = to;
+    /* V203 REALM VISITED: arriving marks the node visited, so the
+     * five nodes with no field map (Cragfall, Barleyford,
+     * Reedbridge, Dunewell, Hollowmoot) earn their pictogram
+     * instead of staying plain gold discs forever. saveGame below
+     * persists it on every arrival path. */
+    if (!state.visitedMaps) state.visitedMaps = {};
+    state.visitedMaps[to] = true;
     state.realmDay = (state.realmDay || 1) + 1;
     state.realmInfo = '';
     var roamers = state.realmRoamers || [];
@@ -13444,8 +13487,8 @@
      * paired with the wrong rings. Leader is now 1.5px full-alpha
      * ink with a dot on the ring edge as well as the plaque edge.
      * Plaque, text, node and gap geometry are unchanged. */
-    ctx.strokeStyle = 'rgba(74,44,20,0.85)'; /* V195 leader thinner, plaques tight to icons */
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(74,44,20,0.95)'; /* V203 leader firmer, east plaques pair to their own rings */
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(nx + ldx / llen * 8.6, ny + ldy / llen * 8.6);
     ctx.lineTo(pcx, pcy);
@@ -14045,8 +14088,8 @@
      * paired with the wrong rings. Leader is now 1.5px full-alpha
      * ink with a dot on the ring edge as well as the plaque edge.
      * Plaque, text, node and gap geometry are unchanged. */
-    ctx.strokeStyle = 'rgba(74,44,20,0.85)'; /* V195 leader thinner, plaques tight to icons */
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(74,44,20,0.95)'; /* V203 leader firmer, east plaques pair to their own rings */
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(nx + ldx / llen * 8.6, ny + ldy / llen * 8.6);
     ctx.lineTo(pcx, pcy);
@@ -16044,6 +16087,7 @@
     var visited = state.visitedMaps || {};
     Object.keys(REALM_NODES).forEach(function (id) {
       var n = REALM_NODES[id];
+      var seen = !!visited[id] || id === state.realmNode; /* V203 standing node always full pictogram */
       var p = nodeXY(id);
       var ring = n.story ? '#d83a2a' : (n.type === 'town' ? '#3a6fd8' : '#3a9a4a');
       /* V156 NODES: a pale parchment disc with a soft shadow
@@ -16069,7 +16113,7 @@
        * sand desert, pale green plain, blue-grey mountain, cream
        * town (forest/river get matching pale tints). Unvisited
        * keeps the grey-parchment disc. Ring/hit area unchanged. */
-      ctx.fillStyle = !visited[id] ? '#c7a566' : /* V193 east unvisited disc deeper, was V188 #d8bd82 pale on east parchment */
+      ctx.fillStyle = /* V203 per-type tint even unvisited, ghost pictogram needs its ground */
         n.type === 'desert' ? '#e8c078' :
         n.type === 'plain' ? '#cfe0a0' :
         n.type === 'mountain' ? '#aebccb' :
@@ -16087,17 +16131,17 @@
        * every node reads as an inked FFTA ring marker pinned
        * on the chart instead of a flat coloured circle. Ring
        * radius, pictogram and hit area are unchanged. */
-      ctx.strokeStyle = visited[id] ? 'rgba(74,50,24,0.70)' : 'rgba(58,44,24,0.95)'; /* V193 unvisited ink edge firmer */
+      ctx.strokeStyle = seen ? 'rgba(74,50,24,0.70)' : 'rgba(58,44,24,0.95)'; /* V193 unvisited ink edge firmer */
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(p.x, p.y, 9.3, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = 'rgba(255,252,238,0.9)';
       ctx.beginPath(); ctx.arc(p.x - 5.7, p.y - 5.7, 1.1, 0, Math.PI * 2); ctx.fill();
-      if (visited[id]) {
+      if (seen) {
         ctx.strokeStyle = 'rgba(74,50,24,0.55)';
         ctx.lineWidth = 1;
         ctx.beginPath(); ctx.arc(p.x, p.y, 9, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
       }
-      if (visited[id]) {
+      if (seen) {
         ctx.strokeStyle = ring;
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke();
@@ -16117,9 +16161,21 @@
         ctx.restore();
         drawRealmLabel(ctx, n.name, p.x, p.y, n.label, n.dy, '#2a1c0e', n.gap);
       } else {
-        ctx.strokeStyle = '#463d2c'; /* V193 unvisited ring ink dark, east nodes read */
+        /* V203 UNVISITED GHOST: muted type silhouette under the
+         * dashed ring, Pokemon greyed-but-known read. A plain gold
+         * disc is FFTA for no place here; every named node now
+         * shows what it is before the first visit. */
+        ctx.save();
+        ctx.translate(p.x, p.y + 1);
+        ctx.scale(1.28, 1.28);
+        ctx.globalAlpha = 0.62; /* V203 ghost readable at node size */
+        drawRealmIcon(ctx, n.type, 0, -1, id);
+        ctx.restore();
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = ring;
         ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
         ctx.strokeStyle = 'rgba(74,58,36,0.85)'; /* V193 */
         ctx.lineWidth = 1;
         ctx.setLineDash([2, 2]);
@@ -18043,6 +18099,7 @@
 
   function loop(t) {
     if (!state.running) return;
+    loopFrame++; /* V203 tap guard clock */
     // V94 W8: the dt clamp rises from 100ms to 250ms, so a long frame
     // no longer makes game time run slower than wall time. The update
     // then runs in ~16ms substeps, so a long frame advances the step
