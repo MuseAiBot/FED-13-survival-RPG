@@ -4425,7 +4425,7 @@
       state.heldStepped[dir] = false;
       /* V205: capture fade-press at stamp time, render clears
        * _mapFadeIn when the fade completes. A press begun blind
-       * during fade-in gets a 300ms repeat delay at the anchor,
+       * during fade-in gets a 360ms repeat delay at the anchor,
        * so a 260ms fade-hold is exactly one tile with margin
        * instead of the 75+180=255 vs 260 coin flip (play hour
        * Dec 16 05:45, 7/18 one tile). Settled presses keep 180. */
@@ -5300,7 +5300,7 @@
           state.heldStepped[dir] = true;
           if (state.heldSince) state.heldSince[dir] = Date.now();
           if (!state.heldRepeat) state.heldRepeat = {};
-          state.heldRepeat[dir] = (state.heldFade && state.heldFade[dir]) ? 300 : 180; /* V205 */
+          state.heldRepeat[dir] = (state.heldFade && state.heldFade[dir]) ? 360 : 180; /* V206 fade margin */
         }
       }
     }
@@ -10669,22 +10669,14 @@
       if (mapId === 'dreamrest' && ch === ',') {
         ctx.save();
         ctx.beginPath(); ctx.rect(sx, sy, TILE, TILE); ctx.clip();
-        ctx.fillStyle = 'rgba(140,175,215,0.42)';
+        /* V206: evaluate drift in global coords on every tile so
+         * it crosses seams and fades; gated 2x2 blocks checkerboarded. */
+        ctx.fillStyle = 'rgba(140,175,215,0.11)';
         var drGx = (tx * 16) % 64, drGy = (ty * 16) % 48;
-        if (drGx < 32 && drGy < 32) {
-          ctx.beginPath();
-          ctx.ellipse(sx + (24 - drGx), sy + (20 - drGy), 26, 9, -0.25, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.fillStyle = 'rgba(120,160,205,0.30)';
-        if ((tx + ty * 2) % 3 === 0) {
-          ctx.beginPath(); ctx.ellipse(sx + 8, sy + 12, 9, 3, 0, 0, Math.PI * 2); ctx.fill();
-        }
-        if (v167Hash === 3) {
-          ctx.fillStyle = 'rgba(255,255,255,0.95)';
-          ctx.fillRect(sx + 4 + (tx % 5), sy + 5, 3, 1);
-          ctx.fillRect(sx + 5 + (tx % 5), sy + 4, 1, 3);
-        }
+        ctx.beginPath();
+        ctx.ellipse(sx + (24 - drGx), sy + (20 - drGy), 26, 9, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        if (v167Hash === 3) { ctx.fillStyle='rgba(255,255,255,0.8)'; ctx.fillRect(sx+5+(tx%5),sy+5,1,1); }
         ctx.restore();
       }
       /* GATEHOLLOW part03 fix5: subtle two-tone meadow patches
@@ -11254,15 +11246,15 @@
          * into the snowfield value with no edge ink; footprint
          * pairs alone mark the walked line, so no ghost
          * rectangle can form. Centre track keeps the ladder. */
-        ctx.fillStyle = ((tx + ty) % 2 === 0) ? '#d9e7f3' : '#d0e0ef';
-        ctx.fillRect(sx, sy, TILE, TILE);
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.fillRect(sx + 1, sy + 2, 3, 2); ctx.fillRect(sx + 12, sy + 11, 3, 2);
-        ctx.fillStyle = 'rgba(55,80,120,0.85)'; /* V205 prints match centre track ink */
-        ctx.fillRect(sx + 5, sy + 3, 2, 3); ctx.fillRect(sx + 9, sy + 7, 2, 3);
-        ctx.fillRect(sx + 5, sy + 11, 2, 3);
-        ctx.fillStyle = 'rgba(55,80,120,0.70)';
-        ctx.fillRect(sx + 9, sy + 1, 2, 2); ctx.fillRect(sx + 9, sy + 13, 2, 2);
+        /* V206: exact snowfield cover, inset irregular packed
+         * patch never touching all edges, sparse jittered prints.
+         * Parity slabs + fixed dashes read as ghost facades. */
+        ctx.fillStyle = '#eaf3fc'; ctx.fillRect(sx, sy, TILE, TILE);
+        var h206 = (tx * 37 + ty * 19) % 5;
+        ctx.fillStyle = 'rgba(150,180,215,0.12)';
+        ctx.beginPath(); ctx.ellipse(sx + 6 + h206, sy + 8, 5.5, 7, 0.15, 0, Math.PI * 2); ctx.fill();
+        if (h206 !== 0) { ctx.fillStyle='rgba(55,80,120,0.40)'; ctx.fillRect(sx+5+h206,sy+4,2,3); }
+        if (h206 === 2 || h206 === 4) { ctx.fillStyle='rgba(55,80,120,0.35)'; ctx.fillRect(sx+9-h206,sy+11,2,3); }
       }
       /* V205 DREAMREST EAVE: houses had no dark separator, so
        * snow-capped blue roof and cream wall met pale snow and
@@ -11278,12 +11270,7 @@
           ctx.fillRect(sx, sy + 14, TILE, 2);
         }
       }
-      if (mapId === 'dreamrest' && ch === ',' && (ty === 6 || ty === 7 || ty === 11) &&
-          (tx === 4 || tx === 5 || tx === 7 || tx === 8 || tx === 11 || tx === 12 || tx === 14 || tx === 15)) {
-        ctx.fillStyle = 'rgba(55,80,120,0.45)';
-        ctx.fillRect(sx + 3 + (tx % 3) * 3, sy + 6, 2, 3);
-        ctx.fillRect(sx + 8 + (tx % 2) * 3, sy + 10, 2, 3);
-      }
+      /* V206 connector dash prints deleted: floating dashes in open snow. */
       /* DREAMREST part03 #8/#2: north and south tagged pines
        * were frost-blue triangles; interior post (8,1) was a
        * flat pale slab. Dark teal pines with snow caps, wider
@@ -11313,16 +11300,14 @@
        * with scalloped top; lamps get a real lantern head and
        * halo; signs get snow cap and ground shadow. */
       if (mapId === 'dreamrest' && ch === 'g') {
-        ctx.fillStyle = 'rgba(110,145,185,0.35)';
-        ctx.fillRect(sx, sy + 9, TILE, 7);
-        ctx.fillStyle = '#9dbbd6';
-        for (var dg = 0; dg < 5; dg++) {
-          var dgx = sx + 1 + dg * 3, dgh = 7 + ((tx + dg * 2) % 4);
-          ctx.fillRect(dgx, sy + 16 - dgh, 2, dgh);
-        }
-        ctx.fillStyle = '#eaf3fc';
-        ctx.fillRect(sx + 2, sy + 5, 2, 2); ctx.fillRect(sx + 8, sy + 4, 2, 2);
-        ctx.fillRect(sx + 13, sy + 6, 2, 2);
+        /* V206 tufts: no full-width band, 3 tapered clumps. */
+        ctx.fillStyle = '#eaf3fc'; ctx.fillRect(sx, sy, TILE, TILE);
+        [[3,9],[7,12],[11,8]].forEach(function(c206,ci){
+          var bx=sx+c206[0]+((tx+ci)%2), bh=c206[1]-((ty+ci)%3);
+          ctx.fillStyle='#5f87a8';
+          ctx.fillRect(bx,sy+16-bh,1,bh); ctx.fillRect(bx+1,sy+16-bh+3,1,bh-3); ctx.fillRect(bx-1,sy+16-bh+4,1,bh-4);
+          ctx.fillStyle='#dfeefb'; ctx.fillRect(bx,sy+16-bh,1,2);
+        });
       }
       if (mapId === 'dreamrest' && ch === 'L') {
         ctx.fillStyle = 'rgba(255,220,140,0.28)';
@@ -13186,6 +13171,7 @@
        * with dark stems and a tie band in the centre, so the
        * plain pictogram carries dark ink on its pale green disc
        * instead of washing out. Inside the ring. */
+      if (id !== 'barleyford') { /* V206 one silhouette: windmill only */
       ctx.strokeStyle = '#5a4416';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -13200,6 +13186,7 @@
       ctx.beginPath(); ctx.ellipse(cx + 1.4, cy - 4.6, 1.1, 2, -0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#7a3a1e';
       ctx.fillRect(cx - 2.4, cy + 1.4, 4.8, 1.6);
+      }
       ctx.strokeStyle = '#2e6b22';
       ctx.lineWidth = 1.6;
       (id === 'barleyford' ? [-5] : [-5, 5]).forEach(function (dx) {
@@ -13481,30 +13468,31 @@
       ctx.beginPath(); ctx.moveTo(cx + 3, cy - 10); ctx.lineTo(cx + 8, cy - 8.8); ctx.lineTo(cx + 3, cy - 7.6);
       ctx.closePath(); ctx.fill();
     } else if (id === 'barleyford') {
-      ctx.fillStyle = '#6a4a2c'; /* V205 windmill dark silhouette */
-      ctx.beginPath(); ctx.moveTo(cx + 3.4, cy + 6); ctx.lineTo(cx + 4.6, cy - 2);
-      ctx.lineTo(cx + 6.2, cy - 2); ctx.lineTo(cx + 7, cy + 6); ctx.closePath(); ctx.fill();
-      /* V194 windmill blades clear: pale casing, thick ink,
-       * four cream pinwheel sail panels, tower outline. Bare
-       * spokes read as a scratch; sails read as a windmill.
-       * Same footprint, east sail clears label leader y104. */
-      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.4; ctx.stroke(); /* V205 tower ink */
-      ctx.lineCap = 'round';
-      [[1.9, '#4a2e18']].forEach(function (pass194) { /* V205 pale spoke casing deleted, mud source */
-        ctx.strokeStyle = pass194[1]; ctx.lineWidth = pass194[0];
+      /* V206 diagonal X windmill, one bold FFTA silhouette.
+       * Tapered cream sails, thin ink, negative space between. */
+      ctx.fillStyle = '#6a4a2c';
+      ctx.beginPath(); ctx.moveTo(cx + 1.2, cy + 6); ctx.lineTo(cx + 2.2, cy - 1);
+      ctx.lineTo(cx + 4.2, cy - 1); ctx.lineTo(cx + 5.2, cy + 6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.0; ctx.stroke();
+      ctx.fillStyle = '#ffd76a'; ctx.fillRect(cx + 2.7, cy + 2.5, 1.2, 1.6);
+      var hub206x = cx + 3.2, hub206y = cy - 3.6;
+      ctx.strokeStyle = '#4a2e18'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(hub206x - 3.2, hub206y - 3.2); ctx.lineTo(hub206x + 3.2, hub206y + 3.2);
+      ctx.moveTo(hub206x + 3.2, hub206y - 3.2); ctx.lineTo(hub206x - 3.2, hub206y + 3.2);
+      ctx.stroke(); ctx.lineCap = 'butt';
+      ctx.fillStyle = '#f6e8c2'; ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 0.8;
+      [[1,-1],[-1,-1],[-1,1],[1,1]].forEach(function(d206){
+        var tx206 = hub206x + d206[0]*4.6, ty206 = hub206y + d206[1]*4.6;
+        var px206 = -d206[1], py206 = d206[0];
         ctx.beginPath();
-        ctx.moveTo(cx + 5.4, cy - 5.4); ctx.lineTo(cx + 5.4, cy + 0.6);
-        ctx.moveTo(cx + 2.4, cy - 2.4); ctx.lineTo(cx + 8.4, cy - 2.4);
-        ctx.stroke();
+        ctx.moveTo(hub206x + px206*0.4, hub206y + py206*0.4);
+        ctx.lineTo(tx206 + px206*1.0, ty206 + py206*1.0);
+        ctx.lineTo(tx206 - px206*0.9, ty206 - py206*0.9);
+        ctx.lineTo(hub206x - px206*0.4, hub206y - py206*0.4);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
       });
-      ctx.lineCap = 'butt';
-      ctx.fillStyle = '#ecd28a'; ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2; /* V205 sails defined on washed disc */
-      [[5.7, -5.4, 1.7, 2.4], [6.0, -2.1, 2.4, 1.7], [3.7, -1.8, 1.7, 2.4], [2.4, -4.1, 2.4, 1.7]]
-        .forEach(function (s194) {
-          ctx.fillRect(cx + s194[0], cy + s194[1], s194[2], s194[3]);
-          ctx.strokeRect(cx + s194[0], cy + s194[1], s194[2], s194[3]);
-        });
-      ctx.fillStyle = '#e8c838'; ctx.fillRect(cx + 4.6, cy - 3.2, 1.6, 1.6);
+      ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(hub206x, hub206y, 0.9, 0, Math.PI*2); ctx.fill();
     }
     ctx.restore();
   }
