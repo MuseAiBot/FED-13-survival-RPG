@@ -1017,7 +1017,7 @@
         '#,,,,,,,LE,L,,,,,,,#',
         '#.GGGG.,,,.BBBBHHHH#',
         '#.GGGG.,,,.BBBBHHHH#',
-        '#FPPPPPPP..PPPPPPFF#',
+        '#FPPPPPSP..PPPPPPFF#',
         '#PLPPPPPL..LPPPPCCC#',
         '#.HHHHPPP..MMMMPCP,#',
         '#.HHHHPPP..MMMMPCP,#',
@@ -1494,6 +1494,7 @@
       { x: 16, y: 9, text: ['Market ahead. Traders rest here on the way to Saltquay.'] }
     ],
     saltquay: [
+      { x: 7, y: 4, text: ['FED: Federal Entertainment District.', 'Largest open market, bazaar, and festival marketplace. Center of the entire map, here in Saltquay.', 'Busy and festive on the surface. FED-XIV is slowly corrupted by the 13 underneath.'] },
       { x: 3, y: 9, text: ['Saltquay harbor. The guild hall stands to the north.', 'The job board inside holds Main Mission 1.'], textDone: ['Saltquay harbor. The guild hall stands to the north.', 'Main Mission 1 is done. Maren Saltwright is beaten, and the bounty is paid.'] },
       { x: 15, y: 9, text: ['Monster Bank. Store and raise your Wildlife here.', 'The bank is never called anything else.'] }
     ],
@@ -1728,15 +1729,15 @@
         id: 'townSquare', sheet: 'townsfolk_a', name: 'Saltquay Townsfolk', x: 10, y: 9, dir: 'down',
         roam: { x0: 9, y0: 8, x1: 11, y1: 10 },
         lines: [
-          'Townsfolk: Welcome to Saltquay, harbor town of the Realm Map. Every road on the map ends here.',
-          'Townsfolk: The guild hall stands to the north, and the Monster Bank stands beside it.',
+          'Townsfolk: Welcome to the FED, the Federal Entertainment District. Largest open market and festival in Saltquay, center of the entire map.',
+          'Townsfolk: Busy, packed, festive. Mind the stalls, banners, and lanterns.',
           'Townsfolk: Your arc Bondkin waits somewhere in this town. Bondkin ask to join, so listen well.'
         ],
         // V68 POST-TRIAL LINES: the arc Bondkin already joined, so
         // line 3 is stale after the trial. Lines 1-2 stay.
         linesDone: [
-          'Townsfolk: Welcome to Saltquay, harbor town of the Realm Map. Every road on the map ends here.',
-          'Townsfolk: The guild hall stands to the north, and the Monster Bank stands beside it.',
+          'Townsfolk: Welcome to the FED, the Federal Entertainment District. Largest open market and festival in Saltquay, center of the entire map.',
+          'Townsfolk: Busy, packed, festive. Mind the stalls, banners, and lanterns.',
           'Townsfolk: Your arc Bondkin travels with you now. Saltquay is proud of its trial winner.'
         ]
       },
@@ -1745,7 +1746,7 @@
         roam: { x0: 12, y0: 8, x1: 14, y1: 9 },
         lines: [
           'Townsfolk: The Saltquay market sells food, rope, lanterns, and Snare Orbs for the road.',
-          'Townsfolk: Fisherfolk mend nets by the harbor house while traders hawk the morning catch.',
+          'Townsfolk: Festival bright, crowds everywhere. Still, one lantern burns violet and nobody claims the black pennant. The 13 corrupt slow.',
           'Townsfolk: Buy Orbs before you leave town. Wild creatures will not wait for you to come back.'
         ],
         // V84 E-31 PROGRESSION: after the trial win the harbor tax
@@ -2235,6 +2236,25 @@
     });
     /* V81 E-14: sixth entry, Arts and Crafts, sourced facts only. */
     entries.push(buildArtsAndCraftsEntry());
+    /* V208 FED DISTRICT: Git-FED canon Dec 16, 2026. FED is the
+     * Federal Entertainment District in Saltquay. FED-XIV is the
+     * place on Earth slowly corrupted by the 13. No services,
+     * prices, or mechanics invented. Same text as engine source. */
+    entries.push({
+      id: 'fedDistrict',
+      title: 'FED: Federal Entertainment District',
+      sub: 'Saltquay center. Largest open market and festival.',
+      lines: [
+        'FED stands for Federal Entertainment District.',
+        'It is the largest open market, bazaar, and festival-like marketplace.',
+        'It is extremely populated, busy, and festive.',
+        'It sits in the center of the entire map, found in Saltquay.',
+        'Stalls, banners, lanterns, and crowds fill the Saltquay center.',
+        'FED-XIV is the place on Earth slowly corrupted by the 13.',
+        'The festival stays bright on the surface. Under it, the corruption creeps.',
+        'Look close: a violet lantern, a black pennant, dark cracks in the street.'
+      ]
+    });
     /* V189 SKY GALLEON TYPES: Git-FED reference canon. Blimp is
      * wholesale one armored body with NO boat part. Sail and hot
      * air are the boat hull types. Same text as engine source. */
@@ -4429,7 +4449,7 @@
        * so a 260ms fade-hold is exactly one tile with margin
        * instead of the 75+180=255 vs 260 coin flip (play hour
        * Dec 16 05:45, 7/18 one tile). Settled presses keep 180. */
-      state.heldFade[dir] = !!(state._mapFadeIn && Date.now() - state._mapFadeIn < FADE_IN_MS);
+      state.heldFade[dir] = !!((state._mapFadeIn && Date.now() - state._mapFadeIn < FADE_IN_MS) || (state._landAt && Date.now() - state._landAt < 450)); /* V208 dispatch-delay window */
       delete state.heldRepeat[dir];
     }
     state.held[dir] = true;
@@ -16774,6 +16794,74 @@
     if (el.textContent !== t) { state._fieldHint = t; el.textContent = t; }
   }
 
+
+  /* V208 FED DISTRICT: Federal Entertainment District, Saltquay
+   * center. Visual only, no collision, service, price, or mechanic.
+   * Stalls, banners, lanterns, crowd silhouettes and festival
+   * props fill the plaza around the center street. Subtle FED-XIV
+   * corruption: violet lantern, black pennant, dark street cracks
+   * under the festive surface. Drawn after tiles, before actors. */
+  function drawFedDistrict(ctx, cam) {
+    if (state.mapId !== 'saltquay') return;
+    function X(tx) { return tx * TILE - cam.x; }
+    function Y(ty) { return ty * TILE - cam.y; }
+    ctx.save();
+    // Festival runner down the center street, clear walking lane.
+    ctx.fillStyle = 'rgba(146,32,44,0.38)'; ctx.fillRect(X(9) + 2, Y(4), 28, 80);
+    ctx.fillStyle = 'rgba(232,200,56,0.75)'; ctx.fillRect(X(9) + 4, Y(4), 2, 80); ctx.fillRect(X(10) + 10, Y(4), 2, 80);
+    // Corruption cracks creeping through the runner.
+    ctx.strokeStyle = 'rgba(24,10,38,0.85)'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.moveTo(X(9) + 7, Y(6) + 2); ctx.lineTo(X(9) + 12, Y(6) + 9); ctx.lineTo(X(9) + 9, Y(7) + 3); ctx.lineTo(X(9) + 15, Y(7) + 12);
+    ctx.moveTo(X(10) + 4, Y(7) + 6); ctx.lineTo(X(10) + 9, Y(8) + 2); ctx.lineTo(X(10) + 6, Y(8) + 11);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(90,40,140,0.55)'; ctx.fillRect(X(9) + 11, Y(7) + 4, 2, 2); ctx.fillRect(X(10) + 5, Y(8) + 5, 2, 2);
+    // Market stalls both sides: awning stripes, counter, goods dots.
+    var stalls = [
+      { x: 5, y: 5, a: '#c22a3a', b: '#f5e6c8' }, { x: 12, y: 5, a: '#1f7a6d', b: '#f5e6c8' },
+      { x: 5, y: 8, a: '#2456a8', b: '#f5e6c8' }, { x: 12, y: 8, a: '#e8862a', b: '#7a2a4a' }
+    ];
+    stalls.forEach(function (s) {
+      var sx = X(s.x), sy = Y(s.y);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(sx + 2, sy + 13, 30, 3);
+      ctx.fillStyle = '#3a2418'; ctx.fillRect(sx + 1, sy, 2, 15); ctx.fillRect(sx + 29, sy, 2, 15); for (var i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? s.b : s.a; ctx.fillRect(sx + i * 8, sy - 2, 8, 7); }
+      ctx.fillStyle = '#5a3a22'; ctx.fillRect(sx + 1, sy + 6, 30, 3); ctx.fillRect(sx + 2, sy + 9, 28, 7);
+      ctx.fillStyle = '#e8c838'; ctx.fillRect(sx + 5, sy + 10, 3, 3); ctx.fillStyle = '#d83838'; ctx.fillRect(sx + 12, sy + 10, 3, 3);
+      ctx.fillStyle = '#2fae8f'; ctx.fillRect(sx + 19, sy + 10, 3, 3); ctx.fillStyle = '#f5e6c8'; ctx.fillRect(sx + 25, sy + 10, 3, 3);
+    });
+    // Crowd silhouettes at plaza edges, heads and shoulders only.
+    var crowd = [[8,6,'#24304a'],[8,7,'#5a2438'],[11,6,'#1f4a44'],[11,7,'#4a3418'],[7,7,'#34244a'],[12,7,'#243a5a'],[8,8,'#4a2430'],[11,8,'#1c2c3c']];
+    crowd.forEach(function (c, idx) {
+      var cx = X(c[0]) + (idx % 2 ? 11 : 5), cy = Y(c[1]) + 7 + (idx % 3);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(cx, cy + 8, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#141824'; ctx.fillRect(cx - 4, cy - 1, 8, 9); ctx.fillStyle = c[2]; ctx.fillRect(cx - 3, cy, 6, 7);
+      ctx.fillStyle = '#c89878'; ctx.beginPath(); ctx.arc(cx, cy - 2, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = ['#d83838','#e8c838','#2fae8f','#7a4fd0'][idx % 4]; ctx.fillRect(cx - 4, cy + 1, 8, 2);
+    });
+    // Lantern strings and pennant banners across the street.
+     [5, 8].forEach(function (row, bi) {
+      var y0 = Y(row) + 2;
+      ctx.strokeStyle = 'rgba(40,26,18,0.9)'; ctx.beginPath(); ctx.moveTo(X(8), y0); ctx.quadraticCurveTo(X(10), y0 + 7, X(12), y0); ctx.stroke();
+      var cols = ['#d83838','#e8c838','#2fae8f','#2456a8','#e8862a','#7a4fd0','#d83838'];
+      for (var i = 0; i < 7; i++) {
+        var px = X(8) + 4 + i * 9, py = y0 + 3 + Math.sin(i / 6 * Math.PI) * 4;
+        ctx.fillStyle = (bi === 1 && i === 5) ? '#12081e' : cols[i];
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + 6, py); ctx.lineTo(px + 3, py + 6); ctx.closePath(); ctx.fill();
+      }
+    });
+    // Arch banner over center street: FED, gold on deep red.
+    ctx.fillStyle = '#3a2418'; ctx.fillRect(X(8) + 13, Y(4), 3, 30); ctx.fillRect(X(11), Y(4), 3, 30);
+    ctx.fillStyle = '#8c1f2e'; ctx.fillRect(X(8) + 10, Y(4) - 2, 44, 13);
+    ctx.strokeStyle = '#e8c838'; ctx.strokeRect(X(8) + 10.5, Y(4) - 1.5, 43, 12);
+    ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.fillText('FED', X(10), Y(4) + 8); ctx.textAlign = 'left';
+    // Lanterns: warm festival row, one violet corruption lantern.
+    [[8,5,'#ffd76a'],[11,5,'#ffd76a'],[8,8,'#ffd76a'],[11,8,'#9a5cff']].forEach(function (l) {
+      var lx = X(l[0]) + 8, ly = Y(l[1]) + 5;
+      ctx.fillStyle = 'rgba(255,200,80,0.20)'; ctx.beginPath(); ctx.arc(lx, ly, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = l[2]; ctx.fillRect(lx - 2, ly - 3, 5, 7); ctx.fillStyle = '#3a2418'; ctx.fillRect(lx - 2, ly - 4, 5, 1); ctx.fillRect(lx - 2, ly + 4, 5, 1);
+    });
+    ctx.restore();
+  }
+
   function render() {
     var ctx = state.ctx;
     if (!ctx) return;
@@ -16912,6 +17000,7 @@
       ctx.restore();
     }
 
+    drawFedDistrict(ctx, cam); /* V208 FED district overlay */
     // Tall grass rustle markers are drawn by the tile layer already.
     // V6 LABEL KEEP-OUT: every wild label is placed once per frame
     // before any actor draws, so no label can ever be unreadable.

@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v207';
+  var BUILD_ITERATION = 'v208';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -8364,6 +8364,25 @@
         ]
       });
     })();
+    /* V208 FED DISTRICT: Git-FED canon Dec 16, 2026. FED is the
+     * Federal Entertainment District in Saltquay. FED-XIV is the
+     * place on Earth slowly corrupted by the 13. No services,
+     * prices, or mechanics invented. Same text in overworld. */
+    entries.push({
+      id: 'fedDistrict',
+      title: 'FED: Federal Entertainment District',
+      sub: 'Saltquay center. Largest open market and festival.',
+      lines: [
+        'FED stands for Federal Entertainment District.',
+        'It is the largest open market, bazaar, and festival-like marketplace.',
+        'It is extremely populated, busy, and festive.',
+        'It sits in the center of the entire map, found in Saltquay.',
+        'Stalls, banners, lanterns, and crowds fill the Saltquay center.',
+        'FED-XIV is the place on Earth slowly corrupted by the 13.',
+        'The festival stays bright on the surface. Under it, the corruption creeps.',
+        'Look close: a violet lantern, a black pennant, dark cracks in the street.'
+      ]
+    });
     /* V189 SKY GALLEON TYPES: Git-FED reference canon. Blimp is
      * wholesale one armored body with NO boat part. Sail and hot
      * air are the boat hull types. Same text in overworld fallback. */
