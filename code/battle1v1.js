@@ -3971,7 +3971,7 @@
       var changed = false;
       for (var i = 0; i < st.party.length; i++) {
         var p = st.party[i];
-        if (!p) { continue; }
+        if (!p || p.dead || p.permanentDeath) { continue; } /* V211 dead stays dead */
         var kind = String(p.kind || '').toLowerCase();
         var canon = null;
         if (kind === 'bondkin') { canon = canonicalBondkinMaxHp(p.bloodline, p.level || 5); }

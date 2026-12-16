@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v210';
+  var BUILD_ITERATION = 'v211';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -4511,7 +4511,7 @@
     var members = [];
     for (var i = 0; i < (state.party || []).length; i++) {
       var p = state.party[i];
-      if (!p) { continue; }
+      if (!p || p.dead || p.permanentDeath) { continue; } /* V211 dead stays dead */
       var slot = slots[i] || null;
       var hp = (typeof p.hp === 'number') ? p.hp : (slot ? slot.hp : 0);
       var maxHp = (typeof p.maxHp === 'number' && p.maxHp > 0) ? p.maxHp : (slot ? slot.maxHp : hp);
@@ -8077,7 +8077,12 @@
         level: p.level || 5, hp: (p.hp == null ? hp : p.hp), maxHp: hp,
         type: null, codex: null, bond: bond,
         moves: normMoves, pp: normPp,
-        portrait: p.portrait || table.portrait, sprite: p.sprite || table.sprite
+        portrait: p.portrait || table.portrait, sprite: p.sprite || table.sprite,
+        dead: !!p.dead, permanentDeath: !!p.permanentDeath,
+        jobId: p.jobId || null, secondaryJobId: p.secondaryJobId || null,
+        reactionSkillId: p.reactionSkillId || null, supportSkillId: p.supportSkillId || null, comboSkillId: p.comboSkillId || null,
+        equipped: p.equipped || null, skillProgress: p.skillProgress || null,
+        earnedTitles: p.earnedTitles || null, equippedTitle: p.equippedTitle || null, titleCounters: p.titleCounters || null
       };
     }
     var egg = eggByName(p.name || p.id);
@@ -8101,7 +8106,8 @@
       level: p.level || 1, hp: (p.hp == null ? maxHp : p.hp), maxHp: maxHp,
       type: p.type || (egg ? egg.type : 'Fire'),
       codex: egg ? egg.codex : (p.codex || '002'), bond: bond,
-      portrait: p.portrait || art.portrait, sprite: slotSprite
+      portrait: p.portrait || art.portrait, sprite: slotSprite,
+      dead: !!p.dead, permanentDeath: !!p.permanentDeath
     };
   }
   function getPartySlots() {

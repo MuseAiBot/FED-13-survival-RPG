@@ -1018,8 +1018,8 @@
         '#.GGGG.,,,.BBBBHHHH#',
         '#.GGGG.,,,.BBBBHHHH#',
         '#FPPPPPSP..PPPPPPFF#',
-        '#PLPPPPPL..LPPPPCCC#',
-        '#.HHHHPPP..MMMMPCP,#',
+        '#PLPPPPPP..LPPPPCCC#', /* V211 sign pocket lamp gap */
+        '#.HHHHPPP..MMMMPPP,#', /* V211 east alley to cottage */
         '#.HHHHPPP..MMMMPCP,#',
         '#,CPPPPPP..PPPPCLD,#',
         '#,FS.,.,,,.,.,,SgFg#',
@@ -1573,6 +1573,13 @@
     }
     return null;
   }
+  /* V211 FED market counter: solid stall/crowd row (11-13,8) in front
+   * of Saltquay Market answers A from row 9 facing up, same shop. */
+  function fedMarketCounter(mapId, fx, fy, dir) {
+    if (mapId !== 'saltquay' || dir !== 'up' || !FED_SOLID[fx + ',' + fy]) return null;
+    var b = buildingAt(mapId, fx, fy - 1);
+    return (b && b.scene === 'market') ? b : null;
+  }
   function signAt(mapId, x, y) {
     var list = SIGNS[mapId] || [];
     for (var i = 0; i < list.length; i++) {
@@ -1784,7 +1791,7 @@
       },
       {
         id: 'town3', sheet: 'town', name: 'Saltquay Townsfolk', x: 16, y: 11, dir: 'up',
-        roam: { x0: 14, y0: 10, x1: 18, y1: 12 },
+        roam: { x0: 14, y0: 10, x1: 17, y1: 12 }, /* V211 alley seal guard */
         lines: [
           'Townsfolk: The harbor hall is where Trial Battle 1 will be fought.',
           'Townsfolk: Maren Saltwright holds Pisces of the 12 zodiacs. He serves the Gilded Voice.',
@@ -4008,7 +4015,7 @@
     var p = state.player;
     var v = DIR_VEC[p.dir];
     var fx = p.x + v[0], fy = p.y + v[1];
-    var b = buildingAt(state.mapId, fx, fy);
+    var b = buildingAt(state.mapId, fx, fy) || fedMarketCounter(state.mapId, fx, fy, p.dir); /* V211 counter */
     if (!b || !INTERIORS[b.scene]) return null;
     var door = buildingDoorTile(state.mapId, fx, fy);
     if (fx !== door.x || fy !== door.y) return null;
@@ -4114,7 +4121,7 @@
     /* V199: the Saltquay dock joins the yield. town3 roams the
      * east pier stands, so the fallback ate the dock examine
      * and the sky-galleon departure trigger aimed at (15,12). */
-    var facedBuildingOrSign = buildingAt(state.mapId, fx, fy) || signAt(state.mapId, fx, fy) ||
+    var facedBuildingOrSign = buildingAt(state.mapId, fx, fy) || fedMarketCounter(state.mapId, fx, fy, p.dir) || signAt(state.mapId, fx, fy) ||
       (state.mapId === 'saltquay' && tileAt(map, fx, fy) === 'D' && fy === 12);
     for (var ai = 0; ai < state.npcs.length; ai++) {
       var an = state.npcs[ai];
@@ -4203,7 +4210,7 @@
       return;
     }
     // Building in front.
-    var b = buildingAt(state.mapId, fx, fy);
+    var b = buildingAt(state.mapId, fx, fy) || fedMarketCounter(state.mapId, fx, fy, p.dir); /* V211 counter */
     if (b) {
       // V94 W6: facing the guild hall with the arrival still pending
       // fires the arrival chain first. The board sighting and Main
@@ -4368,7 +4375,7 @@
     // whole fallback yields and the pill falls through to
     // 'Press A to enter' / 'Press A to read' instead of promising a
     // talk the tap will not deliver.
-    var hintFacedBuildingOrSign = buildingAt(state.mapId, fx, fy) || signAt(state.mapId, fx, fy) ||
+    var hintFacedBuildingOrSign = buildingAt(state.mapId, fx, fy) || fedMarketCounter(state.mapId, fx, fy, p.dir) || signAt(state.mapId, fx, fy) ||
       (state.mapId === 'saltquay' && tileAt(map, fx, fy) === 'D' && fy === 12); /* V199 dock yield mirror */
     for (i = 0; i < state.npcs.length; i++) {
       n = state.npcs[i];
@@ -4405,7 +4412,7 @@
     // only opens the house dialogue there, not an entry; the door
     // tile itself is the auto-enter case the caller already shows.
     // Story doors (guild, bank, market, school) need A to enter.
-    var b = buildingAt(state.mapId, fx, fy);
+    var b = buildingAt(state.mapId, fx, fy) || fedMarketCounter(state.mapId, fx, fy, p.dir); /* V211 counter */
     if (b) {
       if (INTERIORS[b.scene]) return '';
       return 'Press A to enter';
@@ -5407,7 +5414,7 @@
     var p = state.player;
     var v = DIR_VEC[dir];
     var fx = p.x + v[0], fy = p.y + v[1];
-    var b = buildingAt(state.mapId, fx, fy);
+    var b = buildingAt(state.mapId, fx, fy) || fedMarketCounter(state.mapId, fx, fy, p.dir); /* V211 counter */
     if (!b || INTERIORS[b.scene]) return false;
     if (b.kind !== 'temple' && b.kind !== 'house') return false;
     var door = buildingDoorTile(state.mapId, fx, fy);

@@ -2399,11 +2399,11 @@
       bloodline: bloodline.id,
       lines: [
         narrate('Saltquay. The harbor gate at dawn. Gulls, salt air, and a Bondkin waiting by the harbor wall like it has been waiting for you.', { beat: 0 }),
-        line('bondkin', name + ' of the ' + bloodline.name, bloodline.greeting, { beat: 1 }),
-        line('player', 'You', 'You are ' + articleFor(bloodline.name) + ' ' + bloodline.name + ' Bondkin. My starter bloodline. I picked it at creation, before I even knew your name.', { beat: 0 }),
+        line('bondkin', name + ' of the ' + bloodline.name, bloodline.greeting, { beat: 0 }),
+        line('player', 'You', 'You are ' + articleFor(bloodline.name) + ' ' + bloodline.name + ' Bondkin. My starter bloodline. I picked it at creation, before I even knew your name.', { beat: 1 }),
         line('bondkin', name + ' of the ' + bloodline.name, 'And I have been waiting for the trainer who picked us. The ' + bloodline.name + ' arc starts here, with you. I am ' + name + '.', { beat: 1 }),
         narrate('In Saltquay you meet the arc Bondkin, the Bondkin of the starter bloodline picked at creation. The arc opening plays in Saltquay, and the arc Bondkin joins as the arc partner.', { beat: 2 }),
-        line('bondkin', name + ' of the ' + bloodline.name, 'Your Wildlife is brave, but it is young, and the road ahead is not. Walk with me. Fight beside me. Let me lend a hand.', { beat: 1 }),
+        line('bondkin', name + ' of the ' + bloodline.name, 'Your Wildlife is brave, but it is young, and the road ahead is not. Walk with me. Fight beside me. Let me lend a hand.', { beat: 2 }) /* V211 F-114-02 shared beats park */,
         line('player', 'You', 'Then walk with me, ' + name + '. The harbor, the road, all of it. Together.', { beat: 2 })
       ],
       portraitOverride: { bondkin: PORTRAITS[portraitKey] || bloodline.portrait },

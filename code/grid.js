@@ -190,8 +190,8 @@
       }
     }
     var cat = cfg && cfg.mapCategory;
-    var pool = BATTLE_MAPS.filter(function(m){return !cat || m.cat===cat;});
-    if(!pool.length) pool = BATTLE_MAPS.filter(function(m){return m.cat==='elemental';});
+    var pool = BATTLE_MAPS.filter(function(m){return !m.lawless && (!cat || m.cat===cat);}); /* V211 Jagd never silent random */
+    if(!pool.length) pool = BATTLE_MAPS.filter(function(m){return !m.lawless && m.cat==='elemental';});
     return pool[Math.floor(Math.random()*pool.length)];
   }
   var FRAME_W = 32;  /* grid unit sheet frame width */
@@ -1738,6 +1738,7 @@
     var maxHp = (typeof entry.maxHp === 'number' && entry.maxHp > 0) ? entry.maxHp : canonicalMaxHp;
     var hp = (typeof entry.hp === 'number') ? entry.hp : maxHp;
     var revived = false;
+    if (entry.dead || entry.permanentDeath) { unit.hp = 0; unit.dispHp = 0; unit.dispHpGhost = 0; unit.alive = false; unit.permanentDeath = true; return 'dead'; } /* V211 dead stays dead */
     if (hp <= 0) {
       hp = maxHp;
       revived = true;
@@ -5291,7 +5292,7 @@
         ctx.fillRect(SCREEN_W / 2 - underW / 2, 86, underW, 2);
         ctx.restore();
       }
-      drawText(ctx, b.phase === 'won' ? 'The harbor is safe.' : 'The party has fallen.', 78, 100, '#ffffff', false, 8);
+      drawText(ctx, (b.permanentDeaths && b.permanentDeaths.length) ? ('Lost to the Jagd: ' + b.permanentDeaths.join(', ')) : (b.phase === 'won' ? 'The harbor is safe.' : 'The party has fallen.'), 78, 100, '#ffffff', false, 8); /* V211 death named */
       /* V14 PRESS PROMPTS: the banner names the key that dismisses it. */
       drawCentered(ctx, 'PRESS ENTER OR TAP TO CONTINUE', SCREEN_W / 2, 112, '#ffe98a', true, 8);
     }
