@@ -10050,11 +10050,19 @@
            * rest cycle the four close warm greys; highlight and
            * shade soften so stones sit flat in the ground plane. */
           ctx.fillStyle = ((tx * 7 + ty * 11 + cbI * 3) % 13 === 0) ? cbTones[4] : cbTones[(cbS[4] + cbV) % 4];
-          ctx.fillRect(sx + cbS[0], sy + cbS[1], cbS[2], cbS[3]);
+          /* V226 COBBLES: chamfered stone corners back to
+           * mortar and a per-tile course jog, so mortar joints
+           * stop aligning into slab ruler lines across the
+           * plaza; rounded FFTA/Pokemon paving read. */
+          var cbJog = ((tx + ty) % 2 === 0) ? 0 : 1;
+          var cbY = cbS[1] + (cbS[1] > 0 && cbS[1] < 11 ? cbJog : 0);
+          var cbH = cbS[3] - (cbS[1] > 0 && cbS[1] < 11 ? cbJog : 0);
+          ctx.fillRect(sx + cbS[0] + 1, sy + cbY, cbS[2] - 2, cbH);
+          ctx.fillRect(sx + cbS[0], sy + cbY + 1, cbS[2], cbH - 2);
           ctx.fillStyle = 'rgba(255,255,255,0.16)';
-          ctx.fillRect(sx + cbS[0], sy + cbS[1], cbS[2], 1);
+          ctx.fillRect(sx + cbS[0] + 1, sy + cbY, cbS[2] - 2, 1);
           ctx.fillStyle = 'rgba(0,0,0,0.14)';
-          ctx.fillRect(sx + cbS[0], sy + cbS[1] + cbS[3] - 1, cbS[2], 1);
+          ctx.fillRect(sx + cbS[0] + 1, sy + cbY + cbH - 1, cbS[2] - 2, 1);
         }
         // Moss accent: one tile in six carries a mossy flag, so a
         // worn green stone breaks the gray run without tiling.
@@ -11417,6 +11425,18 @@
         }
         if (tileAt(m, tx, ty + 1) === ',' || tileAt(m, tx, ty + 1) === 'g') {
           ctx.fillRect(sx + 3 + ((tx * 5) % 7), sy + 14, 5, 2);
+        }
+        /* V226 GATEHOLLOW: embedded flagstones at hash spots
+         * break the flat dirt slab grid, Pokemon route-stone
+         * read; paint only, tiles stay walkable. */
+        if (v175Hash % 4 === 1) {
+          var ghFx = sx + 3 + (v175Hash % 5), ghFy = sy + 4 + ((tx * 3 + ty) % 6);
+          ctx.fillStyle = 'rgba(90,70,45,0.55)';
+          ctx.beginPath(); ctx.ellipse(ghFx + 3, ghFy + 3, 3.4, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#b9b0a0';
+          ctx.beginPath(); ctx.ellipse(ghFx + 3, ghFy + 2, 3.2, 1.9, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.28)';
+          ctx.beginPath(); ctx.ellipse(ghFx + 2, ghFy + 1.2, 1.8, 0.8, 0, 0, Math.PI * 2); ctx.fill();
         }
         ctx.fillStyle = '#8a8f96';
         if (tileAt(m, tx - 1, ty) === ',') { ctx.fillRect(sx + 3, sy + 4, 2, 2); ctx.fillRect(sx + 3, sy + 11, 2, 2); }
@@ -13230,7 +13250,9 @@
        * and a soft hill shade under the crest, the FFTA plain
        * read of open worked ground. Inside the ring. */
       ctx.fillStyle = '#d9a441';
-      ctx.beginPath(); ctx.ellipse(cx - 5, cy - 3.4, 1, 1.7, 0.3, 0, Math.PI * 2); ctx.fill();
+      /* V226: west gold head deleted for Barleyford, the V225
+       * sheaf stands there; one silhouette per half-disc. */
+      if (id !== 'barleyford') { ctx.beginPath(); ctx.ellipse(cx - 5, cy - 3.4, 1, 1.7, 0.3, 0, Math.PI * 2); ctx.fill(); }
       if (id !== 'barleyford') { ctx.beginPath(); ctx.ellipse(cx + 5, cy - 3.4, 1, 1.7, -0.3, 0, Math.PI * 2); ctx.fill(); }
       ctx.strokeStyle = 'rgba(90,120,50,0.5)';
       ctx.lineWidth = 1.2;
@@ -13260,7 +13282,7 @@
       }
       ctx.strokeStyle = '#2e6b22';
       ctx.lineWidth = 1.6;
-      (id === 'barleyford' ? [-5] : [-5, 5]).forEach(function (dx) {
+      (id === 'barleyford' ? [] : [-5, 5]).forEach(function (dx) { /* V226 west tuft deleted for Barleyford, sheaf replaces it */
         ctx.beginPath();
         ctx.moveTo(cx + dx, cy + 4); ctx.lineTo(cx + dx - 2, cy - 2);
         ctx.moveTo(cx + dx, cy + 4); ctx.lineTo(cx + dx, cy - 3);
@@ -15586,14 +15608,21 @@
       ctx.save();
       ctx.translate(PX + brg[0], PY + brg[1]);
       ctx.rotate(brg[2]);
-      ctx.fillStyle = 'rgba(60,40,15,0.30)';
-      ctx.fillRect(-6, -2, 13, 6);
-      ctx.fillStyle = '#9a6c3c';
+      /* V226 BRIDGE DECK: dark ink casing, deeper deck and
+       * long rails so the crossing reads built over the river
+       * and red route, FFTA chart bridge, not a tan smudge.
+       * Centre, rotation and route geometry unchanged. */
+      ctx.fillStyle = 'rgba(58,42,26,0.92)';
+      ctx.fillRect(-6.7, -3.7, 13.4, 7.4);
+      ctx.fillStyle = '#7a4e26';
       ctx.fillRect(-6, -3, 12, 6);
-      ctx.fillStyle = 'rgba(255,238,200,0.45)';
+      ctx.fillStyle = 'rgba(255,238,200,0.22)';
+      ctx.fillRect(-5, -2, 10, 1);
+      ctx.fillStyle = '#4a2e18';
       ctx.fillRect(-6, -3, 12, 1);
-      ctx.strokeStyle = 'rgba(74,50,24,0.8)';
-      ctx.lineWidth = 1;
+      ctx.fillRect(-6, 2, 12, 1);
+      ctx.strokeStyle = '#3a2a1a';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
       for (var bp = -4; bp <= 4; bp += 2) {
         ctx.moveTo(bp, -3); ctx.lineTo(bp, 3);
@@ -15886,8 +15915,11 @@
          * unvisited as visited (play Dec 17). A post-icon wash
          * over forest ghosts only pales the canopy itself;
          * visited and Reedbridge are untouched. */
-        if (n.type === 'forest') {
-          ctx.fillStyle = 'rgba(240,236,222,0.42)';
+        if (n.type === 'forest' || id === 'barleyford') {
+          /* V226 GHOST BARLEYFORD: post-icon wash calms the
+           * amber sheaf/sails at ghost alpha (fresh amber px
+           * matched visited in v225); visited untouched. */
+          ctx.fillStyle = id === 'barleyford' ? 'rgba(240,236,222,0.30)' : 'rgba(240,236,222,0.42)';
           ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 0.42; /* V224 ghost ring type colour readable fresh, label ink kept */

@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v225';
+  var BUILD_ITERATION = 'v226';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -2365,7 +2365,7 @@
   }
 
   /* ---------- Input: keyboard + on-screen buttons ---------- */
-  var currentScreen = 'title';
+  var currentScreen = 'splash'; /* V226 BOOT: init setScreen('splash') is same-screen, no 450ms wipe over first splash frames (title-splash-title flash) */
   var screenData = null;
   var lastPressAt = 0;
 
@@ -4006,7 +4006,7 @@
   };
 
   screens.title = {
-    enter: function () { titleSel = 0; titleMode = 'menu'; titleMenuOpened = false; },
+    enter: function () { titleSel = hasSave() ? 1 : 0; /* V226 TITLE: cursor defaults to Continue when a save exists, Pokemon style; first A no longer lands on New Game */ titleMode = 'menu'; titleMenuOpened = false; },
     onPress: function (a) {
       /* V9-SYS: New Game with a save on file asks first. Yes starts
        * the new game; No and B go back to the title menu with the
