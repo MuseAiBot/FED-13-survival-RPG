@@ -15343,7 +15343,7 @@
      * terrain make the realm read larger than eight nodes.
      * Paint only, no node, no route, no hit area. Spots clear
      * of labels, roads and rings by position. */
-    [[170, 38], [63, 73], [172, 108], [52, 134], [104, 40]].forEach(function (bp) {
+    [[170, 30], [63, 73], [172, 108], [52, 134], [104, 32]] /* V221 rings 8px north, off Gatehollow/Dreamrest plaques (play Dec 17) */.forEach(function (bp) {
       ctx.fillStyle = 'rgba(60,40,15,0.22)';
       ctx.beginPath(); ctx.arc(PX + bp[0] + 0.7, PY + bp[1] + 1.2, 4.6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(246,232,192,0.92)';
@@ -15524,28 +15524,28 @@
     var dateFontPx = 8;
     ctx.font = dateFontPx + 'px monospace';
     var dateW = ctx.measureText(dateText).width;
-    while (dateW > 112 && dateFontPx > 6.5) {
+    while (dateW > 102 && dateFontPx > 6.5) /* V221 chip right edge 248, cap fits slot x128-248 */ {
       dateFontPx -= 0.5;
       ctx.font = dateFontPx + 'px monospace';
       dateW = ctx.measureText(dateText).width;
     }
     ctx.fillStyle = 'rgba(40,26,8,0.35)';
-    ctx.fillRect(PX + PW - 2 - dateW - 18, PY + 6, dateW + 16, 14); /* V200 shadow trimmed clear of gold frame */
+    ctx.fillRect(PX + PW - 6 - dateW - 18, PY + 6, dateW + 16, 14); /* V200 shadow trimmed clear of gold frame */
     ctx.fillStyle = 'rgba(58,40,20,0.9)';
-    ctx.fillRect(PX + PW - 4 - dateW - 18, PY + 4, dateW + 18, 14);
+    ctx.fillRect(PX + PW - 8 - dateW - 18, PY + 4, dateW + 18, 14);
     ctx.strokeStyle = 'rgba(217,164,65,0.9)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(PX + PW - 3.5 - dateW - 18, PY + 4.5, dateW + 17, 13);
+    ctx.strokeRect(PX + PW - 7.5 - dateW - 18, PY + 4.5, dateW + 17, 13);
     ctx.strokeStyle = 'rgba(255,233,168,0.35)';
-    ctx.strokeRect(PX + PW - 1.5 - dateW - 18, PY + 6.5, dateW + 13, 9);
+    ctx.strokeRect(PX + PW - 5.5 - dateW - 18, PY + 6.5, dateW + 13, 9);
     /* V172 CHIPS: FFTA plate colours on the date chip, blue
      * date plate and green clan funds plate with pale bevels,
      * same chip geometry and text. The split follows the Cr
      * portion width so the funds sit on the green plate. */
     var fundsText = 'Cr ' + formatCr(walletCr());
     var fundsW = ctx.measureText(fundsText).width;
-    var chipX = Math.max(PX + 128, PX + PW - 4 - dateW - 18); /* V174 slot clamp */
-    var splitX = PX + PW - 13 - fundsW - 5; /* V198 follows text inset */
+    var chipX = Math.max(PX + 128, PX + PW - 8 - dateW - 18); /* V174 slot clamp */
+    var splitX = PX + PW - 17 - fundsW - 5; /* V198 follows text inset */
     var dateGrad = ctx.createLinearGradient(chipX, PY + 4, chipX, PY + 18);
     dateGrad.addColorStop(0, 'rgba(66,46,26,0.96)'); /* V178 unified HUD */
     dateGrad.addColorStop(1, 'rgba(44,30,16,0.96)');
@@ -15555,29 +15555,29 @@
     fundsGrad.addColorStop(0, 'rgba(66,46,26,0.96)');
     fundsGrad.addColorStop(1, 'rgba(44,30,16,0.96)');
     ctx.fillStyle = fundsGrad;
-    ctx.fillRect(splitX, PY + 4, PX + PW - 4 - splitX, 14);
+    ctx.fillRect(splitX, PY + 4, PX + PW - 8 - splitX, 14);
     ctx.fillStyle = 'rgba(220,242,255,0.5)';
     ctx.fillRect(chipX + 1, PY + 5, splitX - chipX - 2, 1);
     ctx.fillStyle = 'rgba(210,246,220,0.5)';
-    ctx.fillRect(splitX + 1, PY + 5, PX + PW - 5 - splitX, 1);
+    ctx.fillRect(splitX + 1, PY + 5, PX + PW - 9 - splitX, 1);
     ctx.fillStyle = 'rgba(217,164,65,0.9)';
     ctx.fillRect(splitX, PY + 4, 1, 14);
     ctx.fillStyle = '#5a8ac8'; ctx.fillRect(chipX + 1, PY + 16.4, splitX - chipX - 2, 1.2); /* V178 rules */
-    ctx.fillStyle = '#4aa864'; ctx.fillRect(splitX + 1, PY + 16.4, PX + PW - 5 - splitX, 1.2);
+    ctx.fillStyle = '#4aa864'; ctx.fillRect(splitX + 1, PY + 16.4, PX + PW - 9 - splitX, 1.2);
     ctx.strokeStyle = 'rgba(217,164,65,0.9)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(PX + PW - 3.5 - dateW - 18, PY + 4.5, dateW + 17, 13);
+    ctx.strokeRect(PX + PW - 7.5 - dateW - 18, PY + 4.5, dateW + 17, 13);
     /* V165 CHIPS: brass rivets in the date chip corners to
      * match the v164 title chip, both chart plates nailed on
      * the same way. Paint only, text unmoved. */
     ctx.fillStyle = '#d9a441';
-    [[PX + PW - 15 - dateW, PY + 7], [PX + PW - 7, PY + 7],
-     [PX + PW - 15 - dateW, PY + 15], [PX + PW - 7, PY + 15]].forEach(function (rv2) {
+    [[PX + PW - 19 - dateW, PY + 7], [PX + PW - 11, PY + 7],
+     [PX + PW - 19 - dateW, PY + 15], [PX + PW - 11, PY + 15]].forEach(function (rv2) {
       ctx.beginPath(); ctx.arc(rv2[0], rv2[1], 1.1, 0, Math.PI * 2); ctx.fill();
     });
     ctx.fillStyle = '#ffe9a8';
     ctx.textAlign = 'right';
-    ctx.fillText(dateText, PX + PW - 16, /* V198 right padding, digit clears rivet */ PY + 4 + Math.round((14 - dateFontPx) / 2)); /* V188: inset 10 to 13, last Cr digit clears rivet and chip edge at 1,000,000. */
+    ctx.fillText(dateText, PX + PW - 20, /* V198 right padding, digit clears rivet */ PY + 4 + Math.round((14 - dateFontPx) / 2)); /* V188: inset 10 to 13, last Cr digit clears rivet and chip edge at 1,000,000. */
     ctx.textAlign = 'left';
     /* V174 DAY PLATE: fixed slot x66..126 between the title
      * and date chips. The v173 plate hung off the date chip
@@ -15734,6 +15734,15 @@
         ctx.globalAlpha = 0.45; /* V219 unvisited reads unvisited: 0.82 ghost read as visited in play (Cragfall ring) */
         drawRealmIcon(ctx, n.type, 0, -1, id);
         ctx.restore();
+        /* V221 HOLLOWMOOT GHOST: the disc wash paints under the
+         * pictogram, so the forest canopy stayed as saturated
+         * unvisited as visited (play Dec 17). A post-icon wash
+         * over forest ghosts only pales the canopy itself;
+         * visited and Reedbridge are untouched. */
+        if (n.type === 'forest') {
+          ctx.fillStyle = 'rgba(240,236,222,0.42)';
+          ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.globalAlpha = 0.35; /* V219 half ring fainter, label ink kept */
         ctx.strokeStyle = ring;
         ctx.lineWidth = 2.2;
@@ -17898,13 +17907,25 @@
               btn.addEventListener(ev, function () { state.runHeld = false; });
             });
           }
-          btn.addEventListener('pointerdown', function (e) { htmlActionDown(action, e); });
+          btn.addEventListener('pointerdown', function (e) { btn._fed13DownAt = Date.now(); htmlActionDown(action, e); });
         }
         // Swallow the compatibility click that follows a pointer tap:
         // every button below fires on pointerdown only, so a click
         // must never act a second time. The old onclick attributes
         // are gone from index.html; this is the guard if one returns.
-        btn.addEventListener('click', function (e) { e.preventDefault(); });
+        // V221: action buttons (A/B/X/START) get a deduped click
+        // fallback. A lost first pointerdown at title read as a
+        // dead A tap with no second chance (play Dec 17); if no
+        // pointerdown fired for this button in the last 500ms,
+        // the click is the tap. Direction buttons keep hold logic.
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          if (action !== 'up' && action !== 'down' && action !== 'left' && action !== 'right' &&
+              Date.now() - (btn._fed13DownAt || 0) > 500) {
+            btn._fed13DownAt = Date.now();
+            htmlActionDown(action, null);
+          }
+        });
         btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       })(btns[i]);
     }

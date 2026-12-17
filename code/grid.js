@@ -2496,7 +2496,11 @@
       b._trialWardHeld = true;
       if (!b._trialWardShown) {
         b._trialWardShown = true;
-        log(b, "Maren Saltwright's trial ward holds her at 1 HP.");
+        /* V221: name the trial boss on the ward line. Trial 2
+         * logged Maren's name over Aldous (play hour Dec 17). */
+        log(b, (b.cfg.trialNumber === 2)
+          ? "Aldous Vex's trial ward holds him at 1 HP."
+          : "Maren Saltwright's trial ward holds her at 1 HP.");
       }
     }
   }
@@ -2509,7 +2513,9 @@
         // V68 TRIAL WARD: record the break on the battle object,
         // same reason as the hold above.
         b._trialWardBroke = true;
-        log(b, "Maren Saltwright's trial ward breaks. She staggers, open to a finishing blow.");
+        log(b, (b.cfg.trialNumber === 2)
+          ? "Aldous Vex's trial ward breaks. He staggers, open to a finishing blow."
+          : "Maren Saltwright's trial ward breaks. She staggers, open to a finishing blow.");
       }
     }
   }
@@ -7218,7 +7224,9 @@
         if (b.log[wi].indexOf('trial ward breaks') >= 0) { wSeen = true; break; }
       }
       if (!wSeen) {
-        b.log.push("Maren Saltwright's trial ward breaks. She staggers, open to a finishing blow.");
+        b.log.push((b.cfg.trialNumber === 2)
+          ? "Aldous Vex's trial ward breaks. He staggers, open to a finishing blow."
+          : "Maren Saltwright's trial ward breaks. She staggers, open to a finishing blow.");
         if (b.log.length > 6) { b.log.shift(); }
       }
     }

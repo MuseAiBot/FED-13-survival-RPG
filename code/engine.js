@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v220';
+  var BUILD_ITERATION = 'v221';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -2138,13 +2138,56 @@
     var aftermath = sceneId === 'vexhall_aftermath';
     var trial = sceneId === 'vexhall_trial';
     ctx.save();
-    ctx.beginPath(); ctx.rect(0, 40, W, H - 40); ctx.clip();
-    ctx.fillStyle = 'rgba(8,10,18,0.52)'; ctx.fillRect(0, 40, W, H - 40);
-    /* plain black wall panels where the guild banners hang: the
-     * arrival text says no banners in Vexhall */
-    ctx.fillStyle = '#141821'; ctx.fillRect(108, 58, 44, 70); ctx.fillRect(186, 58, 44, 70);
-    ctx.strokeStyle = '#2b2f3a'; ctx.lineWidth = 1;
-    ctx.strokeRect(108.5, 58.5, 43, 69); ctx.strokeRect(186.5, 58.5, 43, 69);
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    /* V221 VEXHALL SHELL: draw the sealed black stone room, do
+     * not tint the Saltquay guild hall. The v219 wash left wood
+     * ceiling, lit lanterns, banner edges and the plank floor
+     * plainly visible (play hour Dec 17). Opaque stone shell:
+     * ceiling beams, coursed back wall, slab floor. Title strip
+     * paints after the dressing, so covering y0-40 is safe. */
+    ctx.fillStyle = '#10131b'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#0b0e14';
+    ctx.fillRect(30, 0, 14, 40); ctx.fillRect(121, 0, 14, 40); ctx.fillRect(212, 0, 14, 40);
+    ctx.strokeStyle = 'rgba(90,102,128,0.18)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var wy = 52; wy < 132; wy += 12) { ctx.moveTo(0, wy + 0.5); ctx.lineTo(W, wy + 0.5); }
+    for (var wr = 0; wr < 8; wr++) {
+      for (var wx2 = 32 + ((wr * 37) % 64); wx2 < W; wx2 += 64) {
+        ctx.moveTo(wx2 + 0.5, 40 + wr * 12); ctx.lineTo(wx2 + 0.5, 52 + wr * 12);
+      }
+    }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(217,164,65,0.45)'; ctx.fillRect(0, 40, W, 1);
+    ctx.fillStyle = '#171a22'; ctx.fillRect(0, 132, W, H - 132);
+    ctx.strokeStyle = 'rgba(90,102,128,0.22)';
+    ctx.beginPath();
+    [140, 154, 170, 186].forEach(function (fy) { ctx.moveTo(0, fy + 0.5); ctx.lineTo(W, fy + 0.5); });
+    [[132, 48], [140, 96], [154, 32], [170, 80], [186, 56]].forEach(function (fb) {
+      for (var fx = fb[1]; fx < W; fx += 64) { ctx.moveTo(fx + 0.5, fb[0]); ctx.lineTo(fx + 0.5, fb[0] + 14); }
+    });
+    ctx.stroke();
+    /* V221 sealed schedule niches where the guild banners hang:
+     * ledger-lined slates with a wax seal, cracked in aftermath,
+     * so no blank black void reads in any scene. No banners. */
+    [108, 186].forEach(function (px) {
+      ctx.fillStyle = '#141821'; ctx.fillRect(px, 58, 44, 70);
+      ctx.strokeStyle = '#2b2f3a'; ctx.lineWidth = 1;
+      ctx.strokeRect(px + 0.5, 58.5, 43, 69);
+      ctx.fillStyle = '#0d1017'; ctx.fillRect(px + 4, 62, 36, 62);
+      ctx.strokeStyle = 'rgba(217,164,65,0.35)';
+      ctx.strokeRect(px + 4.5, 62.5, 35, 61);
+      ctx.strokeStyle = 'rgba(200,200,216,0.16)';
+      ctx.beginPath();
+      [76, 92, 108].forEach(function (ly) { ctx.moveTo(px + 6, ly + 0.5); ctx.lineTo(px + 38, ly + 0.5); });
+      [px + 16, px + 28].forEach(function (lx) { ctx.moveTo(lx + 0.5, 64); ctx.lineTo(lx + 0.5, 122); });
+      ctx.stroke();
+      ctx.fillStyle = '#c0392b';
+      ctx.beginPath(); ctx.arc(px + 22, 68, 2, 0, Math.PI * 2); ctx.fill();
+      if (aftermath) {
+        ctx.strokeStyle = 'rgba(200,200,216,0.35)';
+        ctx.beginPath(); ctx.moveTo(px + 8, 66); ctx.lineTo(px + 36, 120); ctx.stroke();
+      }
+    });
     function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
     function poly(pts, c) {
       ctx.fillStyle = c; ctx.beginPath();
@@ -2214,12 +2257,17 @@
       ctx.strokeStyle = '#14100c'; ctx.beginPath(); ctx.arc(168, 92, 24, 0, Math.PI * 2); ctx.stroke();
       ctx.save(); ctx.beginPath(); ctx.arc(168, 92, 24, 0, Math.PI * 2); ctx.clip();
       rect(144, 66, 48, 16, '#4a3421'); ctx.restore();
-      if (trial) {
-        ctx.globalAlpha = 0.22 + 0.13 * Math.sin((t || 0) / 300);
-        circ(168, 83, 11, '#ff6a5a'); ctx.globalAlpha = 1;
-      }
-      rect(144, 80, 48, 6, '#d9a441'); rect(165, 80, 6, 6, '#ff6a5a');
+      rect(144, 80, 48, 6, '#d9a441'); rect(165, 80, 6, 6, '#c0392b');
       ctx.strokeStyle = '#14100c'; ctx.strokeRect(165.5, 80.5, 5, 5);
+      rect(167, 82, 1, 1, '#ffffff');
+      if (trial) {
+        /* V221: pulse a gold ring around the circlet gem, not a
+         * pink disc on the forehead, which read as a wound. */
+        var gemPulse = 0.5 + 0.5 * Math.sin((t || 0) / 300);
+        ctx.strokeStyle = 'rgba(255,214,90,' + (0.35 + 0.35 * gemPulse).toFixed(3) + ')';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(168, 83, 5 + 1.5 * gemPulse, 0, Math.PI * 2); ctx.stroke();
+      }
       ctx.strokeStyle = '#4a3421'; ctx.lineWidth = 2; ctx.beginPath();
       ctx.moveTo(152, 94); ctx.lineTo(162, 97); ctx.moveTo(184, 94); ctx.lineTo(174, 97); ctx.stroke();
       ctx.lineWidth = 1;
@@ -4767,6 +4815,13 @@
         onProceed();
       }
     });
+    if (trialMeta.n === 2) { /* V221 pill, same clobber as trialResult */
+      try {
+        var locEl221b = document.getElementById('fed13-location');
+        if (locEl221b) { locEl221b.textContent = 'Vexhall Charter Dais'; }
+        if (window.FED13.overworld && window.FED13.overworld.state) { window.FED13.overworld.state._locText = null; }
+      } catch (e221b) {}
+    }
   }
   var trialMeta={n:1,name:'Maren Saltwright'};
   function showTrialResult(won, rewardCr, result, onDone) {
@@ -4781,6 +4836,17 @@
     setScreen('trialResult', {
       won: won, rewardCr: rewardCr || 0, rounds: trialResultRecord.rounds, ward: trialResultRecord.ward, onDone: onDone
     });
+    /* V221 PILL: setScreen repaints the location pill from the
+     * overworld map, clobbering Vexhall with Saltquay - Day at
+     * the Trial 2 result (play Dec 17). Repaint the dais name
+     * and clear the cache so the town returns on field entry. */
+    if (trialMeta.n === 2) {
+      try {
+        var locEl221 = document.getElementById('fed13-location');
+        if (locEl221) { locEl221.textContent = 'Vexhall Charter Dais'; }
+        if (window.FED13.overworld && window.FED13.overworld.state) { window.FED13.overworld.state._locText = null; }
+      } catch (e221) {}
+    }
   }
 
   /* V16 TRIAL CHECK SCREEN: shown only when the party is hurt.
@@ -4857,19 +4923,42 @@
       var d = trialResultData || { won: false, rewardCr: 0, rounds: 0 };
       drawTopBanner(topCtx, 'TRIAL BATTLE '+trialMeta.n, trialMeta.n===2?'Aldous Vex. Capricorn of the Thirteen.':'Main Mission 1. Maren Saltwright.');
       drawText(topCtx, d.won ? 'VICTORY' : 'DEFEAT', 10, 52, d.won ? '#e8c838' : '#e84a3a', 'bold 20px monospace');
-      drawImageOrNull(topCtx, 'assets/p_maren.png', 196, 48, 48, 48);
-      drawPortraitFrame(topCtx, 196, 48, 48, 48);
-      drawText(topCtx, 'Maren Saltwright', 10, 84, '#ff6a5a', 'bold 11px monospace');
-      if (d.won) {
-        drawText(topCtx, 'Maren Saltwright is beaten.', 10, 102, '#ffffff');
-        drawText(topCtx, 'Bounty: ' + fmtCr(d.rewardCr) + ' Cr.', 10, 116, '#ffe98a');
-        drawText(topCtx, 'The harbor pen breaks.', 10, 130, '#ffffff');
-        drawText(topCtx, 'The first sky lane opens.', 10, 144, '#ffffff');
+      /* V221: Trial 2 result named and pictured Maren under an
+       * Aldous header (play hour Dec 17). No Aldous portrait asset
+       * exists, so Trial 2 shows his charter seal, the Vexhall
+       * motif, and every line names the right boss and place. */
+      var bossName = trialMeta.n === 2 ? 'Aldous Vex' : 'Maren Saltwright';
+      if (trialMeta.n === 2) {
+        topCtx.fillStyle = '#f2e2b8'; topCtx.fillRect(200, 52, 40, 40);
+        topCtx.strokeStyle = '#8a6a2f'; topCtx.lineWidth = 1;
+        topCtx.strokeRect(200.5, 52.5, 39, 39);
+        topCtx.strokeStyle = 'rgba(106,84,58,0.55)';
+        topCtx.beginPath();
+        for (var sgx = 210; sgx < 240; sgx += 10) { topCtx.moveTo(sgx + 0.5, 54); topCtx.lineTo(sgx + 0.5, 90); }
+        for (var sgy = 62; sgy < 92; sgy += 10) { topCtx.moveTo(202, sgy + 0.5); topCtx.lineTo(238, sgy + 0.5); }
+        topCtx.stroke();
+        topCtx.fillStyle = '#c0392b';
+        topCtx.beginPath(); topCtx.arc(220, 72, 8, 0, Math.PI * 2); topCtx.fill();
+        topCtx.strokeStyle = '#7a2e22';
+        topCtx.beginPath(); topCtx.arc(220, 72, 4.5, 0, Math.PI * 2); topCtx.stroke();
+        topCtx.fillStyle = '#e8c838';
+        topCtx.beginPath(); topCtx.arc(220, 72, 1.5, 0, Math.PI * 2); topCtx.fill();
       } else {
-        drawText(topCtx, 'Maren Saltwright still stands.', 10, 102, '#ffffff');
+        drawImageOrNull(topCtx, 'assets/p_maren.png', 196, 48, 48, 48);
+      }
+      drawPortraitFrame(topCtx, 196, 48, 48, 48);
+      drawText(topCtx, bossName, 10, 84, '#ff6a5a', 'bold 11px monospace');
+      if (d.won) {
+        drawText(topCtx, bossName + ' is beaten.', 10, 102, '#ffffff');
+        drawText(topCtx, trialMeta.n === 2 ? 'No bounty. The orders stop.' : 'Bounty: ' + fmtCr(d.rewardCr) + ' Cr.', 10, 116, '#ffe98a'); /* V221 Trial 2 pays 0, never print Bounty: 0 Cr */
+        drawText(topCtx, trialMeta.n === 2 ? 'The steward schedule breaks.' : 'The harbor pen breaks.', 10, 130, '#ffffff');
+        drawText(topCtx, trialMeta.n === 2 ? 'The second sky lane opens.' : 'The first sky lane opens.', 10, 144, '#ffffff');
+      } else {
+        drawText(topCtx, bossName + ' still stands.', 10, 102, '#ffffff');
         drawText(topCtx, 'No bounty this time.', 10, 116, '#c8c8e8');
-        drawText(topCtx, 'You return to Saltquay, healed.', 10, 130, '#ffffff');
-        drawText(topCtx, 'The trial waits at the Saltquay guild hall.', 10, 144, '#ffffff', fitBannerFont(topCtx, 'The trial waits at the Saltquay guild hall.', W - 20, 10, 8));
+        drawText(topCtx, trialMeta.n === 2 ? 'You withdraw from Vexhall, healed.' : 'You return to Saltquay, healed.', 10, 130, '#ffffff');
+        var retryLine = trialMeta.n === 2 ? 'The trial waits on the Charter Dais.' : 'The trial waits at the Saltquay guild hall.';
+        drawText(topCtx, retryLine, 10, 144, '#ffffff', fitBannerFont(topCtx, retryLine, W - 20, 10, 8));
       }
       // V68 TRIAL WARD: the ward holds and breaks lines scroll out
       // of the 6-line battle log before the result is delivered, so
@@ -4879,13 +4968,13 @@
       var ward = d.ward || null;
       if (ward && (ward.held || ward.broke)) {
         if (ward.held && ward.broke) {
-          drawText(topCtx, 'Trial ward: it held Maren at 1 HP,', 10, 158, '#9dc2e8');
+          drawText(topCtx, 'Trial ward: it held ' + bossName.split(' ')[0] + ' at 1 HP,', 10, 158, '#9dc2e8');
           drawText(topCtx, 'then broke at round 4.', 10, 172, '#9dc2e8');
         } else if (ward.broke) {
           drawText(topCtx, 'Trial ward: it broke at round 4,', 10, 158, '#9dc2e8');
-          drawText(topCtx, 'leaving Maren open.', 10, 172, '#9dc2e8');
+          drawText(topCtx, 'leaving ' + bossName.split(' ')[0] + ' open.', 10, 172, '#9dc2e8');
         } else {
-          drawText(topCtx, 'Trial ward: it held Maren at 1 HP', 10, 158, '#9dc2e8');
+          drawText(topCtx, 'Trial ward: it held ' + bossName.split(' ')[0] + ' at 1 HP', 10, 158, '#9dc2e8');
           drawText(topCtx, 'through the early rounds.', 10, 172, '#9dc2e8');
         }
       }
@@ -4895,12 +4984,13 @@
         /* V47: the bounty line is 44 chars, 264px at 10px, wider
          * than the 236px the screen allows, so its final "r" was
          * cut at the right edge. Shrink it to fit, wording kept. */
-        drawText(bottomCtx, 'Bounty paid as you continue: ' + fmtCr(d.rewardCr) + ' Cr.', 10, 30, '#ffffff', fitBannerFont(bottomCtx, 'Bounty paid as you continue: ' + fmtCr(d.rewardCr) + ' Cr.', W - 20, 10, 8));
-        drawText(bottomCtx, 'The story continues from Trial Battle 1.', 10, 44, '#ffffff');
+        var bountyLine221 = trialMeta.n === 2 ? 'The steward schedule breaks for a day.' : 'Bounty paid as you continue: ' + fmtCr(d.rewardCr) + ' Cr.';
+        drawText(bottomCtx, bountyLine221, 10, 30, '#ffffff', fitBannerFont(bottomCtx, bountyLine221, W - 20, 10, 8));
+        drawText(bottomCtx, 'The story continues from Trial Battle ' + trialMeta.n + '.', 10, 44, '#ffffff');
         drawText(bottomCtx, 'Trial won in ' + d.rounds + ' rounds.', 10, 58, '#c8c8e8');
       } else {
-        drawText(bottomCtx, 'Press A to return to Saltquay.', 10, 30, '#ffffff');
-        drawText(bottomCtx, 'Face the guild door to try again.', 10, 44, '#ffffff');
+        drawText(bottomCtx, trialMeta.n === 2 ? 'Press A to leave Vexhall.' : 'Press A to return to Saltquay.', 10, 30, '#ffffff');
+        drawText(bottomCtx, trialMeta.n === 2 ? 'Face the Charter Dais to try again.' : 'Face the guild door to try again.', 10, 44, '#ffffff');
         drawText(bottomCtx, 'Your party fights the retry at full HP.', 10, 58, '#c8c8e8');
       }
       drawBottomHint(bottomCtx, 'A: continue');
@@ -8803,13 +8893,24 @@
       bottomCtx.fillStyle='#3a3a5a';bottomCtx.fillRect(W-8,24,3,140);
       bottomCtx.fillStyle='#e8c838';bottomCtx.fillRect(W-8,24+Math.round(126*jobsSel/Math.max(1,list.length-1)),3,14);
       if(list.length<10){
-        /* V219: fresh panel showed 3 rows over 87px of void. Fill
-         * with progress toward the next reveal, never hidden names. */
+        /* V219 fill, V221 tiered by row count: the pinned y=150
+         * line collided at 7-9 known jobs (Mastered overprinted
+         * More at 8, Next spilled over the panel border). Fill
+         * anchors to the 14px row grid and drops lines as space
+         * shortens; nothing draws at y>=164. Label names the
+         * Tier 2 unlock requirement, which is what the text is. */
         var masteredA=0;J.data.items.forEach(function(it){if(it.type==='A'&&(prog[it.skill]||0)>=it.ap)masteredA++;});
-        var infoY=24+list.length*14+14;
-        drawText(bottomCtx,'Mastered A skills: '+masteredA,10,infoY,'#c8c8e8','9px monospace');
-        drawText(bottomCtx,'Next reveal: '+jobsRequirement({tier:2}),10,infoY+16,'#8888aa','8px monospace');
-        drawText(bottomCtx,'More jobs reveal as A skills master.',10,150,'#8888aa','8px monospace');}
+        if(list.length<=6){
+          var infoY=24+list.length*14+14;
+          drawText(bottomCtx,'Mastered A skills: '+masteredA,10,infoY,'#c8c8e8','9px monospace');
+          drawText(bottomCtx,'Tier 2 unlock: '+jobsRequirement({tier:2}),10,infoY+16,'#8888aa','8px monospace');
+          drawText(bottomCtx,'More jobs reveal as A skills master.',10,150,'#8888aa','8px monospace');
+        }else if(list.length<=8){
+          drawText(bottomCtx,'Mastered A skills: '+masteredA,10,136,'#c8c8e8','9px monospace');
+          drawText(bottomCtx,'Tier 2 unlock: '+jobsRequirement({tier:2}),10,150,'#8888aa','8px monospace');
+        }else{
+          drawText(bottomCtx,'Mastered A skills: '+masteredA,10,150,'#c8c8e8','9px monospace');
+        }}
       drawBottomHint(bottomCtx,'A equip  START AP  X Bondkin  B back');
       /* V216: the textbox was never drawn on this screen, so equip
        * and locked messages were invisible while input waited. */
