@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v218';
+  var BUILD_ITERATION = 'v219';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -2122,6 +2122,142 @@
     ctx.fillStyle = 'rgba(232,200,56,0.35)';
     for (var i = 0; i < dots.length; i += 2) { ctx.fillRect(dots[i], dots[i + 1], 2, 2); }
     return false;
+  }
+  /* V219 VEXHALL DRESSING: the three Vexhall story scenes reused the
+   * Saltquay guild hall art (banners and all) while their text says
+   * sealed black stone, no banners, bells on schedule, Aldous on the
+   * Charter Dais. Procedural overlay in the v218 token palette: cold
+   * wash, black pillars, schedule board with bells, dais steps,
+   * Bronzeguard silhouettes, and a large Aldous bust holding a
+   * charter scroll big enough to read as a calendar with a red seal.
+   * Aftermath drops bust and guards for the fallen charter and empty
+   * clerk desks. vexhall_ledger is the guild hall and stays plain. */
+  function drawVexhallDressing(ctx, sceneId, t) {
+    if (sceneId !== 'vexhall_arrival' && sceneId !== 'vexhall_trial' &&
+        sceneId !== 'vexhall_aftermath') { return false; }
+    var aftermath = sceneId === 'vexhall_aftermath';
+    var trial = sceneId === 'vexhall_trial';
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 40, W, H - 40); ctx.clip();
+    ctx.fillStyle = 'rgba(8,10,18,0.52)'; ctx.fillRect(0, 40, W, H - 40);
+    /* plain black wall panels where the guild banners hang: the
+     * arrival text says no banners in Vexhall */
+    ctx.fillStyle = '#141821'; ctx.fillRect(108, 58, 44, 70); ctx.fillRect(186, 58, 44, 70);
+    ctx.strokeStyle = '#2b2f3a'; ctx.lineWidth = 1;
+    ctx.strokeRect(108.5, 58.5, 43, 69); ctx.strokeRect(186.5, 58.5, 43, 69);
+    function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
+    function poly(pts, c) {
+      ctx.fillStyle = c; ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1]);
+      for (var i = 2; i < pts.length; i += 2) { ctx.lineTo(pts[i], pts[i + 1]); }
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#14100c'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    function circ(x, y, r, c) {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    /* black stone pillars, slit windows, no banners */
+    [0, 230].forEach(function (px) {
+      rect(px, 40, 26, 152, '#171a22');
+      rect(px === 0 ? 24 : 230, 40, 2, 152, '#2b2f3a');
+      rect(px, 40, 26, 12, '#20242e'); rect(px, 176, 26, 16, '#20242e');
+      rect(px + 7, 66, 3, 12, 'rgba(255,214,120,0.55)');
+      rect(px + 16, 66, 3, 12, 'rgba(255,214,120,0.35)');
+      rect(px + 7, 104, 3, 12, 'rgba(255,214,120,0.35)');
+      rect(px + 16, 104, 3, 12, 'rgba(255,214,120,0.55)');
+    });
+    /* schedule board with calendar grid, red pins, bronze bells */
+    rect(34, 54, 72, 66, '#20242e');
+    ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 1; ctx.strokeRect(34.5, 54.5, 71, 65);
+    ctx.strokeStyle = 'rgba(217,164,65,0.35)';
+    ctx.beginPath();
+    for (var gx = 46; gx < 106; gx += 12) { ctx.moveTo(gx + 0.5, 56); ctx.lineTo(gx + 0.5, 118); }
+    for (var gy = 65; gy < 120; gy += 11) { ctx.moveTo(36, gy + 0.5); ctx.lineTo(104, gy + 0.5); }
+    ctx.stroke();
+    var pins = aftermath ? [[44, 62], [70, 84], [96, 60], [58, 108], [90, 102]]
+                         : [[46, 65], [70, 76], [94, 65], [58, 98], [82, 109]];
+    pins.forEach(function (p) { circ(p[0], p[1], 2, '#c0392b'); });
+    [52, 88].forEach(function (bx) {
+      ctx.fillStyle = '#a66a33'; ctx.beginPath();
+      ctx.arc(bx, 50, 6, Math.PI, 0); ctx.fill();
+      rect(bx - 7, 50, 14, 3, '#c98a3f'); circ(bx, 55, 2, '#7a2e22');
+    });
+    /* Charter Dais steps */
+    rect(70, 158, 116, 10, '#262a34'); rect(58, 168, 140, 12, '#20242e');
+    rect(46, 180, 164, 12, '#1a1e27');
+    rect(70, 158, 116, 1, '#3a4050'); rect(58, 168, 140, 1, '#3a4050');
+    rect(58, 174, 140, 1, 'rgba(217,164,65,0.6)');
+    if (!aftermath) {
+      /* Bronzeguard silhouettes flanking the dais */
+      [44, 212].forEach(function (cx) {
+        var outer = cx < 128 ? cx - 13 : cx + 13;
+        rect(outer, 96, 2, 72, '#8a6a2f'); poly([outer - 2, 96, outer + 4, 96, outer + 1, 86], '#c8c8d8');
+        ctx.fillStyle = '#8a5a2e'; ctx.beginPath();
+        ctx.arc(cx, 112, 9, Math.PI, 0); ctx.fill();
+        rect(cx - 7, 100, 14, 3, '#7a2e22'); rect(cx - 10, 112, 20, 3, '#a66a33');
+        rect(cx - 6, 115, 12, 8, '#2e2119');
+        poly([cx - 11, 124, cx + 11, 124, cx + 9, 152, cx, 164, cx - 9, 152], '#a66a33');
+        circ(cx, 138, 3, '#e8c838');
+        rect(cx - 8, 164, 6, 6, '#20242e'); rect(cx + 2, 164, 6, 6, '#20242e');
+      });
+      /* Aldous bust: collar horns, robe, stole, circlet, stern face */
+      poly([140, 118, 134, 58, 152, 84, 152, 118], '#1d1611');
+      poly([196, 118, 202, 58, 184, 84, 184, 118], '#1d1611');
+      ctx.strokeStyle = '#b3312a'; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(141, 116); ctx.lineTo(136, 62); ctx.moveTo(195, 116); ctx.lineTo(200, 62); ctx.stroke();
+      poly([140, 116, 196, 116, 206, 174, 130, 174], '#2e2119');
+      ctx.strokeStyle = '#6a5138'; ctx.beginPath();
+      ctx.moveTo(141, 118); ctx.lineTo(132, 172); ctx.stroke();
+      rect(156, 118, 6, 50, '#b3312a'); rect(174, 118, 6, 50, '#b3312a');
+      rect(167, 118, 2, 50, '#d9a441');
+      circ(168, 92, 24, '#e8c39a');
+      ctx.strokeStyle = '#14100c'; ctx.beginPath(); ctx.arc(168, 92, 24, 0, Math.PI * 2); ctx.stroke();
+      ctx.save(); ctx.beginPath(); ctx.arc(168, 92, 24, 0, Math.PI * 2); ctx.clip();
+      rect(144, 66, 48, 16, '#4a3421'); ctx.restore();
+      if (trial) {
+        ctx.globalAlpha = 0.22 + 0.13 * Math.sin((t || 0) / 300);
+        circ(168, 83, 11, '#ff6a5a'); ctx.globalAlpha = 1;
+      }
+      rect(144, 80, 48, 6, '#d9a441'); rect(165, 80, 6, 6, '#ff6a5a');
+      ctx.strokeStyle = '#14100c'; ctx.strokeRect(165.5, 80.5, 5, 5);
+      ctx.strokeStyle = '#4a3421'; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(152, 94); ctx.lineTo(162, 97); ctx.moveTo(184, 94); ctx.lineTo(174, 97); ctx.stroke();
+      ctx.lineWidth = 1;
+      rect(156, 99, 4, 5, '#202020'); rect(176, 99, 4, 5, '#202020');
+      rect(163, 110, 10, 2, '#7a4a3a');
+      /* charter scroll, calendar grid and wax seal readable at 1x */
+      var sy = trial ? 110 : 124;
+      rect(112, sy - 4, 54, 6, '#d9a441'); rect(112, sy + 44, 54, 6, '#d9a441');
+      rect(116, sy, 46, 44, '#f2e2b8');
+      ctx.strokeStyle = '#8a6a2f'; ctx.strokeRect(116.5, sy + 0.5, 45, 43);
+      rect(120, sy + 4, 38, 3, '#6a543a');
+      ctx.strokeStyle = 'rgba(106,84,58,0.55)'; ctx.beginPath();
+      for (var cx2 = 127; cx2 < 162; cx2 += 11) { ctx.moveTo(cx2 + 0.5, sy + 10); ctx.lineTo(cx2 + 0.5, sy + 42); }
+      for (var cy2 = sy + 19; cy2 < sy + 44; cy2 += 9) { ctx.moveTo(118, cy2 + 0.5); ctx.lineTo(160, cy2 + 0.5); }
+      ctx.stroke();
+      rect(128, sy + 20, 10, 8, 'rgba(179,49,42,0.35)');
+      rect(139, sy + 29, 10, 8, 'rgba(179,49,42,0.35)');
+      circ(150, sy + 32, 7, '#c0392b');
+      ctx.strokeStyle = '#7a2e22'; ctx.beginPath(); ctx.arc(150, sy + 32, 4, 0, Math.PI * 2); ctx.stroke();
+      circ(150, sy + 32, 1.5, '#e8c838');
+      circ(164, sy + 22, 6, '#e8c39a');
+    } else {
+      /* aftermath: fallen charter, cracked seal, empty clerk desks */
+      [40, 172].forEach(function (dx) {
+        rect(dx, 140, 44, 6, '#2a2119');
+        rect(dx + 3, 146, 4, 14, '#1d1611'); rect(dx + 37, 146, 4, 14, '#1d1611');
+        rect(dx + 8, 134, 16, 6, '#e8d9ae');
+      });
+      poly([96, 166, 158, 160, 166, 176, 104, 182], '#e8d9ae');
+      ctx.strokeStyle = 'rgba(106,84,58,0.55)'; ctx.beginPath();
+      ctx.moveTo(112, 164); ctx.lineTo(118, 180); ctx.moveTo(130, 162); ctx.lineTo(136, 178);
+      ctx.moveTo(100, 172); ctx.lineTo(162, 167); ctx.stroke();
+      circ(146, 170, 6, '#c0392b');
+      ctx.strokeStyle = '#14100c'; ctx.beginPath();
+      ctx.moveTo(141, 165); ctx.lineTo(146, 170); ctx.lineTo(151, 176); ctx.stroke();
+    }
+    ctx.restore();
+    return true;
   }
   function drawVideoOrPanningFullscreen(ctx, videoPath, pngPath, t) {
     if (videoPath) {
@@ -5470,6 +5606,7 @@
            * top canvas, cover fit, with the same thin title strip
            * the video branch draws over it. */
           drawVideoOrPanningFullscreen(topCtx, null, scene.background, t);
+          drawVexhallDressing(topCtx, scene.id, t); /* V219 */
           var insetStripH = 8 + titleLines.length * stagingTitleStep + (stagingLocLines.length * 11) + 4;
           topCtx.fillStyle = 'rgba(10,10,30,0.65)';
           topCtx.fillRect(0, 0, W, insetStripH);
@@ -8618,6 +8755,16 @@
       var sel=list[jobsSel];var its=J.itemsForJob(sel.name);
       var prog=(m&&m.skillProgress)||{};
       function trunc(s,n){s=String(s||'');return s.length>n?s.slice(0,n-1)+'.':s;}
+      /* V219: shrink-to-fit by measured width so long skill and item
+       * names read whole instead of char-count truncation. Skill
+       * parentheticals (the job name repeated) drop for display. */
+      function fitDraw(ctx,s,x,y,color,maxW,px,bold){
+        s=String(s||'').replace(/\s*\([^)]*\)\s*$/,'');
+        var size=px;
+        ctx.font=(bold?'bold ':'')+size+'px monospace';
+        while(size>6&&ctx.measureText(s).width>maxW){size--;ctx.font=(bold?'bold ':'')+size+'px monospace';}
+        while(s.length>1&&ctx.measureText(s).width>maxW){s=s.slice(0,-2)+'.';}
+        drawText(ctx,s,x,y,color,(bold?'bold ':'')+size+'px monospace');}
       topCtx.fillStyle='#0b0b20';topCtx.fillRect(6,44,W-12,142);
       topCtx.strokeStyle='#e8c838';topCtx.lineWidth=1;topCtx.strokeRect(6.5,44.5,W-13,141);
       drawText(topCtx,trunc(sel.name,20),12,50,'#e8c838','bold 13px monospace');
@@ -8635,23 +8782,35 @@
         topCtx.fillStyle=done?'#e6d9a8':'#f2e8c8';topCtx.fillRect(10,y,W-20,14);
         topCtx.fillStyle=worn?'#3f7a5a':'#8a6d1f';topCtx.fillRect(10,y,14,14);
         drawText(topCtx,it.slot.charAt(0),14,y+3,'#ffffff','bold 8px monospace');
-        drawText(topCtx,trunc(it.name,17),27,y+3,'#20242a','bold 8px monospace');
-        drawText(topCtx,trunc(it.skill,13),112,y+3,'#5d6d7e','8px monospace');
+        fitDraw(topCtx,it.name,27,y+3,'#20242a',82,8,true);
+        fitDraw(topCtx,it.skill,112,y+3,'#5d6d7e',60,8,false);
         topCtx.fillStyle='#cbbd93';topCtx.fillRect(174,y+4,28,6);
         topCtx.fillStyle=done?'#d9a441':'#3f7a5a';topCtx.fillRect(176,y+4,Math.round(28*cur/it.ap),6);
         drawText(topCtx,(done?'*':'')+cur+'/'+it.ap,205,y+3,'#20242a','8px monospace');});
       bottomCtx.fillStyle='#0b0b20';bottomCtx.fillRect(4,4,W-16,164);
       bottomCtx.strokeStyle='#d9a441';bottomCtx.lineWidth=1;bottomCtx.strokeRect(4.5,4.5,W-17,163);
-      drawText(bottomCtx,m?(m.name+' '+(m.bloodline||'')+' job: '+(m.jobId||'none')+' title: '+(m.equippedTitle||'none')):'No Bondkin yet',10,8,'#ffe98a','9px monospace');
+      /* V219: no "Elf Elf" dup when name equals bloodline, cap width. */
+      drawText(bottomCtx,m?trunc(m.name+((m.bloodline&&m.bloodline!==m.name)?' '+m.bloodline:'')+' job: '+(m.jobId||'none')+' title: '+(m.equippedTitle||'none'),43):'No Bondkin yet',10,8,'#ffe98a','9px monospace');
       for(var i=0;i<10;i++){var job=list[start+i];if(!job)break;var un=m&&J.unlocked(m,job);
         var isSel=(start+i)===jobsSel;var y2=24+i*14;
         if(isSel){bottomCtx.fillStyle='#e8c838';bottomCtx.fillRect(6,y2-2,W-22,13);}
         drawText(bottomCtx,(isSel?'> ':'  ')+trunc(job.name,21)+(m&&m.jobId===job.name?' *':''),10,y2,isSel?'#20242a':(un?'#ffffff':'#777799'),'10px monospace');
-        drawText(bottomCtx,'T'+job.tier+(job.exclusive?' EX':'')+(un?'':' locked'),W-68,y2,isSel?'#20242a':(un?'#c8c8e8':'#777799'),'9px monospace');}
+        /* V219: right-align the tier tag so "T3 EX locked" stays
+         * inside the panel instead of running under the scrollbar. */
+        var tag='T'+job.tier+(job.exclusive?' EX':'')+(un?'':' locked');
+        bottomCtx.font='9px monospace';
+        drawText(bottomCtx,tag,W-14-bottomCtx.measureText(tag).width,y2,isSel?'#20242a':(un?'#c8c8e8':'#777799'),'9px monospace');}
       bottomCtx.fillStyle='#3a3a5a';bottomCtx.fillRect(W-8,24,3,140);
       bottomCtx.fillStyle='#e8c838';bottomCtx.fillRect(W-8,24+Math.round(126*jobsSel/Math.max(1,list.length-1)),3,14);
-      if(list.length<10)drawText(bottomCtx,'More jobs reveal as A skills master.',10,150,'#8888aa','8px monospace');
-      drawBottomHint(bottomCtx,'A equip  Space AP  X Bondkin  B back');
+      if(list.length<10){
+        /* V219: fresh panel showed 3 rows over 87px of void. Fill
+         * with progress toward the next reveal, never hidden names. */
+        var masteredA=0;J.data.items.forEach(function(it){if(it.type==='A'&&(prog[it.skill]||0)>=it.ap)masteredA++;});
+        var infoY=24+list.length*14+14;
+        drawText(bottomCtx,'Mastered A skills: '+masteredA,10,infoY,'#c8c8e8','9px monospace');
+        drawText(bottomCtx,'Next reveal: '+jobsRequirement({tier:2}),10,infoY+16,'#8888aa','8px monospace');
+        drawText(bottomCtx,'More jobs reveal as A skills master.',10,150,'#8888aa','8px monospace');}
+      drawBottomHint(bottomCtx,'A equip  START AP  X Bondkin  B back');
       /* V216: the textbox was never drawn on this screen, so equip
        * and locked messages were invisible while input waited. */
       drawTextBox(bottomCtx);}

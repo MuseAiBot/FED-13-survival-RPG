@@ -3192,7 +3192,35 @@
       var d = manhattan(unit.x, unit.y, p.x, p.y);
       if (d < best) { best = d; nearest = p; }
     });
-    if (unit.mp >= COST_BASIC && best <= 3 && best > 1 && unit.spells.indexOf('Fire') >= 0) {
+    /* V219 ALDOUS CURE: runEnemyTurn never read the Cure spell
+     * Aldous carries, so it was dead code in 6 played attempts.
+     * One priority Cure per battle per caster, Trial 2 only so
+     * Trial 1 stays byte-for-byte the verified fight: range 3,
+     * power 16 (player Cure numbers), ally at half HP or below
+     * with 10+ missing, lowest HP fraction first. Ward guard is
+     * load bearing: no self-heal from round 4 on, or Cure would
+     * undo the scripted ward break that sets Aldous to 1 HP. */
+    var cureTarget = null;
+    if (b.cfg && b.cfg.trialNumber === 2 && !unit._cureCast &&
+        unit.mp >= COST_BASIC && unit.spells.indexOf('Cure') >= 0) {
+      aliveUnits(b, 'enemy').forEach(function (ally) {
+        if (manhattan(unit.x, unit.y, ally.x, ally.y) > 3) { return; }
+        if (ally.hp > ally.maxHp / 2 || ally.maxHp - ally.hp < 10) { return; }
+        if (ally === unit && b.round >= 4) { return; }
+        if (!cureTarget || ally.hp / ally.maxHp < cureTarget.hp / cureTarget.maxHp) { cureTarget = ally; }
+      });
+    }
+    if (cureTarget) {
+      unit._cureCast = true;
+      unit.mp -= COST_BASIC;
+      faceToward(unit, cureTarget.x, cureTarget.y);
+      unit.pose = POSE.CAST;
+      await sleepScaled(b, 300);
+      log(b, unit.name + ' casts Cure.');
+      healUnit(b, unit, cureTarget, 16, 'fx_cure');
+      unit.pose = POSE.IDLE;
+      await sleepScaled(b, 600);
+    } else if (unit.mp >= COST_BASIC && best <= 3 && best > 1 && unit.spells.indexOf('Fire') >= 0) {
       unit.mp -= COST_BASIC;
       unit.pose = POSE.CAST;
       await sleepScaled(b, 300);
@@ -6774,6 +6802,9 @@
     await showDialogue(b, [
       (b.cfg && b.cfg.trialNumber===2) ? { speaker: 'Aldous Vex', text: 'You are not on the schedule. The Bronzeguard will correct the calendar.' } : { speaker: 'Maren Saltwright', text: 'One year ago I broke your defense line without trying. Today you come back with a Wildlife and a Bondkin at your side.' },
       { speaker: 'You', text: 'This time I am not the last one standing alone.' },
+      /* V219 DRAFT hint: Trial 2 only wins by kiting in play, and
+       * nothing in game said so. Shown every attempt, pre-deploy. */
+      (b.cfg && b.cfg.trialNumber===2) ? { speaker: 'You', text: 'Do not trade blows in the middle. Draw one Bronzeguard out, hit its side or back, then step away before Aldous answers.' } : { speaker: 'You', text: 'Side and back hits land harder. Keep moving.' },
       (b.cfg && b.cfg.trialNumber===2) ? { speaker: 'Aldous Vex', text: 'Trial Battle 2. Break my formation, and the schedule breaks with me.' } : { speaker: 'Maren Saltwright', text: 'Then show me. Trial Battle 1. Beat me, and the harbor Hollow pen breaks with me.' }
     ]);
     log(b, (b.cfg&&b.cfg.trialNumber===2)?'Trial Battle 2. Aldous Vex and the Bronzeguard hold formation.':'Trial Battle 1. Maren Saltwright stands alone.');
@@ -6869,6 +6900,9 @@
     }
     await showDialogue(b, [
       { speaker: 'You', text: 'This time I am not the last one standing alone.' },
+      /* V219 DRAFT hint: Trial 2 only wins by kiting in play, and
+       * nothing in game said so. Shown every attempt, pre-deploy. */
+      (b.cfg && b.cfg.trialNumber===2) ? { speaker: 'You', text: 'Do not trade blows in the middle. Draw one Bronzeguard out, hit its side or back, then step away before Aldous answers.' } : { speaker: 'You', text: 'Side and back hits land harder. Keep moving.' },
       (b.cfg && b.cfg.trialNumber===2) ? { speaker: 'Aldous Vex', text: 'Trial Battle 2. Break my formation, and the schedule breaks with me.' } : { speaker: 'Maren Saltwright', text: 'Then show me. Trial Battle 1. Beat me, and the harbor Hollow pen breaks with me.' }
     ]);
     /* Camera punch and shake on the challenge line. */

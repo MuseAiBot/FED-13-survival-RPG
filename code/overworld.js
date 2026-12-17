@@ -2652,6 +2652,7 @@
     realmAnim: null, // V118: { from, to, t0, dur, path } walker travel, null when standing
     realmPath: [], // V118: queued node ids for a tap-to-walk route
     realmEngage: null, // V118: { roamer, prevNode, sel } rival clan engagement box, null when none
+    realmGrace: null, // V219: { node, untilDay } no roamer may enter node through untilDay (set on Leave)
     realmInfo: '', // V118: one-line place description at the panel foot
     realmDest: null, // V173: { target, total, left } route days preview, transient, never saved
     realmNotice: '', // V173: per-day clan event notice line, transient, never saved
@@ -3534,6 +3535,7 @@
       realmDay: state.realmDay || 1,
       realmNode: state.realmNode || null,
       realmRoamers: state.realmRoamers || [],
+      realmGrace: state.realmGrace || null,
       roadWalkDone: state.roadWalkDone,
       saltquayArrived: state.saltquayArrived,
       boardSighted: state.boardSighted,
@@ -12836,12 +12838,27 @@
     state.realmAnim = null;
     realmArrive(anim.to, anim.from);
   }
+  /* V219 ENGAGE-LOOP FIX: after a Leave, the node just left is
+   * grace-barred to every roamer for the one immediate retry
+   * arrival. Without it, a camper boxed in by the other roamer
+   * (Ash hollowmoot, Ember reedbridge, player cragfall) had
+   * Dreamrest as its only legal move on retry and bumped the
+   * player back into the engagement box forever, 12 attempts
+   * in the Dec 16 play hour. Node-wide, not roamer-only, so the
+   * other clan cannot bump instead. realmArrive increments the
+   * day before roamers move, so untilDay = leave day + 1 covers
+   * exactly the retry, then expires. */
+  function realmGraceActive(node) {
+    var g = state.realmGrace;
+    return !!(g && g.node === node && (state.realmDay || 1) <= g.untilDay);
+  }
   function realmMoveRoamers() {
     var roamers = state.realmRoamers || [];
     state.realmMoved = [];
     for (var i = 0; i < roamers.length; i++) {
       var r = roamers[i];
       var opts = realmNeighbors(r.node).filter(function (id) {
+        if (realmGraceActive(id)) return false; /* V219 grace after Leave */
         for (var j = 0; j < roamers.length; j++) {
           if (j !== i && roamers[j].node === id) return false;
         }
@@ -12869,7 +12886,7 @@
     var roamers = state.realmRoamers || [];
     var i;
     for (i = 0; i < roamers.length; i++) {
-      if (roamers[i].node === to) {
+      if (roamers[i].node === to && !realmGraceActive(to)) {
         state.realmPath = [];
         state.realmDest = null;
         state.realmNotice = 'DAY ' + state.realmDay + ': ' + roamers[i].name + ' blocks ' + REALM_NODES[to].name + '!';
@@ -12960,6 +12977,7 @@
     if (eng && eng.prevNode && REALM_NODES[eng.prevNode]) { state.realmNode = eng.prevNode; }
     if (eng && eng.roamer) {
       var roamerFrom = eng.roamer.node;
+      state.realmGrace = { node: roamerFrom, untilDay: (state.realmDay || 1) + 1 };
       realmMoveOneRoamer(eng.roamer);
       /* V174: the red blocks notice is stale the moment the
        * player leaves and the clan steps aside. Replace it
@@ -16299,10 +16317,10 @@
         ctx.save();
         ctx.translate(p.x, p.y + 1);
         ctx.scale(1.18, 1.18); /* V217 pictogram tighter in ring, FFTA pinned icon */
-        ctx.globalAlpha = 0.82; /* V204 ghost silhouette legible at 1x, wash disc carries the unvisited read */
+        ctx.globalAlpha = 0.45; /* V219 unvisited reads unvisited: 0.82 ghost read as visited in play (Cragfall ring) */
         drawRealmIcon(ctx, n.type, 0, -1, id);
         ctx.restore();
-        ctx.globalAlpha = 0.5;
+        ctx.globalAlpha = 0.35; /* V219 half ring fainter, label ink kept */
         ctx.strokeStyle = ring;
         ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke();
@@ -18746,6 +18764,8 @@
           state.realmRoamers = Array.isArray(save.realmRoamers)
             ? save.realmRoamers.filter(function (r) { return r && REALM_NODES[r.node]; })
             : [];
+          state.realmGrace = (save.realmGrace && REALM_NODES[save.realmGrace.node] &&
+            typeof save.realmGrace.untilDay === 'number') ? save.realmGrace : null;
           state.roadWalkDone = !!save.roadWalkDone;
           state.saltquayArrived = !!save.saltquayArrived;
           state.boardSighted = !!save.boardSighted;
@@ -18946,6 +18966,7 @@
       state.realmDay = 1;
       state.realmNode = null;
       state.realmRoamers = [];
+      state.realmGrace = null;
       state.realmAnim = null;
       state.realmPath = [];
       state.realmEngage = null;
