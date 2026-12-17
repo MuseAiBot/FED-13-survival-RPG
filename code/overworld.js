@@ -13627,7 +13627,7 @@
     ctx.fillStyle = 'rgba(74,44,20,0.9)';
     ctx.beginPath(); ctx.arc(pcx, pcy, 1.2, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(nx + ldx / llen * 8.6, ny + ldy / llen * 8.6, 1.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(60,40,15,0.32)';
+    ctx.fillStyle = 'rgba(60,40,15,0.16)'; /* V223 plaque shadow lighter, chart tag not slab */
     ctx.fillRect(bx0 + 1, ly + 0.5, tw + 1, 10); /* V193 tighter plaque height */
     /* V165 LABELS: parchment gradient plaque with a pale top
      * bevel line and a dark bottom line inside the ink edge,
@@ -13643,14 +13643,14 @@
      * Geometry, gap and 9px font unchanged. */
     var nightTag = (typeof realmPhase === 'function' && realmPhase() === 'NIGHT');
     var pg = ctx.createLinearGradient(bx0, ly - 0.5, bx0, ly + 9.5);
-    pg.addColorStop(0, nightTag ? 'rgba(196,178,150,0.92)' : 'rgba(248,236,200,0.94)');
-    pg.addColorStop(1, nightTag ? 'rgba(158,138,108,0.92)' : 'rgba(228,202,148,0.94)');
+    pg.addColorStop(0, nightTag ? 'rgba(196,178,150,0.92)' : 'rgba(248,236,200,0.78)'); /* V223 plaque fill lighter */
+    pg.addColorStop(1, nightTag ? 'rgba(158,138,108,0.92)' : 'rgba(228,202,148,0.78)'); /* V223 */
     ctx.fillStyle = pg;
     ctx.beginPath();
     ctx.moveTo(bx0 + 2, ly - 0.5); ctx.lineTo(bx0 + tw - 1, ly - 0.5); ctx.lineTo(bx0 + tw + 1, ly + 1.5);
     ctx.lineTo(bx0 + tw + 1, ly + 7.5); ctx.lineTo(bx0 + tw - 1, ly + 9.5); ctx.lineTo(bx0 + 2, ly + 9.5);
     ctx.lineTo(bx0, ly + 7.5); ctx.lineTo(bx0, ly + 1.5); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(100,70,30,0.78)';
+    ctx.strokeStyle = 'rgba(100,70,30,0.45)'; /* V223 plaque edge lighter */
     ctx.lineWidth = 1; ctx.stroke();
     /* V200 type pin tick moved below bevels, was covered. */
     /* V172 LABELS: the walker node's plaque gets a gold fill
@@ -13670,9 +13670,9 @@
       ctx.lineWidth = 1.6;
       ctx.stroke();
     }
-    ctx.fillStyle = 'rgba(255,250,230,0.75)';
+    ctx.fillStyle = 'rgba(255,250,230,0.40)'; /* V223 plaque bevel lighter */
     ctx.fillRect(bx0 + 1, ly - 0.3, tw - 1, 0.8); /* V193 bevel inside tighter plaque */
-    ctx.fillStyle = 'rgba(122,90,42,0.55)';
+    ctx.fillStyle = 'rgba(122,90,42,0.30)'; /* V223 plaque bevel lighter */
     ctx.fillRect(bx0 + 1, ly + 8.6, tw, 0.8);
     ctx.fillStyle = color; /* V200 type pin tick last, visible */
     ctx.fillRect(side === 'left' ? bx0 + tw - 1 : bx0 + 1, ly + 8.4, 2, 1.2);
@@ -14060,8 +14060,16 @@
       ctx.beginPath();
       ctx.moveTo(PX + 10, PY + 26);
       ctx.quadraticCurveTo(PX + 60, PY + 12, PX + 120, PY + 16);
-      ctx.quadraticCurveTo(PX + 180, PY + 10, PX + 240, PY + 18);
-      ctx.quadraticCurveTo(PX + 250, PY + 60, PX + 246, PY + 110);
+      ctx.quadraticCurveTo(PX + 180, PY + 10, PX + 222, PY + 14);
+      /* V223 COAST: NE bay cut into the corner between the north
+       * headland and the east coast, tip (234,30), FFTA bays on
+       * every side instead of a rounded rectangle corner. Tip is
+       * 15px east of the Dreamrest ring and 27px north of the
+       * Hollowmoot ring; east coast keeps x246. Snowfield paint
+       * is land-clipped below so no wash sits on bay water. */
+      ctx.quadraticCurveTo(PX + 238, PY + 16, PX + 234, PY + 30);
+      ctx.quadraticCurveTo(PX + 246, PY + 44, PX + 246, PY + 72);
+      ctx.quadraticCurveTo(PX + 248, PY + 92, PX + 246, PY + 110);
       /* V169 COAST (audit part01 #9): shallow bays break the
        * smooth rounded rectangle, a south-east bay below the
        * east ridge and a west bay between Barleyford and the
@@ -14086,8 +14094,15 @@
       ctx.quadraticCurveTo(PX + 34, PY + 168, PX + 30, PY + 156);
       ctx.quadraticCurveTo(PX + 20, PY + 146, PX + 10, PY + 138);
       ctx.quadraticCurveTo(PX + 9, PY + 128, PX + 16, PY + 118);
-      ctx.quadraticCurveTo(PX + 9, PY + 110, PX + 7, PY + 96);
-      ctx.quadraticCurveTo(PX + 10, PY + 70, PX + 6, PY + 50);
+      /* V223 COAST: west bay north of Barleyford between two
+       * headlands, mouth y58-94, tip (22,76). Clears the
+       * Barleyford ring (top y95), the Gatehollow-Barleyford
+       * route (x31-34 at bay height) and the compass (bottom
+       * y53). Detail paint is bay-guarded in detailClear. */
+      ctx.quadraticCurveTo(PX + 9, PY + 110, PX + 8, PY + 94);
+      ctx.quadraticCurveTo(PX + 24, PY + 88, PX + 22, PY + 76);
+      ctx.quadraticCurveTo(PX + 24, PY + 64, PX + 7, PY + 58);
+      ctx.quadraticCurveTo(PX + 6, PY + 42, PX + 10, PY + 26);
       ctx.closePath();
     }
     /* V158 SEA DEPTH: pale shallows bands hugging the coast,
@@ -14329,6 +14344,8 @@
       /* Coast guard: a blob whose ellipse leaves the land hangs
        * tan paint on blue sea. Skip it. */
       if (bx + br > 246 || bx - br < 8 || by + br * 0.6 > 180 || by - br * 0.6 < 12) continue;
+      if (bx - br < 24 && by > 54 && by < 96) continue; /* V223 west bay */
+      if (bx + br > 224 && by - br * 0.6 < 44) continue; /* V223 NE bay */
       ctx.fillStyle = (bi % 2) ? 'rgba(201,177,131,0.5)' : 'rgba(226,203,150,0.5)';
       ctx.beginPath(); ctx.ellipse(PX + bx, PY + by, br, br * 0.6, 0, 0, Math.PI * 2); ctx.fill();
     }
@@ -14340,6 +14357,10 @@
      * under a label plaque. */
     function detailClear(x, y) {
       var ok = true;
+      /* V223 bay guards: unclipped detail never paints on the
+       * new west bay (x<24, y54-96) or NE bay (x>224, y<44). */
+      if (x < 24 && y > 54 && y < 96) ok = false;
+      if (x > 224 && y < 44) ok = false;
       Object.keys(REALM_NODES).forEach(function (id) {
         var lb = labelBox(id);
         if (x >= lb[0] - 3 && x <= lb[2] + 3 && y >= lb[1] - 3 && y <= lb[3] + 3) ok = false;
@@ -14436,10 +14457,14 @@
      * shade edge now sits under the sparkles, north-east only,
      * painted with the terrain before roads, icons and labels,
      * so the plaque, node and river paint over it untouched. */
+    ctx.save(); /* V223 snowfield clipped to land, NE bay water stays sea */
+    landPath();
+    ctx.clip();
     ctx.fillStyle = 'rgba(232,242,250,0.55)';
     ctx.beginPath(); ctx.ellipse(PX + 212, PY + 38, 34, 17, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(214,232,246,0.45)';
     ctx.beginPath(); ctx.ellipse(PX + 226, PY + 56, 22, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = 'rgba(255,255,255,0.75)';
     ctx.lineWidth = 1.2;
     [[196, 30, 9], [232, 34, 8], [204, 58, 8], [238, 58, 7]].forEach(function (dr) {
@@ -15163,6 +15188,98 @@
     ctx.lineDashOffset = 0;
     ctx.lineCap = 'butt';
     ctx.lineJoin = 'miter';
+    /* Red-brown roads under the icons, the travel graph. */
+    function nodeXY(id) { return { x: PX + REALM_NODES[id].x, y: PY + REALM_NODES[id].y }; }
+    /* V157 ROADS: FFTA red route lines on the same straight
+     * geometry. A thin pale parchment casing under a red-brown
+     * route line, round caps and joins. The thick tan chart
+     * bars are gone, so roads stop dominating the terrain and
+     * never swallow labels. */
+    /* V161 ROADS: routes bow gently like hand-drawn FFTA chart
+     * roads instead of ruler-straight lines. Each edge paints
+     * as one quadratic curve whose control point sits off the
+     * midpoint by a subtle deterministic bow (10 percent of
+     * the edge length, clamped 3 to 9px, so the painted road
+     * deviates at most about 4px). The sign per edge is fixed
+     * in the table below, chosen so every curve bows away
+     * from the nearest label plaque. Endpoints stay exactly
+     * at the node rings; REALM_EDGES, node positions, hit
+     * areas, navigation and walker travel are unchanged,
+     * paint geometry only. */
+    var ROAD_BOW = [-1, 1, 1, -1, -1, 1, 1, 1, 1, 1, -1];
+    var ei;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (ei = 0; ei < REALM_EDGES.length; ei++) {
+      var a = nodeXY(REALM_EDGES[ei][0]), b = nodeXY(REALM_EDGES[ei][1]);
+      var rdx = b.x - a.x, rdy = b.y - a.y;
+      var rlen = Math.sqrt(rdx * rdx + rdy * rdy);
+      var bow = Math.max(3, Math.min(9, rlen * 0.10)) * (ROAD_BOW[ei] || 1);
+      var rcx = (a.x + b.x) / 2 - rdy / rlen * bow;
+      var rcy = (a.y + b.y) / 2 + rdx / rlen * bow;
+      /* V176 ROADS: dirt track bed under the FFTA red route,
+       * wide tan wash, pale casing, thinner bright red core,
+       * so routes sit in the land instead of floating over it.
+       * Same bow geometry, endpoints and hit areas. */
+      ctx.strokeStyle = 'rgba(186,146,88,0.18)'; /* V195 slim FFTA red route */
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(246,236,204,0.30)'; /* V217 casing down */
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
+      ctx.strokeStyle = '#c8321e'; /* V217 brighter FFTA red route */
+      ctx.lineWidth = 1.9;
+      /* V210 ROUTES: FFTA dashed segments on routes touching an
+       * unvisited node, solid red once both ends are known, so
+       * known country reads at a glance like the ghost rings.
+       * Bed and casing stay solid, geometry untouched. */
+      var routeKnown210 = ((state.visitedMaps || {})[REALM_EDGES[ei][0]] || state.realmNode === REALM_EDGES[ei][0]) &&
+        ((state.visitedMaps || {})[REALM_EDGES[ei][1]] || state.realmNode === REALM_EDGES[ei][1]);
+      ctx.setLineDash(routeKnown210 ? [] : [5, 3]); /* V217 unknown dash longer */
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
+      ctx.setLineDash([]);
+      /* V159 ROADS, V161 curve: FFTA route waypoint dots,
+       * cream beads with a dark rim every 16px, kept clear of
+       * both node rings, now sampled on the bowed curve so
+       * the beads sit on the painted road. */
+      for (var rd2 = 20; routeKnown210 && rd2 < rlen - 12; rd2 += 20) /* V217 beads sparser */ { /* V210 no beads on dashed unknown routes */
+        var rt = rd2 / rlen, ru = 1 - rt;
+        var rpx = ru * ru * a.x + 2 * ru * rt * rcx + rt * rt * b.x;
+        var rpy = ru * ru * a.y + 2 * ru * rt * rcy + rt * rt * b.y;
+        var rda = Math.sqrt((rpx - a.x) * (rpx - a.x) + (rpy - a.y) * (rpy - a.y));
+        var rdb = Math.sqrt((rpx - b.x) * (rpx - b.x) + (rpy - b.y) * (rpy - b.y));
+        if (rda < 13 || rdb < 13) continue;
+        /* V172 ROADS: waypoint beads also keep clear of label
+         * plaques, not just node rings, so no bead ghosts under
+         * a translucent plaque. Paint only. */
+        if (!detailClear(rpx - PX, rpy - PY)) continue;
+        ctx.fillStyle = '#f6e8c2';
+        ctx.beginPath(); ctx.arc(rpx, rpy, 1.0, 0, Math.PI * 2); ctx.fill(); /* V176 bead */
+        ctx.strokeStyle = 'rgba(110,40,26,0.85)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.arc(rpx, rpy, 1.0, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
+    /* V220 BLANK POINTS: FFTA chart carries blank ring points
+     * for places not yet placed; five pale blank rings in open
+     * routes make the realm read larger than eight nodes.
+     * Paint only, no node, no hit area. Painted after the
+     * road loop so the cream disc breaks the red route
+     * instead of the route crossing the disc. */
+    [[86, 66], [157, 73], [224, 86], [159, 123], [72, 131]] /* V223 blanks on bowed routes at t=0.5, disc breaks the route like an unplaced FFTA point */.forEach(function (bp) {
+      ctx.fillStyle = 'rgba(60,40,15,0.22)';
+      ctx.beginPath(); ctx.arc(PX + bp[0] + 0.7, PY + bp[1] + 1.2, 4.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(246,232,192,0.92)';
+      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 4.6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(74,50,24,0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 4.6, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(150,116,64,0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 2.6, 0, Math.PI * 2); ctx.stroke();
+    });
     /* V163 RIVER: reed tufts on both banks, spring rings where
      * the river enters at the top edge and a delta fan where it
      * leaves at the bottom, the FFTA chart water read. Every
@@ -15347,97 +15464,6 @@
     [[5, 74], [4, 92], [5, 110], [4, 124]].forEach(function (sk) {
       ctx.beginPath(); ctx.ellipse(PX + sk[0], PY + sk[1], 1.8, 1, 0, 0, Math.PI * 2); ctx.fill();
     });
-    /* V220 BLANK POINTS: FFTA chart carries blank ring points
-     * for places not yet placed; five pale blank rings in open
-     * terrain make the realm read larger than eight nodes.
-     * Paint only, no node, no route, no hit area. Spots clear
-     * of labels, roads and rings by position. */
-    [[170, 30], [63, 73], [172, 108], [52, 134], [104, 32]] /* V221 rings 8px north, off Gatehollow/Dreamrest plaques (play Dec 17) */.forEach(function (bp) {
-      ctx.fillStyle = 'rgba(60,40,15,0.22)';
-      ctx.beginPath(); ctx.arc(PX + bp[0] + 0.7, PY + bp[1] + 1.2, 4.6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(246,232,192,0.92)';
-      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 4.6, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(74,50,24,0.85)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 4.6, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(150,116,64,0.55)';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 2.6, 0, Math.PI * 2); ctx.stroke();
-    });
-    /* Red-brown roads under the icons, the travel graph. */
-    function nodeXY(id) { return { x: PX + REALM_NODES[id].x, y: PY + REALM_NODES[id].y }; }
-    /* V157 ROADS: FFTA red route lines on the same straight
-     * geometry. A thin pale parchment casing under a red-brown
-     * route line, round caps and joins. The thick tan chart
-     * bars are gone, so roads stop dominating the terrain and
-     * never swallow labels. */
-    /* V161 ROADS: routes bow gently like hand-drawn FFTA chart
-     * roads instead of ruler-straight lines. Each edge paints
-     * as one quadratic curve whose control point sits off the
-     * midpoint by a subtle deterministic bow (10 percent of
-     * the edge length, clamped 3 to 9px, so the painted road
-     * deviates at most about 4px). The sign per edge is fixed
-     * in the table below, chosen so every curve bows away
-     * from the nearest label plaque. Endpoints stay exactly
-     * at the node rings; REALM_EDGES, node positions, hit
-     * areas, navigation and walker travel are unchanged,
-     * paint geometry only. */
-    var ROAD_BOW = [-1, 1, 1, -1, -1, 1, 1, 1, 1, 1, -1];
-    var ei;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (ei = 0; ei < REALM_EDGES.length; ei++) {
-      var a = nodeXY(REALM_EDGES[ei][0]), b = nodeXY(REALM_EDGES[ei][1]);
-      var rdx = b.x - a.x, rdy = b.y - a.y;
-      var rlen = Math.sqrt(rdx * rdx + rdy * rdy);
-      var bow = Math.max(3, Math.min(9, rlen * 0.10)) * (ROAD_BOW[ei] || 1);
-      var rcx = (a.x + b.x) / 2 - rdy / rlen * bow;
-      var rcy = (a.y + b.y) / 2 + rdx / rlen * bow;
-      /* V176 ROADS: dirt track bed under the FFTA red route,
-       * wide tan wash, pale casing, thinner bright red core,
-       * so routes sit in the land instead of floating over it.
-       * Same bow geometry, endpoints and hit areas. */
-      ctx.strokeStyle = 'rgba(186,146,88,0.18)'; /* V195 slim FFTA red route */
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
-      ctx.strokeStyle = 'rgba(246,236,204,0.30)'; /* V217 casing down */
-      ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
-      ctx.strokeStyle = '#c8321e'; /* V217 brighter FFTA red route */
-      ctx.lineWidth = 1.9;
-      /* V210 ROUTES: FFTA dashed segments on routes touching an
-       * unvisited node, solid red once both ends are known, so
-       * known country reads at a glance like the ghost rings.
-       * Bed and casing stay solid, geometry untouched. */
-      var routeKnown210 = ((state.visitedMaps || {})[REALM_EDGES[ei][0]] || state.realmNode === REALM_EDGES[ei][0]) &&
-        ((state.visitedMaps || {})[REALM_EDGES[ei][1]] || state.realmNode === REALM_EDGES[ei][1]);
-      ctx.setLineDash(routeKnown210 ? [] : [5, 3]); /* V217 unknown dash longer */
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
-      ctx.setLineDash([]);
-      /* V159 ROADS, V161 curve: FFTA route waypoint dots,
-       * cream beads with a dark rim every 16px, kept clear of
-       * both node rings, now sampled on the bowed curve so
-       * the beads sit on the painted road. */
-      for (var rd2 = 20; routeKnown210 && rd2 < rlen - 12; rd2 += 20) /* V217 beads sparser */ { /* V210 no beads on dashed unknown routes */
-        var rt = rd2 / rlen, ru = 1 - rt;
-        var rpx = ru * ru * a.x + 2 * ru * rt * rcx + rt * rt * b.x;
-        var rpy = ru * ru * a.y + 2 * ru * rt * rcy + rt * rt * b.y;
-        var rda = Math.sqrt((rpx - a.x) * (rpx - a.x) + (rpy - a.y) * (rpy - a.y));
-        var rdb = Math.sqrt((rpx - b.x) * (rpx - b.x) + (rpy - b.y) * (rpy - b.y));
-        if (rda < 13 || rdb < 13) continue;
-        /* V172 ROADS: waypoint beads also keep clear of label
-         * plaques, not just node rings, so no bead ghosts under
-         * a translucent plaque. Paint only. */
-        if (!detailClear(rpx - PX, rpy - PY)) continue;
-        ctx.fillStyle = '#f6e8c2';
-        ctx.beginPath(); ctx.arc(rpx, rpy, 1.0, 0, Math.PI * 2); ctx.fill(); /* V176 bead */
-        ctx.strokeStyle = 'rgba(110,40,26,0.85)';
-        ctx.lineWidth = 0.8;
-        ctx.beginPath(); ctx.arc(rpx, rpy, 1.0, 0, Math.PI * 2); ctx.stroke();
-      }
-    }
-    ctx.lineCap = 'butt';
-    ctx.lineJoin = 'miter';
     /* V166 BRIDGES: the Hollowmoot-Reedbridge and Reedbridge-
      * Dunewell routes cross the river as bare red line over
      * blue. Small plank bridges now sit on those two crossings,
@@ -17916,7 +17942,15 @@
               btn.addEventListener(ev, function () { state.runHeld = false; });
             });
           }
-          btn.addEventListener('pointerdown', function (e) { btn._fed13DownAt = Date.now(); htmlActionDown(action, e); });
+          btn.addEventListener('pointerdown', function (e) { btn._fed13PtrPending = true; htmlActionDown(action, e); });
+          /* V223: the release click follows pointerup within ms at
+           * any hold length, so expire the pending flag shortly
+           * after release. A drag-off release (no click on this
+           * button) then cannot swallow a later click-only tap. */
+          btn.addEventListener('pointerup', function () {
+            setTimeout(function () { btn._fed13PtrPending = false; }, 500);
+          });
+          btn.addEventListener('pointercancel', function () { btn._fed13PtrPending = false; });
         }
         // Swallow the compatibility click that follows a pointer tap:
         // every button below fires on pointerdown only, so a click
@@ -17924,16 +17958,20 @@
         // are gone from index.html; this is the guard if one returns.
         // V221: action buttons (A/B/X/START) get a deduped click
         // fallback. A lost first pointerdown at title read as a
-        // dead A tap with no second chance (play Dec 17); if no
-        // pointerdown fired for this button in the last 500ms,
-        // the click is the tap. Direction buttons keep hold logic.
+        // dead A tap with no second chance (play Dec 17).
+        // V223: dedup is an unconsumed-pointer flag, not a 500ms
+        // window from pointerdown. The window double-acted any
+        // tap held over 500ms before release (play Dec 17 v222:
+        // Realm opened then instantly fast-travelled, press
+        // delta 2 at 585ms and 815ms spans). A click with no
+        // handled pointerdown is still the tap; a click after a
+        // handled pointerdown is swallowed at any hold length.
+        // Direction buttons keep hold logic.
         btn.addEventListener('click', function (e) {
           e.preventDefault();
-          if (action !== 'up' && action !== 'down' && action !== 'left' && action !== 'right' &&
-              Date.now() - (btn._fed13DownAt || 0) > 500) {
-            btn._fed13DownAt = Date.now();
-            htmlActionDown(action, null);
-          }
+          if (action === 'up' || action === 'down' || action === 'left' || action === 'right') return;
+          if (btn._fed13PtrPending) { btn._fed13PtrPending = false; return; }
+          htmlActionDown(action, null);
         });
         btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       })(btns[i]);
