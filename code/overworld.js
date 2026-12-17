@@ -12631,21 +12631,21 @@
   var REALM_PX = 0, REALM_PY = 0, REALM_PW = 256, REALM_PH = 192;
   var REALM_MONTHS = ['Kingmoon', 'Madmoon', 'Sagemoon', 'Huntmoon', 'Bardmoon'];
   var REALM_NODES = {
-    gatehollow: { x: 40, y: 52, name: 'Gatehollow', type: 'town', map: 'gatehollow', label: 'right', dy: -7, gap: 18, /* V217 dy -10 to -7, plaque centred on icon */ /* V195 gap 26 to 18, plaque tight to icon FFTA style */
+    gatehollow: { x: 40, y: 52, name: 'Gatehollow', type: 'town', map: 'gatehollow', label: 'right', dy: -7, gap: 15 /* V222 plaque tight to ring, pictogram smaller */, /* V217 dy -10 to -7, plaque centred on icon */ /* V195 gap 26 to 18, plaque tight to icon FFTA style */
       desc: 'Gatehollow: home town below the gate.' },
-    dreamrest: { x: 210, y: 46, name: 'Dreamrest', type: 'town', map: 'dreamrest', label: 'left', dy: -4, gap: 18, /* V195 gap 26 to 18 */
+    dreamrest: { x: 210, y: 46, name: 'Dreamrest', type: 'town', map: 'dreamrest', label: 'left', dy: -4, gap: 15 /* V222 plaque tight to ring, pictogram smaller */, /* V195 gap 26 to 18 */
       desc: 'Dreamrest: snow town, ice and pines.' },
-    cragfall: { x: 128, y: 88, name: 'Cragfall', type: 'mountain', story: true, label: 'left', dy: -6, gap: 18, /* V215 gap 20 to 18, plaque tight to ring like towns */
+    cragfall: { x: 128, y: 88, name: 'Cragfall', type: 'mountain', story: true, label: 'left', dy: -6, gap: 15 /* V222 plaque tight to ring, pictogram smaller */, /* V215 gap 20 to 18, plaque tight to ring like towns */
       desc: 'Cragfall: the Trial road climbs here.' },
-    saltquay: { x: 118, y: 150, name: 'Saltquay', type: 'town', map: 'saltquay', label: 'left', dy: -4, gap: 18, /* V195 gap 24 to 18 */
+    saltquay: { x: 118, y: 150, name: 'Saltquay', type: 'town', map: 'saltquay', label: 'left', dy: -4, gap: 15 /* V222 plaque tight to ring, pictogram smaller */, /* V195 gap 24 to 18 */
       desc: 'Saltquay: harbor town and guild hall.' },
-    barleyford: { x: 30, y: 104, name: 'Barleyford', type: 'plain', label: 'right', dy: -3, gap: 19, /* V217 dy 0 to -3 gap 18 to 19, windmill blade clear */ /* V215 gap 20 to 18, plaque tight to ring */
+    barleyford: { x: 30, y: 104, name: 'Barleyford', type: 'plain', label: 'right', dy: -3, gap: 15 /* V222 plaque tight to ring, pictogram smaller */, /* V217 dy 0 to -3 gap 18 to 19, windmill blade clear */ /* V215 gap 20 to 18, plaque tight to ring */
       desc: 'Barleyford: barley plains, wild roams.' },
-    reedbridge: { x: 216, y: 104, name: 'Reedbridge', type: 'river', label: 'left', dy: -11, gap: 16, /* V217 dy -15 to -11, plaque tight to river icon */ /* V203 plaque beside its own ring, was dy -26 up by Hollowmoot */
+    reedbridge: { x: 216, y: 104, name: 'Reedbridge', type: 'river', label: 'left', dy: -11, gap: 15 /* V222 plaque tight to ring, pictogram smaller */, /* V217 dy -15 to -11, plaque tight to river icon */ /* V203 plaque beside its own ring, was dy -26 up by Hollowmoot */
       desc: 'Reedbridge: river crossing, ferries.' },
-    dunewell: { x: 196, y: 152, name: 'Dunewell', type: 'desert', label: 'left', dy: 6, gap: 16, /* V217 dy 8 to 6 gap 14 to 16, plaque up tight to dune icon */
+    dunewell: { x: 196, y: 152, name: 'Dunewell', type: 'desert', label: 'left', dy: 6, gap: 15 /* V222 plaque tight to ring, pictogram smaller */, /* V217 dy 8 to 6 gap 14 to 16, plaque up tight to dune icon */
       desc: 'Dunewell: dunes and a deep well.' },
-    hollowmoot: { x: 228, y: 66, name: 'Hollowmoot', type: 'forest', label: 'left', dy: -5, gap: 19, /* V210 gap 22 to 19, plaque tight to ring like the rest of the east cluster */ /* V193: gap 33 to 22, plaque ends x206 beside its own disc (ring starts x219), leader shortens from about 23px to about 12px so the plaque reads Hollowmoot, not Dreamrest/Reedbridge. Plaque y60-70 clears Dreamrest y41-51 and Reedbridge y77-87. Node unmoved. V190 dy -5 kept. */
+    hollowmoot: { x: 228, y: 66, name: 'Hollowmoot', type: 'forest', label: 'left', dy: -5, gap: 15 /* V222 plaque tight to ring, pictogram smaller */, /* V210 gap 22 to 19, plaque tight to ring like the rest of the east cluster */ /* V193: gap 33 to 22, plaque ends x206 beside its own disc (ring starts x219), leader shortens from about 23px to about 12px so the plaque reads Hollowmoot, not Dreamrest/Reedbridge. Plaque y60-70 clears Dreamrest y41-51 and Reedbridge y77-87. Node unmoved. V190 dy -5 kept. */
       desc: 'Hollowmoot: old forest, moot oak.' }
   };
   var REALM_EDGES = [
@@ -13982,9 +13982,9 @@
     /* V176 SEA: pale teal FFTA chart water, mint shallows at
      * the top deepening south, instead of deep navy that read
      * as a dark frame. Land paints over inland overlap. */
-    seaGrad.addColorStop(0, '#84b6d2'); /* V220 brighter FFTA turquoise chart sea */
-    seaGrad.addColorStop(0.55, '#79aac9'); /* V220 */
-    seaGrad.addColorStop(1, '#6d9fc0'); /* V220 */
+    seaGrad.addColorStop(0, '#7fb0cd'); /* V222 flat FFTA chart sea, near single tone */
+    seaGrad.addColorStop(0.55, '#7aabc9'); /* V222 */
+    seaGrad.addColorStop(1, '#76a6c4'); /* V222 */
     ctx.fillStyle = seaGrad;
     ctx.fillRect(PX, PY, PW, PH);
     /* Wave marks across the whole canvas; the landmass paints
@@ -14072,10 +14072,19 @@
        * Dunewell plaque x131-180 y158-171, footer top y178.
        * Nodes, roads and hit areas are untouched. */
       ctx.quadraticCurveTo(PX + 250, PY + 142, PX + 242, PY + 158);
-      ctx.quadraticCurveTo(PX + 236, PY + 167, PX + 224, PY + 171);
-      ctx.quadraticCurveTo(PX + 216, PY + 177, PX + 210, PY + 178);
+      /* V222 COAST: SE bay deepened and SW bay cut between two
+       * headlands, FFTA bays and peninsulas instead of a smooth
+       * blob. Sea, waves and shallows already paint under the
+       * land, so new water reveals finished chart sea. Bays
+       * clear every ring, plaque and road: Dunewell ring east
+       * x205, south pines west x44, west pines bottom y150.
+       * Nodes, roads and hit areas are untouched. */
+      ctx.quadraticCurveTo(PX + 234, PY + 166, PX + 218, PY + 169);
+      ctx.quadraticCurveTo(PX + 212, PY + 176, PX + 210, PY + 178);
       ctx.quadraticCurveTo(PX + 150, PY + 182, PX + 90, PY + 178);
-      ctx.quadraticCurveTo(PX + 30, PY + 182, PX + 8, PY + 140);
+      ctx.quadraticCurveTo(PX + 62, PY + 180, PX + 42, PY + 176);
+      ctx.quadraticCurveTo(PX + 34, PY + 168, PX + 30, PY + 156);
+      ctx.quadraticCurveTo(PX + 20, PY + 146, PX + 10, PY + 138);
       ctx.quadraticCurveTo(PX + 9, PY + 128, PX + 16, PY + 118);
       ctx.quadraticCurveTo(PX + 9, PY + 110, PX + 7, PY + 96);
       ctx.quadraticCurveTo(PX + 10, PY + 70, PX + 6, PY + 50);
@@ -14151,9 +14160,9 @@
      * the same landPath silhouette, regions and detail paint
      * over it unchanged. */
     var landGrad = ctx.createLinearGradient(PX, PY, PX, PY + PH);
-    landGrad.addColorStop(0, '#f4dc9e'); /* V220 FFTA yellow-gold landmass dominant */
-    landGrad.addColorStop(0.55, '#eecf8c'); /* V220 */
-    landGrad.addColorStop(1, '#e5c078'); /* V220 */
+    landGrad.addColorStop(0, '#f2d894'); /* V222 flat FFTA yellow-gold landmass */
+    landGrad.addColorStop(0.55, '#eed18c'); /* V222 */
+    landGrad.addColorStop(1, '#ead086'); /* V222 */
     ctx.fillStyle = landGrad;
     landPath();
     ctx.fill();
@@ -15658,11 +15667,11 @@
       /* V172 NODES: blue-grey oval plinth under every ring, the
        * FFTA icon plinth read, with a darker south edge. Ring
        * radius, position and hit area are unchanged. */
-      ctx.fillStyle = 'rgba(90,110,132,0.40)'; /* V217 plinth flatter, chart not miniature */
+      ctx.fillStyle = 'rgba(90,110,132,0.24)'; /* V222 plinth faint, icon pinned flat on parchment */
       ctx.beginPath(); ctx.ellipse(p.x, p.y + 7.6, 10, 3.0, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(140,164,190,0.48)';
+      ctx.fillStyle = 'rgba(140,164,190,0.30)'; /* V222 */
       ctx.beginPath(); ctx.ellipse(p.x, p.y + 6.8, 10, 3.0, 0, Math.PI, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(52,72,96,0.55)';
+      ctx.strokeStyle = 'rgba(52,72,96,0.40)'; /* V222 */
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.ellipse(p.x, p.y + 7.6, 10, 3.0, 0, Math.PI * 0.08, Math.PI * 0.92); ctx.stroke(); /* V217 */
       /* V167 NODES (audit part01 #3): disc tinted per type so
@@ -15697,8 +15706,8 @@
       ctx.strokeStyle = 'rgba(74,50,24,0.70)'; /* V204 ghost ink edge matches visited, identity carries the node */
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(p.x, p.y, 9.3, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,252,238,0.9)';
-      ctx.beginPath(); ctx.arc(p.x - 5.7, p.y - 5.7, 1.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,252,238,0.55)'; /* V222 bead faint, flat chart ring */
+      ctx.beginPath(); ctx.arc(p.x - 5.7, p.y - 5.7, 0.9, 0, Math.PI * 2); ctx.fill();
       if (seen) {
         ctx.strokeStyle = 'rgba(74,50,24,0.55)';
         ctx.lineWidth = 1;
@@ -15719,7 +15728,7 @@
          * plaque is covered. Ring and hit area unchanged. */
         ctx.save();
         ctx.translate(p.x, p.y + 1);
-        ctx.scale(1.18, 1.18); /* V217 pictogram tighter in ring, FFTA pinned icon */
+        ctx.scale(1.02, 1.02); /* V222 smaller pictogram inside ring, FFTA pinned icon */
         drawRealmIcon(ctx, n.type, 0, -1, id);
         ctx.restore();
         drawRealmLabel(ctx, n.name, p.x, p.y, n.label, n.dy, '#2a1c0e', n.gap);
@@ -15730,7 +15739,7 @@
          * shows what it is before the first visit. */
         ctx.save();
         ctx.translate(p.x, p.y + 1);
-        ctx.scale(1.18, 1.18); /* V217 pictogram tighter in ring, FFTA pinned icon */
+        ctx.scale(1.02, 1.02); /* V222 smaller pictogram inside ring, FFTA pinned icon */
         ctx.globalAlpha = 0.45; /* V219 unvisited reads unvisited: 0.82 ghost read as visited in play (Cragfall ring) */
         drawRealmIcon(ctx, n.type, 0, -1, id);
         ctx.restore();
