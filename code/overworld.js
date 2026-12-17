@@ -2314,7 +2314,7 @@
   }
 
   // X menu entries, Diamond and Pearl order.
-  var MENU_ITEMS = ['Party', 'Bag', 'Equipment', 'Grimoire', 'Monster Bank', 'Save', 'Settings', 'World Tick', 'Map'];
+  var MENU_ITEMS = ['Party', 'Jobs', 'Bag', 'Equipment', 'Grimoire', 'Monster Bank', 'Save', 'Settings', 'World Tick', 'Map']; /* V216: Jobs reachable from pause */
 
   /* V112 RIDING: the Ride entry is an eighth item, visible only
    * after Trial Battle 1 is won. The label is computed at draw
@@ -3355,6 +3355,15 @@
       clearHeld();
       realmMapOpen();
       return;
+    } else if (item === 'Jobs') {
+      /* V216: Jobs opens the engine jobs screen for the party
+       * Bondkin, same pattern as Party. B returns to the field. */
+      clearHeld();
+      if (typeof FED13.setScreen === 'function') {
+        FED13.setScreen('jobs', { returnTo: 'overworld' });
+        return;
+      }
+      lines = ['Jobs. The jobs screen is not loaded yet.'];
     } else if (item === 'Party') {
       /* LIVE PARTY fix: route to the engine party screen, the same
        * pattern the engine menu uses for its Monster Bank item.
@@ -16689,6 +16698,10 @@
     if (item === 'Party') {
       ctx.fillRect(ix + 3, iy, 4, 4);
       ctx.fillRect(ix + 2, iy + 5, 6, 5);
+    } else if (item === 'Jobs') {
+      ctx.fillRect(ix + 1, iy + 3, 8, 6);
+      ctx.fillRect(ix + 3, iy + 1, 4, 2);
+      ctx.fillRect(ix + 4, iy + 5, 2, 2);
     } else if (item === 'Bag') {
       ctx.fillRect(ix + 1, iy + 3, 8, 7);
       ctx.fillRect(ix + 3, iy + 1, 4, 2);
@@ -16760,8 +16773,9 @@
     /* V112 RIDING: the eighth row is Ride / Dismount when the trial
      * is won. It sits at y130, clear of the wallet strip below. */
     var menuShown = visibleMenuItems();
+    var rowStep = menuShown.length > 10 ? 11 : 12; /* V216: 11 rows with Jobs and Ride */
     for (var i = 0; i < menuShown.length; i++) {
-      var y = 46 + i * 12;
+      var y = 46 + i * rowStep;
       if (i === state.menuIndex) {
         ctx.fillStyle = 'rgba(232,200,56,' + (0.85 + 0.15 * Math.sin(Date.now() / 350)).toFixed(3) + ')';
         ctx.fillRect(PANEL_X + 4, y - 1, PANEL_W - 8, 13);

@@ -2773,7 +2773,8 @@
     }
     if (unit.kind === 'Bondkin' && window.FED13 && window.FED13.jobs && window.FED13.state) {
       var jm=(window.FED13.state.party||[]).filter(function(m){return String(m.kind||'').toLowerCase()==='bondkin';})[0];
-      if (jm) { window.FED13.jobs.usableSkills(jm).slice(0,6).forEach(function(sk){ items.push({label:sk.name+' - '+sk.mp+' MP',desc:sk.job+' skill'+(sk.mastered?' mastered':' borrowed')+', range 3.',disabled:unit.mp<sk.mp,reason:'Not enough MP.',run:function(){startTargeting(b,unit,{kind:'spell',name:sk.name,cost:sk.mp,range:sk.range,fx:'fx_slash',power:sk.power});}}); }); }
+      if (jm) { var jobCap216 = Math.max(0, 8 - items.length - (String(unit.bloodline || '').toLowerCase() === 'elf' ? 1 : 0));
+        window.FED13.jobs.usableSkills(jm).slice(0, jobCap216).forEach(function(sk){ items.push({label:sk.name+' - '+sk.mp+' MP',desc:sk.job+' skill'+(sk.mastered?' mastered':' borrowed')+', range 3.',disabled:unit.mp<sk.mp,reason:'Not enough MP.',run:function(){startTargeting(b,unit,{kind:'spell',name:sk.name,cost:sk.mp,range:sk.range,fx:'fx_slash',power:sk.power});}}); }); }
     }
     if (unit.kind === 'Bondkin' && String(unit.bloodline || '').toLowerCase() === 'elf') {
       items.splice(3, 0, { label: 'Leaf Cut - 8 MP', desc: 'Sharp leaf slash, range 3.', disabled: unit.mp < COST_BASIC, reason: 'Not enough MP for Leaf Cut.', run: function () { startTargeting(b, unit, { kind: 'spell', name: 'Leaf Cut', cost: COST_BASIC, range: 3, fx: 'fx_slash', power: 16 }); } });
@@ -5876,23 +5877,37 @@
        * Panel widened 76 to 84 so Leaf Cut - 8 MP fits inside. */
       ctx.save();
       ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(24,20,38,0.92)'; ctx.fillRect(168, 36, 84, 100);
-      ctx.strokeStyle = '#e8c838'; ctx.lineWidth = 1; ctx.strokeRect(168.5, 36.5, 83, 99);
+      /* V216 ABILITIES FIT: panel height follows the row count at
+       * 13px rows and every label splits into name plus MP columns,
+       * so no row straddles the border and no name is truncated by
+       * the panel edge. Action items are capped at 8 upstream. */
+      var panelH216 = 22 + m.items.length * 13;
+      ctx.fillStyle = 'rgba(24,20,38,0.94)'; ctx.fillRect(164, 34, 88, panelH216);
+      ctx.strokeStyle = '#e8c838'; ctx.lineWidth = 1; ctx.strokeRect(164.5, 34.5, 87, panelH216 - 1);
       ctx.font = 'bold 8px monospace'; ctx.fillStyle = '#ffe98a';
-      ctx.fillText('ABILITIES', 174, 48);
+      ctx.fillText('ABILITIES', 170, 46);
       m.items.forEach(function(it, ii){
-        var yy = 62 + ii*15;
-        if (ii === m.sel) { ctx.fillStyle = '#3a5a8a'; ctx.fillRect(172, yy-9, 76, 13); }
+        var yy = 60 + ii*13;
+        if (ii === m.sel) { ctx.fillStyle = '#3a5a8a'; ctx.fillRect(168, yy-9, 80, 12); }
         ctx.font = '8px monospace';
         ctx.fillStyle = it.disabled ? '#666a78' : '#ffffff';
-        ctx.fillText(it.label, 174, yy);
+        var parts216 = String(it.label).split(' - ');
+        var name216 = parts216[0];
+        while (name216.length > 3 && ctx.measureText(name216).width > 56) { name216 = name216.slice(0, -1); }
+        ctx.fillText(name216, 170, yy);
+        if (parts216[1]) {
+          ctx.fillStyle = it.disabled ? '#555a66' : '#ffe98a';
+          ctx.textAlign = 'right';
+          ctx.fillText(parts216[1].replace(' MP', ''), 248, yy);
+          ctx.textAlign = 'left';
+        }
       });
       ctx.restore();
       /* V192: panel is the only Action item surface. Panel rows
        * are the tap cells; bottom band carries hint only, no
        * duplicate item strip. */
       m._cells = m.items.map(function(it, ii) {
-        return { idx: ii, x: 168, y: 53 + ii * 15, w: 84, h: 15 };
+        return { idx: ii, x: 164, y: 51 + ii * 13, w: 88, h: 13 };
       });
       ctx.fillStyle = 'rgba(16,24,38,0.90)';
       ctx.fillRect(0, 164, SCREEN_W, 28);
@@ -6626,7 +6641,7 @@
    * PRESS ENTER OR TAP TO CONTINUE prompt. */
   async function runTrialBriefing(b) {
     await showDialogue(b, [
-      { speaker: 'Maren Saltwright', text: 'One year ago I broke your defense line without trying. Today you come back with a Wildlife and a Bondkin at your side.' },
+      (b.cfg && b.cfg.trialNumber===2) ? { speaker: 'Aldous Vex', text: 'You are not on the schedule. The Bronzeguard will correct the calendar.' } : { speaker: 'Maren Saltwright', text: 'One year ago I broke your defense line without trying. Today you come back with a Wildlife and a Bondkin at your side.' },
       { speaker: 'You', text: 'This time I am not the last one standing alone.' },
       (b.cfg && b.cfg.trialNumber===2) ? { speaker: 'Aldous Vex', text: 'Trial Battle 2. Break my formation, and the schedule breaks with me.' } : { speaker: 'Maren Saltwright', text: 'Then show me. Trial Battle 1. Beat me, and the harbor Hollow pen breaks with me.' }
     ]);
@@ -6651,7 +6666,9 @@
       (b.cfg && b.cfg.trialNumber===2) ? { speaker: 'Aldous Vex', text: 'You are not on the schedule. The Bronzeguard will correct the calendar.' } : { speaker: 'Maren Saltwright', text: 'One year ago I broke your defense line without trying. Today you come back with ' + (k ? 'a Wildlife and a Bondkin at your side.' : 'only your Wildlife at your side.') }
     ]);
     if (maren) {
-      if (!maren.sheet) { maren.sheet = ENEMIES.maren.sheet; maren.sheetImg = loadSheet(ENEMIES.maren.sheet); }
+      /* V216: Aldous has no sheet of his own and must not wear
+       * Maren art. Only the Trial 1 boss gets the Maren sheet. */
+      if (!maren.sheet && !(b.cfg && b.cfg.trialNumber===2)) { maren.sheet = ENEMIES.maren.sheet; maren.sheetImg = loadSheet(ENEMIES.maren.sheet); }
       maren.offField = false;
       maren.x = GRID_N - 1;
       maren.y = 2;
@@ -6663,8 +6680,30 @@
       addRing(b, p.x, p.y + 2, '#ff6a5a', 30, 600);
       addDust(b, p.x, p.y + 2, 5, '#c8b89a');
       addEffect(b, 'fx_sparkle', maren, 56);
-      log(b, 'Maren Saltwright steps onto the far edge of the field.');
+      log(b, (b.cfg && b.cfg.trialNumber===2) ? 'Aldous Vex steps onto the Charter Dais.' : 'Maren Saltwright steps onto the far edge of the field.');
       await sleepScaled(b, 700);
+    }
+    /* V216 BRONZEGUARDS: the rest of the foe roster steps in with
+     * the boss. Before, only the boss cleared offField, so both
+     * Bronzeguards stayed phantom: invisible, untargetable, no
+     * turns, and victory fired on the boss KO alone. */
+    if (r.foes) {
+      var guardStepped = false;
+      r.foes.forEach(function (foe) {
+        if (foe === maren || !foe.offField) { return; }
+        foe.offField = false;
+        foe.facing = DIR.LEFT;
+        var fp = tileToScreen(foe.x, foe.y);
+        foe.px = fp.x; foe.py = fp.y;
+        addRing(b, fp.x, fp.y + 2, '#e8c838', 24, 500);
+        addDust(b, fp.x, fp.y + 2, 4, '#c8b89a');
+        addEffect(b, 'fx_sparkle', foe, 56);
+        guardStepped = true;
+      });
+      if (guardStepped) {
+        log(b, 'The Bronzeguard close formation around the dais.');
+        await sleepScaled(b, 700);
+      }
     }
     /* Party walk-in: Wildlife and Bondkin step in beside the player
      * from the near edge, same burst at smaller size. V35 FIX B3:
@@ -6699,7 +6738,7 @@
     }
     await showDialogue(b, [
       { speaker: 'You', text: 'This time I am not the last one standing alone.' },
-      { speaker: 'Maren Saltwright', text: 'Then show me. Trial Battle 1. Beat me, and the harbor Hollow pen breaks with me.' }
+      (b.cfg && b.cfg.trialNumber===2) ? { speaker: 'Aldous Vex', text: 'Trial Battle 2. Break my formation, and the schedule breaks with me.' } : { speaker: 'Maren Saltwright', text: 'Then show me. Trial Battle 1. Beat me, and the harbor Hollow pen breaks with me.' }
     ]);
     /* Camera punch and shake on the challenge line. */
     if (maren) {
@@ -6707,7 +6746,7 @@
       triggerShake(b, 3, 260);
       addEffect(b, 'fx_sparkle', maren, 72);
     }
-    log(b, 'Trial Battle 1. Maren Saltwright stands alone.');
+    log(b, (b.cfg && b.cfg.trialNumber===2) ? 'Trial Battle 2. Aldous Vex and the Bronzeguard hold formation.' : 'Trial Battle 1. Maren Saltwright stands alone.');
     /* Title card: 1200 ms over a dimmed field, A skips the hold
      * but not the card. Scaled by sleepScaled, so Fast Forward
      * speeds it like every other grid timing. */

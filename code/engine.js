@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v215';
+  var BUILD_ITERATION = 'v216';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -538,7 +538,7 @@
      * (battle1v1 owns its own canvas handlers while it runs) and
      * overworld input are untouched. */
     function onTitleCanvasTap() {
-      if (currentScreen === 'title') { press('start'); }
+      if (currentScreen === 'title' || currentScreen === 'splash') { press('start'); }
     }
     topCanvas.addEventListener('click', onTitleCanvasTap);
     bottomCanvas.addEventListener('click', onTitleCanvasTap);
@@ -2301,6 +2301,14 @@
       return;
     }
     if (textBox.active && (action === 'confirm' || action === 'start')) {
+      /* V216 JOBS TEXTBOX: on the Jobs screen Enter/Space (confirm
+       * and start) advance and dismiss the box, the way the play
+       * hour expected. Every other screen keeps V107 B-ADVANCE. */
+      if (currentScreen === 'jobs') {
+        try { audioApi.playSfx('confirm'); } catch (e) {}
+        textAdvance();
+        return;
+      }
       /* V107 B-ADVANCE: A does nothing while plain text is showing.
        * No textAdvance on A when no choice is on screen. */
       return;
@@ -3332,7 +3340,7 @@
       return false;
     },
     musicForScreen: function (name, data) {
-      if (name === 'title') { return 'title-theme'; }
+      if (name === 'title' || name === 'splash') { return 'title-theme'; }
       if (name === 'intro') { return 'emotional-cutscene'; }
       if (name === 'settings' || name === 'menu' || name === 'party' || name === 'bag' || name === 'grimoire' || name === 'monsterBank' || name === 'jobBoard' || name === 'shop') { return 'shop-menu'; }
       if (name === 'storyScene') {
@@ -3748,6 +3756,67 @@
     ctx.textAlign = 'left';
     drawText(ctx, '(c) 2026 FED XIV: Blood & Ice', Math.floor((W - copyW) / 2), 177, '#e8e8f8');
   }
+
+  /* V216 OPENING INTRO (Git-FED Dec 16): the exact approved Blood
+   * and Ice cover shows first when the game turns on, company-logo
+   * style, over the exact worlds atmosphere art on the bottom
+   * screen. Any confirm, start, cancel or menu press, a canvas tap,
+   * or 4 seconds advances cleanly to the title. Cold start, New
+   * Game and Continue all live on the title, untouched. */
+  var splashAt = 0;
+  function drawSplashCover(ctx, path, t) {
+    clearScreen(ctx, '#05050f');
+    var img = loadImage(path);
+    if (!img.complete || img.naturalWidth === 0 || img._missing) {
+      drawTitleStars(ctx, t, 1, 1);
+      ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 20px monospace';
+      ctx.fillStyle = '#ffe9a8'; ctx.fillText('FED XIV', 128, 92); ctx.restore();
+      return;
+    }
+    var fade = Math.min(1, (Date.now() - splashAt) / 600);
+    var zoom = 1.04 - 0.04 * Math.min(1, (Date.now() - splashAt) / 4000);
+    var scale = Math.max(W / img.naturalWidth, H / img.naturalHeight) * zoom;
+    var dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+    ctx.save(); ctx.globalAlpha = fade;
+    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    ctx.restore();
+    ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W - 2, H - 2);
+  }
+  function drawSplashWorlds(ctx, t) {
+    clearScreen(ctx, '#07070f');
+    var img = loadImage('assets/worlds-atmosphere-perfect.webp');
+    if (img.complete && img.naturalWidth > 0 && !img._missing) {
+      var fade = Math.min(1, (Date.now() - splashAt) / 600);
+      var scale = Math.min(W / img.naturalWidth, (H - 18) / img.naturalHeight);
+      var dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+      ctx.save(); ctx.globalAlpha = fade;
+      ctx.drawImage(img, (W - dw) / 2, 0, dw, dh);
+      ctx.restore();
+      ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 1;
+      ctx.strokeRect((W - dw) / 2 + 0.5, 0.5, dw - 1, dh - 1);
+    } else {
+      drawTitleStars(ctx, t, 0.5, 0.6);
+    }
+    var pulse = 0.55 + 0.45 * Math.sin(t / 450);
+    ctx.fillStyle = 'rgba(5,5,15,0.92)'; ctx.fillRect(0, H - 18, W, 18);
+    ctx.fillStyle = '#d9a441'; ctx.fillRect(0, H - 18, W, 1);
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.font = 'bold 9px monospace';
+    ctx.globalAlpha = pulse; ctx.fillStyle = '#ffe9a8';
+    ctx.fillText('PRESS A OR START', 128, H - 14); ctx.restore();
+  }
+  screens.splash = {
+    enter: function () { splashAt = Date.now(); },
+    onPress: function (a) {
+      if (a === 'confirm' || a === 'start' || a === 'cancel' || a === 'menu') { setScreen('title'); }
+    },
+    update: function () {
+      if (splashAt && Date.now() - splashAt >= 4000) { setScreen('title'); }
+    },
+    draw: function (t) {
+      drawSplashCover(topCtx, 'assets/intro-cutscene-cover.webp', t);
+      drawSplashWorlds(bottomCtx, t);
+    }
+  };
 
   screens.title = {
     enter: function () { titleSel = 0; titleMode = 'menu'; titleMenuOpened = false; },
@@ -7822,6 +7891,17 @@
        * the pill here at battle start; the overworld render loop
        * re-sets it on return to the field. */
       try { var _fhGrid = document.getElementById('fed13-field-hint'); if (_fhGrid) { _fhGrid.textContent = ''; } } catch (e) {}
+      /* V216 TRIAL 2 HEADER: Vexhall is not an overworld map, so the
+       * location pill froze on the last town (Saltquay - Night) for
+       * the whole fight. Name the dais here and clear the overworld
+       * pill cache so the town name returns after the battle. */
+      if (gcfg.trialBattle && gcfg.trialNumber === 2) {
+        try {
+          var _locGrid = document.getElementById('fed13-location');
+          if (_locGrid) { _locGrid.textContent = 'Vexhall Charter Dais'; }
+          if (window.FED13.overworld && window.FED13.overworld.state) { window.FED13.overworld.state._locText = null; }
+        } catch (e) {}
+      }
       delegatedOverworldStarted = false;
       window.FED13.grid.startGridBattle(gcfg, function (result) {
         delegatedScreen = null;
@@ -8449,37 +8529,76 @@
 
   /* V213 JOBS DRAFT: 72 jobs, equip teaching items, AP mastery, titles. */
   var jobsSel=0;
-  function jobsBondkin(){var p=state.party||[];for(var i=0;i<p.length;i++){if(String(p[i].kind||'').toLowerCase()==='bondkin')return p[i];}return null;}
+  var jobsBondkinIdx=0;
+  function jobsBondkinList(){return (state.party||[]).filter(function(m){return String(m.kind||'').toLowerCase()==='bondkin';});}
+  function jobsBondkin(){var list=jobsBondkinList();if(!list.length)return null;jobsBondkinIdx=((jobsBondkinIdx%list.length)+list.length)%list.length;return list[jobsBondkinIdx];}
+  /* V216 JOBS VISIBILITY (Git-FED Dec 16): unseen jobs stay hidden.
+   * A fresh Bondkin sees Tier 1 jobs for its own bloodline only.
+   * Tier 2 is revealed greyed with its requirement once this
+   * Bondkin has mastered a first A skill, Tier 3 once a Tier 2 job
+   * is unlocked, Tier 4 once a Tier 3 job is unlocked. A job any
+   * party Bondkin has unlocked is also revealed. Revealed is not
+   * earned: J.unlocked still checks this character personally. */
+  function jobsRequirement(job){
+    if(job.tier===2)return 'Master 2 A skills in one job';
+    if(job.tier===3)return 'Master 2 A skills in 2 jobs';
+    if(job.tier===4)return 'Master 3 A skills in a Tier 3 job';
+    return '';
+  }
+  function jobsVisibleList(m){
+    var J=window.FED13.jobs;if(!J)return [];
+    var party=jobsBondkinList();
+    function anyUnlocked(job){return party.some(function(p){return J.unlocked(p,job);});}
+    function masteredCount(mm){if(!mm)return 0;var prog=mm.skillProgress||{};var n=0;
+      J.data.items.forEach(function(it){if(it.type==='A'&&(prog[it.skill]||0)>=it.ap)n++;});return n;}
+    var reveal2=m&&masteredCount(m)>=1;
+    var reveal3=m&&J.data.jobs.some(function(j){return j.tier===2&&J.unlocked(m,j);});
+    var reveal4=m&&J.data.jobs.some(function(j){return j.tier===3&&J.unlocked(m,j);});
+    return J.data.jobs.filter(function(job){
+      if(m&&job.bloodlines.indexOf(m.bloodline||'')<0)return false;
+      if(job.tier===1)return true;
+      if(m&&J.unlocked(m,job))return true;
+      if(anyUnlocked(job))return true;
+      if(job.tier===2)return !!reveal2;
+      if(job.tier===3)return !!reveal3;
+      if(job.tier===4)return !!reveal4;
+      return false;
+    }).sort(function(a,b){return a.tier-b.tier||a.name.localeCompare(b.name);});
+  }
   screens.jobs={
-    enter:function(data){screens.jobs._returnTo=(data&&data.returnTo)||'menu';jobsSel=0;},
+    enter:function(data){screens.jobs._returnTo=(data&&data.returnTo)||'menu';jobsSel=0;jobsBondkinIdx=0;},
     onPress:function(a){if(textBox.active)return;var J=window.FED13.jobs;if(!J){setScreen('menu');return;}
-      var list=J.data.jobs;
+      var m=jobsBondkin();var list=jobsVisibleList(m);
+      if(!list.length)list=[J.data.jobs[0]];
+      jobsSel=Math.max(0,Math.min(jobsSel,list.length-1));
       if(a==='up')jobsSel=(jobsSel+list.length-1)%list.length;
       else if(a==='down')jobsSel=(jobsSel+1)%list.length;
       else if(a==='left')jobsSel=(jobsSel+list.length-10)%list.length;
       else if(a==='right')jobsSel=(jobsSel+10)%list.length;
-      else if(a==='cancel'||a==='menu')setScreen(screens.jobs._returnTo||'menu');
-      else if(a==='confirm'){var m=jobsBondkin();var job=list[jobsSel];
+      else if(a==='menu'){var bl=jobsBondkinList();if(bl.length>1){jobsBondkinIdx=(jobsBondkinIdx+1)%bl.length;jobsSel=0;}else setScreen(screens.jobs._returnTo||'menu');}
+      else if(a==='cancel')setScreen(screens.jobs._returnTo||'menu');
+      else if(a==='confirm'){var job=list[jobsSel];
         if(!m){showText(['No Bondkin in the party yet. Jobs are Bondkin only.']);return;}
         J.ensure(m);
-        if(!J.unlocked(m,job)){showText([job.name+' is locked for '+(m.bloodline||'this Bondkin')+'.','Master A skills from worn items to unlock higher tiers.']);return;}
+        if(!J.unlocked(m,job)){showText([job.name+' is locked for '+(m.name||'this Bondkin')+'.',jobsRequirement(job)+'.']);return;}
         m.jobId=job.name;J.equipJobItems(m);saveGame();
         showText([m.name+' is now a '+job.name+'.','Teaching items equipped. Win battles to earn AP and master skills forever.']);}
-      else if(a==='start'){var m2=jobsBondkin();if(m2&&window.FED13.jobs){var learned=window.FED13.jobs.awardAP(m2,100);saveGame();showText(['Training AP +100 to worn skills.'].concat(learned.length?['Mastered: '+learned.join(', ')]:[]));}}
+      else if(a==='start'){if(m){var learned=J.awardAP(m,100);saveGame();showText(['Training AP +100 to worn skills.'].concat(learned.length?['Mastered: '+learned.join(', ')]:[]));}}
     },
     update:function(){textUpdate();},
     draw:function(){var J=window.FED13.jobs;var m=jobsBondkin();
-      /* V214 graphics: FFTA job card. Navy panel, gold border,
-       * parchment teaching-item cards, AP mastery bars, tier badge.
-       * Draw only; jobs data and equip rules unchanged from v213. */
-      drawTopBanner(topCtx,'JOBS','72 jobs - 432 teaching items - 65 titles - DRAFT');
+      /* V214 FFTA job card, V216 visible-jobs list. Navy panel,
+       * gold border, parchment teaching-item cards, AP bars. */
+      var list=J?jobsVisibleList(m):[];
+      drawTopBanner(topCtx,'JOBS',m?(m.name+' - '+list.length+' known jobs'):'No Bondkin yet');
       clearScreen(bottomCtx,'#0a0a1e');
-      if(!J){drawText(bottomCtx,'Jobs data missing.',10,20,'#fff');return;}
-      var list=J.data.jobs;var start=Math.max(0,Math.min(jobsSel-4,list.length-10));
+      if(!J){drawText(bottomCtx,'Jobs data missing.',10,20,'#fff');drawTextBox(bottomCtx);return;}
+      if(!list.length){drawText(bottomCtx,'No jobs known yet.',10,20,'#fff');drawTextBox(bottomCtx);return;}
+      jobsSel=Math.max(0,Math.min(jobsSel,list.length-1));
+      var start=Math.max(0,Math.min(jobsSel-4,Math.max(0,list.length-10)));
       var sel=list[jobsSel];var its=J.itemsForJob(sel.name);
       var prog=(m&&m.skillProgress)||{};
       function trunc(s,n){s=String(s||'');return s.length>n?s.slice(0,n-1)+'.':s;}
-      /* top detail card */
       topCtx.fillStyle='#0b0b20';topCtx.fillRect(6,44,W-12,142);
       topCtx.strokeStyle='#e8c838';topCtx.lineWidth=1;topCtx.strokeRect(6.5,44.5,W-13,141);
       drawText(topCtx,trunc(sel.name,20),12,50,'#e8c838','bold 13px monospace');
@@ -8490,7 +8609,7 @@
       drawText(topCtx,selEq?'EQUIPPED':(selUn?'UNLOCKED':'LOCKED'),12,66,selEq?'#9ad86a':(selUn?'#8ab4f8':'#ff8a7a'),'bold 8px monospace');
       drawText(topCtx,'Mastered '+mastered+'/6',76,66,'#ffe98a','8px monospace');
       if(sel.exclusive)drawText(topCtx,'EXCLUSIVE',150,66,'#d9a441','bold 8px monospace');
-      drawText(topCtx,trunc(sel.bloodlines.join(', '),52),12,76,'#c8c8e8','8px monospace');
+      drawText(topCtx,selUn?trunc(sel.bloodlines.join(', '),52):trunc(jobsRequirement(sel),52),12,76,selUn?'#c8c8e8':'#ffb0a0','8px monospace');
       topCtx.fillStyle='#d9a441';topCtx.fillRect(12,86,W-24,1);
       its.forEach(function(it,i){var y=90+i*16;var cur=Math.min(it.ap,prog[it.skill]||0);
         var done=cur>=it.ap;var worn=m&&m.equipped&&m.equipped[it.slot]===it.name;
@@ -8502,16 +8621,21 @@
         topCtx.fillStyle='#cbbd93';topCtx.fillRect(174,y+4,28,6);
         topCtx.fillStyle=done?'#d9a441':'#3f7a5a';topCtx.fillRect(176,y+4,Math.round(28*cur/it.ap),6);
         drawText(topCtx,(done?'*':'')+cur+'/'+it.ap,205,y+3,'#20242a','8px monospace');});
-      /* bottom job list */
+      bottomCtx.fillStyle='#0b0b20';bottomCtx.fillRect(4,4,W-16,164);
+      bottomCtx.strokeStyle='#d9a441';bottomCtx.lineWidth=1;bottomCtx.strokeRect(4.5,4.5,W-17,163);
       drawText(bottomCtx,m?(m.name+' '+(m.bloodline||'')+' job: '+(m.jobId||'none')+' title: '+(m.equippedTitle||'none')):'No Bondkin yet',10,8,'#ffe98a','9px monospace');
       for(var i=0;i<10;i++){var job=list[start+i];if(!job)break;var un=m&&J.unlocked(m,job);
         var isSel=(start+i)===jobsSel;var y2=24+i*14;
-        if(isSel){bottomCtx.fillStyle='#e8c838';bottomCtx.fillRect(6,y2-2,W-18,13);}
-        drawText(bottomCtx,(isSel?'> ':'  ')+trunc(job.name,24)+(m&&m.jobId===job.name?' *':''),10,y2,isSel?'#20242a':(un?'#ffffff':'#777799'),'10px monospace');
-        drawText(bottomCtx,'T'+job.tier+(job.exclusive?' EX':'')+(un?'':' locked'),W-72,y2,isSel?'#20242a':(un?'#c8c8e8':'#777799'),'9px monospace');}
+        if(isSel){bottomCtx.fillStyle='#e8c838';bottomCtx.fillRect(6,y2-2,W-22,13);}
+        drawText(bottomCtx,(isSel?'> ':'  ')+trunc(job.name,21)+(m&&m.jobId===job.name?' *':''),10,y2,isSel?'#20242a':(un?'#ffffff':'#777799'),'10px monospace');
+        drawText(bottomCtx,'T'+job.tier+(job.exclusive?' EX':'')+(un?'':' locked'),W-68,y2,isSel?'#20242a':(un?'#c8c8e8':'#777799'),'9px monospace');}
       bottomCtx.fillStyle='#3a3a5a';bottomCtx.fillRect(W-8,24,3,140);
       bottomCtx.fillStyle='#e8c838';bottomCtx.fillRect(W-8,24+Math.round(126*jobsSel/Math.max(1,list.length-1)),3,14);
-      drawBottomHint(bottomCtx,'Up/Down  Left/Right page  A equip  B back');}
+      if(list.length<10)drawText(bottomCtx,'More jobs reveal as A skills master.',10,150,'#8888aa','8px monospace');
+      drawBottomHint(bottomCtx,'A equip  Space AP  X Bondkin  B back');
+      /* V216: the textbox was never drawn on this screen, so equip
+       * and locked messages were invisible while input waited. */
+      drawTextBox(bottomCtx);}
   };
   screens.party = {
     enter: function (data) {
@@ -10828,6 +10952,8 @@
      * only the fallback background, so the cover, logo, frame, and
      * press-start art all started late and competed with each
      * other while the intro panel sat dark. */
+    loadImage('assets/intro-cutscene-cover.webp');
+    loadImage('assets/worlds-atmosphere-perfect.webp');
     loadImage('assets/cover_figure.png');
     loadImage('assets/ov3_title_logo.png');
     loadImage('assets/ov3_title_frame.png');
@@ -10842,7 +10968,7 @@
       state = freshState();
     }
     window.FED13.state = state;
-    setScreen('title');
+    setScreen('splash');
     requestAnimationFrame(loop);
   }
 
