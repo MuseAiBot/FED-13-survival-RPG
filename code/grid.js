@@ -980,6 +980,115 @@
   /* the battle still runs and still reads as a DS grid unit.            */
   /* ------------------------------------------------------------------ */
 
+  /* V218 TRIAL 2 TOKENS: Aldous and the Bronzeguards have no sprite
+   * sheets, and the generic token painted all three Mankind gold, so
+   * the boss read as a third guard. Silhouette first, FFTA style:
+   * Aldous is a dark horned-collar triangle with a cream charter
+   * scroll; a Bronzeguard is a bronze helm dome with crest, shield
+   * wedge and spear line. Same footprint as the generic token
+   * (X-8..X+8, Y-22..Y-1), props pinned screen-side so facing
+   * changes never flicker them. */
+  function tokenPoly(ctx, pts, fill, stroke) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) { ctx.lineTo(pts[i][0], pts[i][1]); }
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+  function drawAldousToken(ctx, X, Y) {
+    var outline = '#14100c';
+    /* Tall collar horns behind the head: his silhouette. */
+    tokenPoly(ctx, [[X-7,Y-9],[X-8,Y-20],[X-4,Y-16],[X-4,Y-9]], '#1d1611', outline);
+    tokenPoly(ctx, [[X+7,Y-9],[X+8,Y-20],[X+4,Y-16],[X+4,Y-9]], '#1d1611', outline);
+    ctx.strokeStyle = '#b3312a'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(X-7, Y-19); ctx.lineTo(X-5, Y-15); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X+7, Y-19); ctx.lineTo(X+5, Y-15); ctx.stroke();
+    /* Dark steward robe with rim light off the dais stone. */
+    tokenPoly(ctx, [[X-6,Y-9],[X+6,Y-9],[X+7,Y-1],[X-7,Y-1]], '#2e2119', outline);
+    ctx.strokeStyle = '#6a5138';
+    ctx.beginPath(); ctx.moveTo(X-6, Y-8); ctx.lineTo(X-7, Y-2); ctx.stroke();
+    /* Red stole strips and gold center line. */
+    ctx.fillStyle = '#b3312a';
+    ctx.fillRect(X-4, Y-9, 2, 8); ctx.fillRect(X+2, Y-9, 2, 8);
+    ctx.fillStyle = '#d9a441'; ctx.fillRect(X, Y-9, 1, 8);
+    /* Charter scroll front-left: the focal cream block. */
+    ctx.fillStyle = '#f2e2b8'; ctx.fillRect(X-7, Y-8, 6, 6);
+    ctx.strokeStyle = '#8a6a2f'; ctx.lineWidth = 1; ctx.strokeRect(X-7.5, Y-8.5, 7, 7);
+    ctx.fillStyle = '#d9a441';
+    ctx.fillRect(X-8, Y-9, 8, 2); ctx.fillRect(X-8, Y-3, 8, 2);
+    ctx.strokeStyle = outline;
+    ctx.strokeRect(X-8.5, Y-9.5, 9, 3); ctx.strokeRect(X-8.5, Y-3.5, 9, 3);
+    ctx.fillStyle = '#6a543a'; ctx.fillRect(X-6, Y-7, 4, 1);
+    ctx.fillStyle = '#c0392b';
+    ctx.beginPath(); ctx.arc(X-4, Y-5, 1.5, 0, Math.PI * 2); ctx.fill();
+    /* Right hand. */
+    ctx.fillStyle = '#e8c39a';
+    ctx.beginPath(); ctx.arc(X+6, Y-5, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = outline; ctx.stroke();
+    /* Pale face, hair cap, gold circlet with Thirteen gem. */
+    ctx.fillStyle = '#e8c39a';
+    ctx.beginPath(); ctx.arc(X, Y-15, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = outline; ctx.stroke();
+    ctx.save();
+    ctx.beginPath(); ctx.arc(X, Y-15, 6, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#4a3421'; ctx.fillRect(X-6, Y-21, 12, 4);
+    ctx.restore();
+    ctx.fillStyle = '#d9a441'; ctx.fillRect(X-6, Y-19, 12, 2);
+    ctx.fillStyle = '#ff6a5a'; ctx.fillRect(X-1, Y-19, 2, 2);
+    ctx.strokeStyle = outline; ctx.strokeRect(X-1.5, Y-19.5, 3, 3);
+    ctx.fillStyle = '#202020';
+    ctx.fillRect(X-4, Y-15, 2, 3); ctx.fillRect(X+2, Y-15, 2, 3);
+    ctx.fillStyle = '#7a4a3a'; ctx.fillRect(X-1, Y-11, 2, 1);
+  }
+  function drawBronzeguardToken(ctx, X, Y) {
+    var outline = '#2a1a0e';
+    /* Spear behind the body, right edge. */
+    ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X+6, Y-18); ctx.lineTo(X+6, Y-1); ctx.stroke();
+    tokenPoly(ctx, [[X+4,Y-18],[X+8,Y-18],[X+6,Y-22]], '#cfd6dd', outline);
+    ctx.fillStyle = '#e8c838'; ctx.fillRect(X+4, Y-18, 4, 1);
+    /* Bronze cuirass, light from the left, belt and buckle. */
+    ctx.fillStyle = '#8a5a2e'; ctx.fillRect(X-5, Y-10, 10, 9);
+    ctx.fillStyle = '#c98a3f'; ctx.fillRect(X-5, Y-10, 4, 9);
+    ctx.strokeStyle = outline; ctx.lineWidth = 1; ctx.strokeRect(X-5.5, Y-10.5, 11, 10);
+    ctx.fillStyle = '#3a2818'; ctx.fillRect(X-5, Y-3, 10, 2);
+    ctx.fillStyle = '#e8c838'; ctx.fillRect(X-1, Y-3, 2, 2);
+    /* Pauldrons widen the shoulders. */
+    ctx.fillStyle = '#b87333';
+    ctx.beginPath(); ctx.arc(X-5, Y-9, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(X+5, Y-9, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = outline;
+    ctx.beginPath(); ctx.arc(X-5, Y-9, 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X+5, Y-9, 3, 0, Math.PI * 2); ctx.stroke();
+    /* Heater shield front-left: the biggest single shape. */
+    tokenPoly(ctx, [[X-8,Y-10],[X-1,Y-10],[X-1,Y-4],[X-4.5,Y-1],[X-8,Y-4]], '#a66a33', outline);
+    tokenPoly(ctx, [[X-7,Y-9],[X-2,Y-9],[X-2,Y-5],[X-4.5,Y-2],[X-7,Y-5]], null, '#e8c838');
+    ctx.fillStyle = '#e8c838';
+    ctx.beginPath(); ctx.arc(X-4.5, Y-7, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = outline; ctx.stroke();
+    ctx.fillStyle = '#6a4a2a';
+    ctx.beginPath(); ctx.arc(X-4.5, Y-7, 0.5, 0, Math.PI * 2); ctx.fill();
+    /* Face, helm dome, crest brush, brim and guards: a T-slit. */
+    ctx.fillStyle = '#d9a878';
+    ctx.beginPath(); ctx.arc(X, Y-15, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = outline; ctx.stroke();
+    ctx.fillStyle = '#b87333';
+    ctx.beginPath(); ctx.arc(X, Y-15, 7, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = outline; ctx.stroke();
+    ctx.strokeStyle = '#e8c838'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(X-2, Y-16, 4, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
+    ctx.fillStyle = '#7a2e22'; ctx.fillRect(X-5, Y-22, 10, 2);
+    ctx.strokeStyle = outline; ctx.strokeRect(X-5.5, Y-22.5, 11, 3);
+    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(X-7, Y-16, 14, 2);
+    ctx.fillStyle = '#8a5a2e';
+    ctx.fillRect(X-7, Y-15, 2, 5); ctx.fillRect(X+5, Y-15, 2, 5);
+    ctx.fillRect(X-1, Y-15, 2, 4);
+    ctx.strokeStyle = outline; ctx.strokeRect(X-1.5, Y-15.5, 3, 5);
+    ctx.fillStyle = '#202020';
+    ctx.fillRect(X-4, Y-14, 2, 2); ctx.fillRect(X+2, Y-14, 2, 2);
+  }
+
   function drawUnitToken(ctx, unit, sx, sy, bob) {
     /* V131 FIX 3: the token body carries the unit's category identity
      * color now. The old per-species color misread on the field:
@@ -993,16 +1102,25 @@
     /* Rounded ground shadow, DS style. */
     ctx.fillStyle = 'rgba(0,0,0,0.30)';
     ctx.beginPath(); ctx.ellipse(sx, sy + 2, 11, 4, 0, 0, Math.PI * 2); ctx.fill();
-    /* Chibi body: big head, short body. */
-    ctx.fillStyle = color;
-    ctx.beginPath(); ctx.arc(sx, y - 15, 7, 0, Math.PI * 2); ctx.fill(); /* V187 */
-    ctx.fillRect(sx - 5, y - 10, 10, 9);
-    ctx.fillStyle = accent;
-    ctx.fillRect(sx - 5, y - 10, 10, 3); /* V187 */
-    /* Eyes. */
-    ctx.fillStyle = '#202020';
-    ctx.fillRect(sx - 4, y - 17, 2, 3);
-    ctx.fillRect(sx + 2, y - 17, 2, 3);
+    /* V218: Trial 2 foes get their own token art (above); every
+     * other sheetless unit keeps the generic chibi token. */
+    var tokenName = String(unit.name || '').toLowerCase();
+    if (tokenName.indexOf('aldous') !== -1) {
+      drawAldousToken(ctx, Math.round(sx), Math.round(y));
+    } else if (tokenName.indexOf('bronzeguard') !== -1) {
+      drawBronzeguardToken(ctx, Math.round(sx), Math.round(y));
+    } else {
+      /* Chibi body: big head, short body. */
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(sx, y - 15, 7, 0, Math.PI * 2); ctx.fill(); /* V187 */
+      ctx.fillRect(sx - 5, y - 10, 10, 9);
+      ctx.fillStyle = accent;
+      ctx.fillRect(sx - 5, y - 10, 10, 3); /* V187 */
+      /* Eyes. */
+      ctx.fillStyle = '#202020';
+      ctx.fillRect(sx - 4, y - 17, 2, 3);
+      ctx.fillRect(sx + 2, y - 17, 2, 3);
+    }
     /* Side marker: player units get a blue base ring, foes a red one. */
     ctx.strokeStyle = unit.side === 'player' ? '#3a7ae8' : '#e84a3a';
     ctx.lineWidth = 2;
@@ -1941,9 +2059,13 @@
     maren.offField = true;
     var foes=null;
     if (cfg.trialNumber===2) {
-      var aldous=makeUnit({name:ENEMIES.aldous.name,kind:'Mankind',side:'enemy',x:5,y:2,facing:DIR.LEFT,hp:ENEMIES.aldous.hp,speed:ENEMIES.aldous.speed,atk:ENEMIES.aldous.atk,move:ENEMIES.aldous.move,color:ENEMIES.aldous.color,accent:ENEMIES.aldous.accent});
-      var g1=makeUnit({name:'Bronzeguard',kind:'Mankind',side:'enemy',x:5,y:1,facing:DIR.LEFT,hp:ENEMIES.bronzeguard.hp,speed:ENEMIES.bronzeguard.speed,atk:ENEMIES.bronzeguard.atk,move:ENEMIES.bronzeguard.move,color:ENEMIES.bronzeguard.color,accent:ENEMIES.bronzeguard.accent});
-      var g2=makeUnit({name:'Bronzeguard',kind:'Mankind',side:'enemy',x:5,y:4,facing:DIR.LEFT,hp:ENEMIES.bronzeguard.hp,speed:ENEMIES.bronzeguard.speed,atk:ENEMIES.bronzeguard.atk,move:ENEMIES.bronzeguard.move,color:ENEMIES.bronzeguard.color,accent:ENEMIES.bronzeguard.accent});
+      /* V218 BALANCE: guards are melee formation troops. They used
+       * to inherit makeUnit's default Fire/Cure, so Trial 2 fielded
+       * three Fire casters and wiped the party by round 3. Only the
+       * boss casts now, like Maren and the Saltwake rosters. */
+      var aldous=makeUnit({name:ENEMIES.aldous.name,kind:'Mankind',side:'enemy',x:5,y:2,facing:DIR.LEFT,hp:ENEMIES.aldous.hp,speed:ENEMIES.aldous.speed,atk:ENEMIES.aldous.atk,move:ENEMIES.aldous.move,color:ENEMIES.aldous.color,accent:ENEMIES.aldous.accent,spells:['Fire','Cure']});
+      var g1=makeUnit({name:'Bronzeguard',kind:'Mankind',side:'enemy',x:5,y:1,facing:DIR.LEFT,hp:ENEMIES.bronzeguard.hp,speed:ENEMIES.bronzeguard.speed,atk:ENEMIES.bronzeguard.atk,move:ENEMIES.bronzeguard.move,color:ENEMIES.bronzeguard.color,accent:ENEMIES.bronzeguard.accent,spells:[]});
+      var g2=makeUnit({name:'Bronzeguard',kind:'Mankind',side:'enemy',x:5,y:4,facing:DIR.LEFT,hp:ENEMIES.bronzeguard.hp,speed:ENEMIES.bronzeguard.speed,atk:ENEMIES.bronzeguard.atk,move:ENEMIES.bronzeguard.move,color:ENEMIES.bronzeguard.color,accent:ENEMIES.bronzeguard.accent,spells:[]});
       aldous.offField=true; g1.offField=true; g2.offField=true; foes=[aldous,g1,g2];
       return { playerName: playerName, wildlife: wildlife, bondkin: bondkin, maren: aldous, boss: aldous, foes: foes };
     }
@@ -3520,7 +3642,7 @@
   var IDENTITY_GRID_WILDLIFE = ['whelp', 'puk', 'mandragora', 'ghoul', 'slime', 'goblin', 'wisp'];
   function identitySpeakerColor(name) {
     var n = String(name || '').toLowerCase();
-    if (n.indexOf('maren') !== -1) { return '#ff6a5a'; }
+    if (n.indexOf('maren') !== -1 || n.indexOf('aldous') !== -1) { return '#ff6a5a'; } /* V218: Aldous is Thirteen too */
     if (n.indexOf('angel') !== -1 || n.indexOf('hidden') !== -1) { return '#ffffff'; }
     for (var bi = 0; bi < IDENTITY_GRID_BONDKIN.length; bi++) {
       if (n.indexOf(IDENTITY_GRID_BONDKIN[bi]) !== -1) { return '#8ab4f8'; }
@@ -3541,7 +3663,8 @@
    * and the fallback token bodies; side rings stay side-coded. */
   function identityUnitColor(unit) {
     var name = String((unit && unit.name) || '').toLowerCase();
-    if (name.indexOf('maren') !== -1) { return '#ff6a5a'; }
+    if (name.indexOf('maren') !== -1 || name.indexOf('aldous') !== -1) { return '#ff6a5a'; } /* V218 */
+    if (name.indexOf('bronzeguard') !== -1) { return '#d9a441'; } /* V218: bronze, not Mankind cream */
     if (name.indexOf('angel') !== -1 || name.indexOf('hidden') !== -1) { return '#ffffff'; }
     var kind = String((unit && unit.kind) || '').toLowerCase();
     if (kind === 'bondkin') { return '#8ab4f8'; }
@@ -4806,11 +4929,14 @@
        * every unit read as a lobby pileup. A plate shows only
        * where identity is being decided: the active unit, the
        * unit under the cursor, target-tile units while
-       * targeting, and player units while deploying. Full names
-       * stay in turn list, status box and cursor readout. */
+       * targeting, and every unit while deploying. Full names
+       * stay in turn list, status box and cursor readout.
+       * V218: deploy plates were player-only, so the Trial 2
+       * formation showed three unnamed foes; deploy is exactly
+       * when foe identity is being decided. */
       var showPlate187 = (b.active && u.id === b.active.id) ||
         (b.cursor && u.x === b.cursor.x && u.y === b.cursor.y) ||
-        (b.phase === 'deploy' && u.side === 'player') ||
+        (b.phase === 'deploy') ||
         (b.phase === 'target' && b.targetTiles.some(function (t) { return t.x === u.x && t.y === u.y; }));
       if (!showPlate187) { return; }
       ctx.save();
@@ -5545,7 +5671,12 @@
           var names = b.menu.items.map(function (it) {
             return String(it.label || '').split(' - ')[0].toUpperCase();
           });
-          return 'PICK AN ACTION: ' + names.join(', ');
+          var actionPrompt = 'PICK AN ACTION: ' + names.join(', ');
+          /* V218: the strip fits about 51 chars at bold 8px and the
+           * 8-item action list ran to 84, clipping mid-list at the
+           * canvas edge. The ABILITIES panel already names every
+           * item, so an overlong list falls back to the instruction. */
+          return actionPrompt.length <= 51 ? actionPrompt : 'PICK AN ACTION - B TO GO BACK';
         }
         var cmdNames = b.menu.items.map(function (it) {
           return String(it.label || '').split(' (')[0].split(' - ')[0].toUpperCase();

@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v217';
+  var BUILD_ITERATION = 'v218';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -2596,7 +2596,10 @@
      * overworld map and period; setLocationHeader itself skips
      * before the first field entry, so the title pill is untouched. */
     try {
-      if (window.FED13 && window.FED13.overworld && typeof window.FED13.overworld.setLocationHeader === 'function') {
+      /* V218: story scenes name their own location in
+       * storyPlayLines; refreshing from the overworld map here
+       * would repaint the last town over it. */
+      if (name !== 'storyScene' && window.FED13 && window.FED13.overworld && typeof window.FED13.overworld.setLocationHeader === 'function') {
         window.FED13.overworld.setLocationHeader();
       }
     } catch (e) {}
@@ -5086,6 +5089,22 @@
      * background instead of the Solar Gatehollow ones. */
     var scene = story.getScene(sceneId, storyStateForEngine());
     storyPlay.scene = scene;
+    /* V218 STORY HEADER: the location pill only ever updated from
+     * the overworld loop, so story scenes froze it on the last town
+     * (Saltquay - Night through the Vexhall scenes). Name the scene
+     * location here and clear the overworld pill cache so the town
+     * name repaints on return to the field. Guarded on everStarted
+     * so title and creation keep their blank pill. */
+    if (scene && scene.location) {
+      try {
+        var owState218 = window.FED13.overworld && window.FED13.overworld.state;
+        if (owState218 && owState218.everStarted) {
+          var locEl218 = document.getElementById('fed13-location');
+          if (locEl218) { locEl218.textContent = scene.location; }
+          owState218._locText = null;
+        }
+      } catch (e218) {}
+    }
     storyPlay.phase = 'lines';
     storyPlay.choiceSel = 0;
     storyPlay.lineVideo = null;
