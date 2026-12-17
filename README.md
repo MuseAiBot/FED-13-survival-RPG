@@ -2,7 +2,7 @@
 
 **FED XIV: Blood & Ice** is the same game. FED-13 and FED XIV are one project, not two.
 
-**Current published version:** `v216` <!-- FED13_VERSION -->
+**Current published version:** `v217` <!-- FED13_VERSION -->
 
 Version 4.0.0-overhaul. Updated daily from the published game. The version line above is stamped by the daily sync, so it always matches the game code in this repo.
 

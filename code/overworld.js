@@ -12629,7 +12629,7 @@
   var REALM_PX = 0, REALM_PY = 0, REALM_PW = 256, REALM_PH = 192;
   var REALM_MONTHS = ['Kingmoon', 'Madmoon', 'Sagemoon', 'Huntmoon', 'Bardmoon'];
   var REALM_NODES = {
-    gatehollow: { x: 40, y: 52, name: 'Gatehollow', type: 'town', map: 'gatehollow', label: 'right', dy: -10, gap: 18, /* V195 gap 26 to 18, plaque tight to icon FFTA style */
+    gatehollow: { x: 40, y: 52, name: 'Gatehollow', type: 'town', map: 'gatehollow', label: 'right', dy: -7, gap: 18, /* V217 dy -10 to -7, plaque centred on icon */ /* V195 gap 26 to 18, plaque tight to icon FFTA style */
       desc: 'Gatehollow: home town below the gate.' },
     dreamrest: { x: 210, y: 46, name: 'Dreamrest', type: 'town', map: 'dreamrest', label: 'left', dy: -4, gap: 18, /* V195 gap 26 to 18 */
       desc: 'Dreamrest: snow town, ice and pines.' },
@@ -12637,11 +12637,11 @@
       desc: 'Cragfall: the Trial road climbs here.' },
     saltquay: { x: 118, y: 150, name: 'Saltquay', type: 'town', map: 'saltquay', label: 'left', dy: -4, gap: 18, /* V195 gap 24 to 18 */
       desc: 'Saltquay: harbor town and guild hall.' },
-    barleyford: { x: 30, y: 104, name: 'Barleyford', type: 'plain', label: 'right', dy: 0, gap: 18, /* V215 gap 20 to 18, plaque tight to ring */
+    barleyford: { x: 30, y: 104, name: 'Barleyford', type: 'plain', label: 'right', dy: -3, gap: 19, /* V217 dy 0 to -3 gap 18 to 19, windmill blade clear */ /* V215 gap 20 to 18, plaque tight to ring */
       desc: 'Barleyford: barley plains, wild roams.' },
-    reedbridge: { x: 216, y: 104, name: 'Reedbridge', type: 'river', label: 'left', dy: -15, gap: 16, /* V203 plaque beside its own ring, was dy -26 up by Hollowmoot */
+    reedbridge: { x: 216, y: 104, name: 'Reedbridge', type: 'river', label: 'left', dy: -11, gap: 16, /* V217 dy -15 to -11, plaque tight to river icon */ /* V203 plaque beside its own ring, was dy -26 up by Hollowmoot */
       desc: 'Reedbridge: river crossing, ferries.' },
-    dunewell: { x: 196, y: 152, name: 'Dunewell', type: 'desert', label: 'left', dy: 8, gap: 14,
+    dunewell: { x: 196, y: 152, name: 'Dunewell', type: 'desert', label: 'left', dy: 6, gap: 16, /* V217 dy 8 to 6 gap 14 to 16, plaque up tight to dune icon */
       desc: 'Dunewell: dunes and a deep well.' },
     hollowmoot: { x: 228, y: 66, name: 'Hollowmoot', type: 'forest', label: 'left', dy: -5, gap: 19, /* V210 gap 22 to 19, plaque tight to ring like the rest of the east cluster */ /* V193: gap 33 to 22, plaque ends x206 beside its own disc (ring starts x219), leader shortens from about 23px to about 12px so the plaque reads Hollowmoot, not Dreamrest/Reedbridge. Plaque y60-70 clears Dreamrest y41-51 and Reedbridge y77-87. Node unmoved. V190 dy -5 kept. */
       desc: 'Hollowmoot: old forest, moot oak.' }
@@ -14265,13 +14265,12 @@
      * names (visited colour set at the call site); the offset
      * strikes become a faint pale halo so letters stay crisp
      * instead of smeared. Plaque and geometry unchanged. */
-    ctx.fillStyle = 'rgba(255,248,225,0.55)';
+    ctx.fillStyle = 'rgba(255,248,225,0.38)'; /* V217 halo softer, counters stay open */
     ctx.fillText(text, lx - 1, ly);
     ctx.fillText(text, lx + 1, ly);
     ctx.fillText(text, lx, ly - 1);
     ctx.fillText(text, lx, ly + 1);
-    ctx.fillStyle = color;
-    ctx.fillText(text, lx, ly);
+    ctx.fillStyle = color; /* V217 single ink strike, was doubled */
     ctx.fillText(text, lx, ly);
     ctx.textAlign = 'left';
   }
@@ -14568,9 +14567,9 @@
     /* V176 SEA: pale teal FFTA chart water, mint shallows at
      * the top deepening south, instead of deep navy that read
      * as a dark frame. Land paints over inland overlap. */
-    seaGrad.addColorStop(0, '#7fb0c8'); /* V210 sea hue teal to FFTA chart blue, same lightness steps */
-    seaGrad.addColorStop(0.55, '#5f92b4');
-    seaGrad.addColorStop(1, '#467496');
+    seaGrad.addColorStop(0, '#6f9fbe'); /* V217 flat FFTA chart sea, gradient spread narrowed */
+    seaGrad.addColorStop(0.55, '#6796b8');
+    seaGrad.addColorStop(1, '#5d8cb0');
     ctx.fillStyle = seaGrad;
     ctx.fillRect(PX, PY, PW, PH);
     /* Wave marks across the whole canvas; the landmass paints
@@ -14737,9 +14736,9 @@
      * the same landPath silhouette, regions and detail paint
      * over it unchanged. */
     var landGrad = ctx.createLinearGradient(PX, PY, PX, PY + PH);
-    landGrad.addColorStop(0, '#e6c98c');
-    landGrad.addColorStop(0.55, '#dcb877');
-    landGrad.addColorStop(1, '#cfa963');
+    landGrad.addColorStop(0, '#ecd096'); /* V217 lighter flatter FFTA gold parchment */
+    landGrad.addColorStop(0.55, '#e4c384');
+    landGrad.addColorStop(1, '#dbb873');
     ctx.fillStyle = landGrad;
     landPath();
     ctx.fill();
@@ -14753,9 +14752,9 @@
       ctx.save();
       ctx.translate(PX + rx, PY + ry);
       ctx.scale(1, rh / rw);
-      var rg = ctx.createRadialGradient(0, 0, rw * 0.15, 0, 0, rw);
+      var rg = ctx.createRadialGradient(0, 0, rw * 0.55, 0, 0, rw); /* V217 flat region core */
       rg.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')');
-      rg.addColorStop(0.84, 'rgba(' + rgb + ',' + (alpha * 0.98) + ')'); /* V215 flatter FFTA region core, was V195 0.72/0.92 airbrush */
+      rg.addColorStop(0.90, 'rgba(' + rgb + ',' + alpha + ')'); /* V217 harder FFTA region edge, rim dither breaks ellipse */
       rg.addColorStop(1, 'rgba(' + rgb + ',0)');
       ctx.fillStyle = rg;
       ctx.beginPath(); ctx.arc(0, 0, rw, 0, Math.PI * 2); ctx.fill();
@@ -14827,7 +14826,7 @@
     /* V176: land checker grid killed to a whisper, it read as
      * graph paper through the wash. Sea graticule carries the
      * chart-paper feel now. */
-    ctx.strokeStyle = 'rgba(120,90,40,0.022)';
+    ctx.strokeStyle = 'rgba(120,90,40,0.055)'; /* V217 faint parchment grid reads */
     ctx.lineWidth = 1;
     var gi;
     for (gi = 16; gi < PW; gi += 16) {
@@ -15220,10 +15219,10 @@
     }
     var southLake = [[-23, -1], [-15, -7], [-1, -7], [13, -6], [23, -2], [17, 4], [1, 6], [-13, 5], [-22, 3]];
     var northLake = [[-17, -1], [-11, -6], [2, -6], [14, -5], [17, 0], [10, 5], [-4, 6], [-14, 4]];
-    ctx.fillStyle = '#5a8ac8';
+    ctx.fillStyle = '#6793c2'; /* V217 one chart blue for inland water */
     lakePath(105, 171, southLake, 1); ctx.fill();
     lakePath(58, 28, northLake, 1); ctx.fill();
-    ctx.fillStyle = '#7aa8d8';
+    ctx.fillStyle = 'rgba(150,188,226,0.35)'; /* V217 lake inner ring softened, no target read */
     lakePath(105, 171, southLake, 0.78); ctx.fill();
     lakePath(58, 28, northLake, 0.78); ctx.fill();
     /* V170 LAKES: a deep centre pool inside each lake and lily
@@ -15231,7 +15230,7 @@
      * like an FFTA chart lake instead of two flat blue ovals
      * (audit part01 unranked lake finish). Same footprint;
      * pads clear of the boat, reeds and both label plaques. */
-    ctx.fillStyle = 'rgba(46,92,150,0.38)';
+    ctx.fillStyle = 'rgba(46,92,150,0.18)'; /* V217 lake deep centre softer */
     lakePath(105, 171, southLake, 0.52); ctx.fill();
     lakePath(58, 28, northLake, 0.52); ctx.fill();
     [[48, 30], [67, 29], [117, 168]].forEach(function (lp) {
@@ -15724,9 +15723,9 @@
      * moving. Course through Reedbridge unchanged. */
     ctx.strokeStyle = 'rgba(46,92,150,0.65)';
     riverTaper([4.4, 5, 5.6, 6, 5.6, 6.4, 6, 6.6, 6.9, 7.2]);
-    ctx.strokeStyle = '#5a8ac8';
+    ctx.strokeStyle = '#6793c2'; /* V217 river matches lakes */
     riverTaper([3.4, 4, 4.6, 5, 4.6, 5.4, 5, 5.6, 5.9, 6.2]);
-    ctx.strokeStyle = '#7aa8d8';
+    ctx.strokeStyle = 'rgba(150,188,226,0.45)'; /* V217 river centreline softened, no pipe gloss */
     riverTaper([1.4, 1.7, 2, 2.2, 1.8, 2.3, 2, 2.3, 2.5, 2.6]);
     ctx.strokeStyle = 'rgba(255,255,255,0.38)'; /* V195 flow glints, no pipe centreline */
     ctx.lineWidth = 1;
@@ -15855,7 +15854,7 @@
      * ink rule with corner ticks, the FFTA chart border. */
     var vg = ctx.createRadialGradient(PX + PW / 2, PY + PH / 2, PH * 0.42, PX + PW / 2, PY + PH / 2, PW * 0.62);
     vg.addColorStop(0, 'rgba(90,60,20,0)');
-    vg.addColorStop(1, 'rgba(90,60,20,0.20)');
+    vg.addColorStop(1, 'rgba(90,60,20,0.08)'); /* V217 vignette down, flat chart */
     ctx.fillStyle = vg;
     ctx.fillRect(PX, PY, PW, PH);
     /* V159 PARCHMENT: faint fold lines, one vertical and one
@@ -15960,25 +15959,25 @@
       ctx.strokeStyle = 'rgba(186,146,88,0.18)'; /* V195 slim FFTA red route */
       ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
-      ctx.strokeStyle = 'rgba(246,236,204,0.35)';
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(246,236,204,0.30)'; /* V217 casing down */
+      ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
-      ctx.strokeStyle = '#b03a24'; /* V195 FFTA red route */
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#c8321e'; /* V217 brighter FFTA red route */
+      ctx.lineWidth = 1.9;
       /* V210 ROUTES: FFTA dashed segments on routes touching an
        * unvisited node, solid red once both ends are known, so
        * known country reads at a glance like the ghost rings.
        * Bed and casing stay solid, geometry untouched. */
       var routeKnown210 = ((state.visitedMaps || {})[REALM_EDGES[ei][0]] || state.realmNode === REALM_EDGES[ei][0]) &&
         ((state.visitedMaps || {})[REALM_EDGES[ei][1]] || state.realmNode === REALM_EDGES[ei][1]);
-      ctx.setLineDash(routeKnown210 ? [] : [4, 3]);
+      ctx.setLineDash(routeKnown210 ? [] : [5, 3]); /* V217 unknown dash longer */
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
       ctx.setLineDash([]);
       /* V159 ROADS, V161 curve: FFTA route waypoint dots,
        * cream beads with a dark rim every 16px, kept clear of
        * both node rings, now sampled on the bowed curve so
        * the beads sit on the painted road. */
-      for (var rd2 = 16; routeKnown210 && rd2 < rlen - 12; rd2 += 16) { /* V210 no beads on dashed unknown routes */
+      for (var rd2 = 20; routeKnown210 && rd2 < rlen - 12; rd2 += 20) /* V217 beads sparser */ { /* V210 no beads on dashed unknown routes */
         var rt = rd2 / rlen, ru = 1 - rt;
         var rpx = ru * ru * a.x + 2 * ru * rt * rcx + rt * rt * b.x;
         var rpy = ru * ru * a.y + 2 * ru * rt * rcy + rt * rt * b.y;
@@ -15990,10 +15989,10 @@
          * a translucent plaque. Paint only. */
         if (!detailClear(rpx - PX, rpy - PY)) continue;
         ctx.fillStyle = '#f6e8c2';
-        ctx.beginPath(); ctx.arc(rpx, rpy, 1.25, 0, Math.PI * 2); ctx.fill(); /* V176 bead */
+        ctx.beginPath(); ctx.arc(rpx, rpy, 1.0, 0, Math.PI * 2); ctx.fill(); /* V176 bead */
         ctx.strokeStyle = 'rgba(110,40,26,0.85)';
         ctx.lineWidth = 0.8;
-        ctx.beginPath(); ctx.arc(rpx, rpy, 1.25, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(rpx, rpy, 1.0, 0, Math.PI * 2); ctx.stroke();
       }
     }
     ctx.lineCap = 'butt';
@@ -16227,13 +16226,13 @@
       /* V172 NODES: blue-grey oval plinth under every ring, the
        * FFTA icon plinth read, with a darker south edge. Ring
        * radius, position and hit area are unchanged. */
-      ctx.fillStyle = 'rgba(90,110,132,0.55)';
-      ctx.beginPath(); ctx.ellipse(p.x, p.y + 7.6, 11, 3.4, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(140,164,190,0.65)';
-      ctx.beginPath(); ctx.ellipse(p.x, p.y + 6.8, 11, 3.4, 0, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(90,110,132,0.40)'; /* V217 plinth flatter, chart not miniature */
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 7.6, 10, 3.0, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(140,164,190,0.48)';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 6.8, 10, 3.0, 0, Math.PI, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = 'rgba(52,72,96,0.55)';
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.ellipse(p.x, p.y + 7.6, 11, 3.4, 0, Math.PI * 0.08, Math.PI * 0.92); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 7.6, 10, 3.0, 0, Math.PI * 0.08, Math.PI * 0.92); ctx.stroke(); /* V217 */
       /* V167 NODES (audit part01 #3): disc tinted per type so
        * pale plain/desert pictograms stop washing out on cream:
        * sand desert, pale green plain, blue-grey mountain, cream
@@ -16288,7 +16287,7 @@
          * plaque is covered. Ring and hit area unchanged. */
         ctx.save();
         ctx.translate(p.x, p.y + 1);
-        ctx.scale(1.28, 1.28);
+        ctx.scale(1.18, 1.18); /* V217 pictogram tighter in ring, FFTA pinned icon */
         drawRealmIcon(ctx, n.type, 0, -1, id);
         ctx.restore();
         drawRealmLabel(ctx, n.name, p.x, p.y, n.label, n.dy, '#2a1c0e', n.gap);
@@ -16299,7 +16298,7 @@
          * shows what it is before the first visit. */
         ctx.save();
         ctx.translate(p.x, p.y + 1);
-        ctx.scale(1.28, 1.28);
+        ctx.scale(1.18, 1.18); /* V217 pictogram tighter in ring, FFTA pinned icon */
         ctx.globalAlpha = 0.82; /* V204 ghost silhouette legible at 1x, wash disc carries the unvisited read */
         drawRealmIcon(ctx, n.type, 0, -1, id);
         ctx.restore();
