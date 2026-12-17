@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v224';
+  var BUILD_ITERATION = 'v225';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -8889,7 +8889,7 @@
          * inside the panel instead of running under the scrollbar. */
         var tag='T'+job.tier+(job.exclusive?' EX':'')+(un?'':' locked');
         bottomCtx.font='9px monospace';
-        drawText(bottomCtx,tag,W-14-bottomCtx.measureText(tag).width,y2,isSel?'#20242a':(un?'#c8c8e8':'#777799'),'9px monospace');}
+        drawText(bottomCtx,tag,W-18-bottomCtx.measureText(tag).width,y2,isSel?'#20242a':(un?'#c8c8e8':'#777799'),'9px monospace');} /* V225 tag right edge inside the gold highlight (was W-14, dark text past highlight read clipped) */
       bottomCtx.fillStyle='#3a3a5a';bottomCtx.fillRect(W-8,24,3,140);
       bottomCtx.fillStyle='#e8c838';bottomCtx.fillRect(W-8,24+Math.round(126*jobsSel/Math.max(1,list.length-1)),3,14);
       if(list.length<10){

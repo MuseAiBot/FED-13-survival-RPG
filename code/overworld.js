@@ -13331,8 +13331,8 @@
       ctx.beginPath(); ctx.ellipse(cx, cy + 7, 7, 1.5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#e8b03a';
       ctx.beginPath(); ctx.arc(cx + 3.5, cy - 3.5, 2.4, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#a8842e';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#8a6428'; /* V225 sun ink deeper, ghost read */
+      ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.arc(cx + 3.5, cy - 3.5, 2.4, 0, Math.PI * 2); ctx.stroke();
       /* V165 DESERT ICON: short sun rays and a pale lee
        * highlight on the front dune, the FFTA desert read at
@@ -13388,12 +13388,22 @@
       /* V195 DESERT ICON: dark lee shade and a well frame
        * over the well ring, dark ink on the sand disc so
        * Dunewell stops reading as sun over a smear. */
-      ctx.fillStyle = 'rgba(146,96,36,0.50)';
+      ctx.fillStyle = 'rgba(146,96,36,0.62)'; /* V225 lee shade deeper */
       ctx.beginPath();
       ctx.moveTo(cx + 0.5, cy + 2.5);
       ctx.quadraticCurveTo(cx + 3.5, cy + 5.5, cx + 6.5, cy + 3.5);
       ctx.lineTo(cx + 6.5, cy + 6); ctx.lineTo(cx + 0.5, cy + 6);
       ctx.closePath(); ctx.fill();
+      /* V225 DUNEWELL: interior dune contour arcs east of the
+       * well frame, so the disc interior reads dune instead
+       * of flat sand at ghost alpha. Inside the ring. */
+      ctx.strokeStyle = 'rgba(122,82,30,0.85)'; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 0.5, cy + 5.2);
+      ctx.quadraticCurveTo(cx + 2.5, cy + 2.8, cx + 6, cy + 4.2);
+      ctx.moveTo(cx + 0.5, cy + 6.2);
+      ctx.quadraticCurveTo(cx + 3.5, cy + 4.6, cx + 6.2, cy + 5.4);
+      ctx.stroke(); ctx.lineCap = 'butt';
       ctx.fillStyle = '#5a3a22';
       ctx.fillRect(cx - 5.3, cy + 2.7, 1.1, 3);
       ctx.fillRect(cx - 1.7, cy + 2.7, 1.1, 3);
@@ -13532,6 +13542,22 @@
       ctx.quadraticCurveTo(cx - 2.5, cy + 1.8, cx, cy + 3.9);
       ctx.quadraticCurveTo(cx + 2.5, cy + 5.6, cx + 5, cy + 3.6);
       ctx.stroke();
+      /* V225 REEDBRIDGE: one bold winding-river S-mark in the
+       * empty band between bridge deck and ferry hull, deep
+       * ink so the ghost reads river, not pale block. Inside
+       * the ring, ghost alpha unchanged. */
+      ctx.strokeStyle = '#1e4a8a'; ctx.lineWidth = 2.0; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 5.5, cy + 1.5);
+      ctx.quadraticCurveTo(cx - 2, cy - 2.5, cx + 0.5, cy + 0.5);
+      ctx.quadraticCurveTo(cx + 3, cy + 3, cx + 5.5, cy + 0.8);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(223,240,255,0.9)'; ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - 5.5, cy + 0.8);
+      ctx.quadraticCurveTo(cx - 2, cy - 3.2, cx + 0.5, cy - 0.2);
+      ctx.quadraticCurveTo(cx + 3, cy + 2.3, cx + 5.5, cy + 0.1);
+      ctx.stroke(); ctx.lineCap = 'butt';
     } else if (id === 'cragfall') {
       ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(cx + 3, cy - 6); ctx.lineTo(cx + 3, cy - 10); ctx.stroke();
@@ -13552,7 +13578,23 @@
       ctx.moveTo(hub206x - 3.2, hub206y - 3.2); ctx.lineTo(hub206x + 3.2, hub206y + 3.2);
       ctx.moveTo(hub206x + 3.2, hub206y - 3.2); ctx.lineTo(hub206x - 3.2, hub206y + 3.2);
       ctx.stroke(); ctx.lineCap = 'butt';
-      ctx.fillStyle = '#f0ae2e'; ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 1.4; /* V210 amber sails, gold washed out on the pale plain disc at 1x */
+      /* V225 BARLEYFORD: bound wheat sheaf in the empty west
+       * half, dark stems and deep heads, so the ghost reads
+       * barley ground beside the windmill, one FFTA disc with
+       * two named silhouettes. Sails paint over it east. */
+      ctx.strokeStyle = '#5a4416'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 5.6, cy + 5.5); ctx.lineTo(cx - 5.8, cy - 0.6);
+      ctx.moveTo(cx - 4.6, cy + 5.5); ctx.lineTo(cx - 4.6, cy - 1.8);
+      ctx.moveTo(cx - 3.6, cy + 5.5); ctx.lineTo(cx - 3.4, cy - 0.6);
+      ctx.stroke(); ctx.lineCap = 'butt';
+      ctx.fillStyle = '#d98a1e'; ctx.strokeStyle = '#4a3410'; ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.ellipse(cx - 5.8, cy - 2.2, 1.0, 1.9, 0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx - 4.6, cy - 3.4, 1.0, 1.9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx - 3.4, cy - 2.2, 1.0, 1.9, -0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#7a3a1e';
+      ctx.fillRect(cx - 6, cy + 2.2, 2.8, 1.4);
+      ctx.fillStyle = '#e8940f'; ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 1.4; /* V225 sails deeper amber, survives ghost wash; V210 amber sails */
       [[1,-1],[-1,-1],[-1,1],[1,1]].forEach(function(d206){
         var tx206 = hub206x + d206[0]*4.6, ty206 = hub206y + d206[1]*4.6;
         var px206 = -d206[1], py206 = d206[0];
@@ -13611,6 +13653,10 @@
      * tick paints under the plaque and over the roads. */
     var pcx = Math.max(bx0, Math.min(bx0 + tw + 1, nx));
     var pcy = Math.max(ly - 1, Math.min(ly + 10, ny)); /* V177 plate box */
+    /* V225 DUNEWELL leader aims at the plaque right-edge centre
+     * instead of its top corner, a longer tick clear of the
+     * dashed Saltquay road, so plaque pairs to ring at a glance. */
+    if (text === 'Dunewell') pcy = ly + 4.5;
     var ldx = pcx - nx, ldy = pcy - ny;
     var llen = Math.sqrt(ldx * ldx + ldy * ldy) || 1;
     /* V167 LABELS (audit part01 #1): the 1px 0.75-alpha leader
@@ -13618,6 +13664,14 @@
      * paired with the wrong rings. Leader is now 1.5px full-alpha
      * ink with a dot on the ring edge as well as the plaque edge.
      * Plaque, text, node and gap geometry are unchanged. */
+    if (text === 'Dunewell') { /* V225 pale casing under the longer tick, tan desert */
+      ctx.strokeStyle = 'rgba(246,236,204,0.85)';
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(nx + ldx / llen * 8.6, ny + ldy / llen * 8.6);
+      ctx.lineTo(pcx, pcy);
+      ctx.stroke();
+    }
     ctx.strokeStyle = 'rgba(74,44,20,0.95)'; /* V203 leader firmer, east plaques pair to their own rings */
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -14181,6 +14235,22 @@
     ctx.fillStyle = landGrad;
     landPath();
     ctx.fill();
+    /* V225 SEA MARGIN: explicit wave arcs in the thin west and
+     * east margins the hash scatter misses, FFTA chart water
+     * to the frame edge. Painted after the land fill and shallows
+     * (which cover pre-land paint in the margins), before
+     * terrain, roads and labels; centres sit on open sea. */
+    [[11, 76], [9, 104], [10, 150], [249, 60], [249, 96], [248, 144], [241, 25]].forEach(function (wv225) {
+      ctx.strokeStyle = 'rgba(238,248,255,0.75)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(PX + wv225[0], PY + wv225[1], 2.6, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(38,78,128,0.30)';
+      ctx.beginPath();
+      ctx.arc(PX + wv225[0], PY + wv225[1] + 1.6, 2.6, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    });
     ctx.save();
     landPath();
     ctx.clip();
@@ -15310,7 +15380,7 @@
      * Paint only, no node, no hit area. Painted after the
      * road loop so the cream disc breaks the red route
      * instead of the route crossing the disc. */
-    [[86, 66], [157, 73], [224, 86], [159, 123], [72, 131]] /* V223 blanks on bowed routes at t=0.5, disc breaks the route like an unplaced FFTA point */.forEach(function (bp) {
+    [[86, 66], [150, 74], [224, 86], [159, 123], [72, 131]] /* V225 blank off Hollowmoot plaque: (157,73) clearance -1.78, (150,74) +4.41 and nearer the bowed route; V223 blanks break routes like unplaced FFTA points */.forEach(function (bp) {
       ctx.fillStyle = 'rgba(60,40,15,0.22)';
       ctx.beginPath(); ctx.arc(PX + bp[0] + 0.7, PY + bp[1] + 1.2, 4.6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(246,232,192,0.92)';
