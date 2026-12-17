@@ -14232,8 +14232,8 @@
       ctx.ellipse(PX + dr2[0], PY + dr2[1], dr2[2], dr2[2] * 0.30, 0, Math.PI * 1.05, Math.PI * 1.70);
       ctx.stroke();
     });
-    region(52, 108, 62, 50, '96,150,66', 0.60); /* V220 green patch, gold land shows through like FFTA */
-    region(122, 124, 56, 42, '110,162,72', 0.54); /* V220 */
+    region(52, 108, 62, 50, '96,150,66', 0.48); /* V224 gold land first: green is plains/forest patch, not the landmass (FFTA study) */
+    region(122, 124, 56, 42, '110,162,72', 0.44); /* V224 */
     region(228, 88, 40, 54, '54,98,50', 0.52); /* V220 */
     region(128, 80, 48, 30, '134,134,150', 0.60);
     region(96, 44, 66, 26, '196,178,116', 0.50);
@@ -14243,7 +14243,7 @@
      * south-east, so regions read as flat colour areas like the
      * reference instead of soft washes only. Same clip, same
      * paint order, under roads, icons and labels. */
-    region(46, 104, 52, 44, '96,150,66', 0.34);
+    region(46, 104, 52, 44, '96,150,66', 0.26); /* V224 */
     region(128, 84, 44, 28, '176,138,74', 0.34);
     region(196, 154, 46, 24, '238,204,122', 0.36);
     region(96, 46, 58, 22, '214,182,96', 0.30);
@@ -14442,6 +14442,31 @@
       ctx.lineTo(PX + stn[0] + 3.4, PY + stn[1] + 1.6);
       ctx.closePath(); ctx.fill();
     });
+    /* V224 NORTH STEPPE: the flat tan dead zone between the
+     * north ridge and the diagonal routes gains dry contour
+     * arcs and straw tufts, FFTA open steppe instead of blank
+     * parchment. detailClear-guarded, before roads and labels,
+     * clear of both plaques and the ridge shade. */
+    ctx.strokeStyle = 'rgba(140,104,48,0.62)';
+    ctx.lineWidth = 1;
+    [[100, 50, 10], [120, 55, 12], [140, 49, 10], [162, 57, 9], [110, 60, 8]].forEach(function (stp) {
+      if (!detailClear(stp[0], stp[1])) return;
+      ctx.beginPath();
+      ctx.ellipse(PX + stp[0], PY + stp[1], stp[2], stp[2] * 0.36, 0, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(PX + stp[0] + 3, PY + stp[1] + 3, stp[2] * 0.62, stp[2] * 0.24, 0, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+    });
+    ctx.strokeStyle = 'rgba(150,120,52,0.85)';
+    [[94, 56], [112, 48], [130, 58], [148, 54], [168, 50], [104, 64], [156, 62]].forEach(function (dt) {
+      if (!detailClear(dt[0], dt[1])) return;
+      ctx.beginPath();
+      ctx.moveTo(PX + dt[0] - 2, PY + dt[1]); ctx.lineTo(PX + dt[0] - 3, PY + dt[1] - 4);
+      ctx.moveTo(PX + dt[0], PY + dt[1]); ctx.lineTo(PX + dt[0], PY + dt[1] - 5);
+      ctx.moveTo(PX + dt[0] + 2, PY + dt[1]); ctx.lineTo(PX + dt[0] + 3, PY + dt[1] - 4);
+      ctx.stroke();
+    });
     /* Snow flecks: fixed safe spots north-east, clear of the
      * Dreamrest label and node, the river and the title chip. */
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
@@ -14512,6 +14537,18 @@
     ctx.strokeStyle = 'rgba(250,238,200,0.7)';
     ctx.beginPath(); ctx.arc(PX + 188, PY + 151, 7, Math.PI * 1.1, Math.PI * 1.7); ctx.stroke();
     ctx.beginPath(); ctx.arc(PX + 222, PY + 145, 6, Math.PI * 1.1, Math.PI * 1.7); ctx.stroke();
+    /* V224 DESERT RIPPLES: wind ripple arcs on the flat sand
+     * strip below the Dunewell plaque and in the south-east
+     * corner, FFTA dune texture instead of blank beach band.
+     * Centres detailClear-guarded, inside the land clip, clear
+     * of the plaque, ring, cacti and footer. */
+    ctx.strokeStyle = 'rgba(168,132,46,0.78)';
+    ctx.lineWidth = 1;
+    [[146, 176, 5], [164, 177, 6], [184, 176, 5], [238, 174, 5], [226, 177, 4]].forEach(function (rp2) {
+      if (!detailClear(rp2[0], rp2[1])) return;
+      ctx.beginPath(); ctx.arc(PX + rp2[0], PY + rp2[1], rp2[2], Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      ctx.beginPath(); ctx.arc(PX + rp2[0] + 2, PY + rp2[1] + 1.6, rp2[2] * 0.66, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    });
     /* V169 DESERT (audit part01 #11): hash stipple around the
      * desert ellipse rim, same dither break as the region
      * washes, still inside the land clip. */
@@ -14994,6 +15031,11 @@
       ctx.fillRect(PX + sc2[0], PY + sc2[1], 1.6, 1);
     });
     drawPeak(126, 30); drawPeak(142, 28); drawPeak(158, 30);
+    /* V224 NORTH RANGE: three smaller front-row satellite
+     * peaks overlap the back row so the north mountains read
+     * as one clustered FFTA range, not three stamped triangles
+     * in a line. Same drawPeak guard, clear of both plaques. */
+    drawPeak(118, 35); drawPeak(150, 35); drawPeak(166, 36);
     /* V168 PEAKS (audit part01 #6): Cragfall flanking peaks up
      * 4px so their bases clear the Cragfall and Reedbridge
      * plaque tops cleanly instead of peeking over the corners. */
@@ -15766,7 +15808,7 @@
         ctx.save();
         ctx.translate(p.x, p.y + 1);
         ctx.scale(1.02, 1.02); /* V222 smaller pictogram inside ring, FFTA pinned icon */
-        ctx.globalAlpha = 0.45; /* V219 unvisited reads unvisited: 0.82 ghost read as visited in play (Cragfall ring) */
+        ctx.globalAlpha = 0.54; /* V224 ghost pictogram legible fresh, still washed vs visited (V219: 0.82 read visited) */
         drawRealmIcon(ctx, n.type, 0, -1, id);
         ctx.restore();
         /* V221 HOLLOWMOOT GHOST: the disc wash paints under the
@@ -15778,7 +15820,7 @@
           ctx.fillStyle = 'rgba(240,236,222,0.42)';
           ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.globalAlpha = 0.35; /* V219 half ring fainter, label ink kept */
+        ctx.globalAlpha = 0.42; /* V224 ghost ring type colour readable fresh, label ink kept */
         ctx.strokeStyle = ring;
         ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke();
