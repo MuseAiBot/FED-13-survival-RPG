@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v227';
+  var BUILD_ITERATION = 'v228';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -3889,22 +3889,28 @@
     ctx.restore();
     }
     ctx.textAlign = 'left';
-    /* DS menu panel: dark navy field with a gold border behind the
-     * menu list, so the title menu reads as a framed DS menu, not
-     * bare text on stars. */
+    /* V228 TITLE: Pokemon two-step title. PRESS START owns the
+     * screen until the first press; the DS menu panel and list
+     * stay hidden until then, instead of both showing at once.
+     * The first press is consumed opening the menu (see onPress),
+     * so nothing activates unseen. */
+    if (titleMenuOpened) {
     ctx.fillStyle = '#0b0b20';
     ctx.fillRect(6, 66, W - 12, 52);
     ctx.strokeStyle = '#d9a441';
     ctx.lineWidth = 1;
     ctx.strokeRect(6.5, 66.5, W - 13, 51);
     drawMenuList(ctx, '', titleItems(), titleSel, 68, false);
+    }
     /* V160 INTRO FIX: control hint in the empty band under the menu
      * panel, so the second screen never reads as a blank panel with
      * two words on it. Centred 8px, clear of the frame sides. */
+    if (titleMenuOpened) {
     ctx.font = '8px monospace';
     var hintText = 'D-pad choose · A confirm · START menu';
     var hintW = ctx.measureText(hintText).width;
     drawText(ctx, hintText, 128 - Math.floor(hintW / 2), 120, '#9a9ac8', '8px monospace');
+    }
     /* V20 U16: version line in the old dead gap, centred, dim grey. */
     ctx.font = '8px monospace';
     var verText = 'Version ' + VERSION + ' · ' + BUILD_ITERATION;
@@ -4020,19 +4026,14 @@
         }
         return;
       }
-      /* First non-cancel press opens the menu and is consumed: the
-       * menu is already drawn, so the press only dismisses PRESS
-       * START instead of also moving a selection. */
+      /* V228 TITLE: first non-cancel press opens the menu and is
+       * consumed, Pokemon two-step. The menu is hidden behind
+       * PRESS START until this press, so confirm/start must not
+       * fall through and blind-activate an unseen selection. */
       if (!titleMenuOpened) {
         if (a === 'cancel') { return; }
         titleMenuOpened = true;
-        /* V97 FIX3 (a): the menu is already drawn, so a first
-         * START/A tap that only hid PRESS START read as a dead
-         * button: the tap fired a press and the screen stayed on
-         * title until a second tap. Direction presses still only
-         * open the menu, but START/A now falls through and
-         * activates the shown selection at once. */
-        if (a !== 'confirm' && a !== 'start') { return; }
+        return;
       }
       var items = titleItems();
       if (a === 'up') { titleSel = (titleSel + items.length - 1) % items.length; }

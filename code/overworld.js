@@ -15021,6 +15021,36 @@
       ctx.strokeStyle = 'rgba(30,60,26,0.7)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(PX + oak227[0], PY + oak227[1], 3.6, Math.PI * 0.15, Math.PI * 0.9); ctx.stroke();
     });
+    /* V228 STEPPE AND RIVER BANKS: dry amber grass ticks on the
+     * north-centre steppe and green reed ticks along the east
+     * river west bank, FFTA terrain texture where flat wash sat
+     * bare. Every spot passes detailClear, clear of plaques,
+     * rings and the river stroke; terrain paint before roads,
+     * icons and labels. */
+    ctx.lineWidth = 1;
+    [[108,30],[118,36],[128,27],[138,34],[124,48],[114,24],[120,70],[140,64]].forEach(function (sp228) {
+      if (!detailClear(sp228[0], sp228[1])) return;
+      ctx.strokeStyle = 'rgba(150,104,38,0.85)';
+      ctx.beginPath();
+      ctx.moveTo(PX + sp228[0], PY + sp228[1]); ctx.lineTo(PX + sp228[0] - 2, PY + sp228[1] - 4);
+      ctx.moveTo(PX + sp228[0] + 1, PY + sp228[1]); ctx.lineTo(PX + sp228[0] + 1, PY + sp228[1] - 5);
+      ctx.moveTo(PX + sp228[0] + 2, PY + sp228[1]); ctx.lineTo(PX + sp228[0] + 4, PY + sp228[1] - 4);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(214,150,52,0.95)';
+      ctx.fillRect(PX + sp228[0], PY + sp228[1] - 6, 1.6, 1.6);
+      ctx.fillRect(PX + sp228[0] + 3.4, PY + sp228[1] - 5, 1.4, 1.4);
+    });
+    [[221,133],[212,152],[211,168],[202,66],[197,148]].forEach(function (rd228) {
+      if (!detailClear(rd228[0], rd228[1])) return;
+      ctx.strokeStyle = 'rgba(38,96,44,0.9)';
+      ctx.beginPath();
+      ctx.moveTo(PX + rd228[0], PY + rd228[1]); ctx.lineTo(PX + rd228[0] - 1.6, PY + rd228[1] - 5);
+      ctx.moveTo(PX + rd228[0] + 1.4, PY + rd228[1]); ctx.lineTo(PX + rd228[0] + 1.4, PY + rd228[1] - 6);
+      ctx.moveTo(PX + rd228[0] + 2.8, PY + rd228[1]); ctx.lineTo(PX + rd228[0] + 4.4, PY + rd228[1] - 5);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(96,58,28,0.95)';
+      ctx.fillRect(PX + rd228[0] + 0.9, PY + rd228[1] - 7.4, 1.4, 2.2);
+    });
     /* Mountain ridges: east edge, north, and two peaks flanking
      * Cragfall. */
     function drawPeak(mx, my) {
