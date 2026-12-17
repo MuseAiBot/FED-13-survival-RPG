@@ -13319,6 +13319,22 @@
       ctx.fillStyle = 'rgba(96,96,110,0.65)';
       ctx.fillRect(cx - 6.4, cy + 5.6, 1.4, 1);
       ctx.fillRect(cx + 5.6, cy + 5.6, 1.4, 1);
+      /* V227 CRAGFALL: dark crag crack zigzag and a pale fall
+       * streak down the centre peak, so the story mountain
+       * reads crag and falling water, not a soft grey blob.
+       * Inside the ring, ghost alpha unchanged. */
+      if (id === 'cragfall') {
+        ctx.strokeStyle = '#2e3448'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx + 2.2, cy - 4.6); ctx.lineTo(cx + 0.8, cy - 1.8);
+        ctx.lineTo(cx + 2.4, cy + 0.8); ctx.lineTo(cx + 1.2, cy + 4.6);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(190,226,250,0.95)'; ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(cx - 0.6, cy - 3.4); ctx.lineTo(cx - 1.2, cy + 0.4);
+        ctx.lineTo(cx - 0.4, cy + 4.8);
+        ctx.stroke(); ctx.lineCap = 'butt';
+      }
     } else if (type === 'forest') {
       /* V159: ground shadow under the tree cluster. */
       ctx.fillStyle = 'rgba(60,40,15,0.25)';
@@ -14357,7 +14373,7 @@
     /* V176: land checker grid killed to a whisper, it read as
      * graph paper through the wash. Sea graticule carries the
      * chart-paper feel now. */
-    ctx.strokeStyle = 'rgba(120,90,40,0.055)'; /* V217 faint parchment grid reads */
+    ctx.strokeStyle = 'rgba(120,90,40,0.10)'; /* V227 parchment grid reads, FFTA faint grid lines (study w2) */
     ctx.lineWidth = 1;
     var gi;
     for (gi = 16; gi < PW; gi += 16) {
@@ -14777,6 +14793,18 @@
       }
       ctx.strokeStyle = 'rgba(74,96,44,0.68)';
       ctx.beginPath(); ctx.ellipse(PX + fd[0], PY + fd[1], fd[2] / 2, fd[3] / 2, 0, Math.PI * 0.08, Math.PI * 0.62); ctx.stroke();
+      /* V227 BARLEYFORD FIELD: amber wheat-head ticks standing
+       * on the west gold plot furrows, so Barleyford barley
+       * identity reaches its terrain, FFTA plains pictogram
+       * ground. Terrain paint, before roads and labels. */
+      if (fd[0] === 58) {
+        ctx.strokeStyle = '#5a4416'; ctx.lineWidth = 1;
+        [[48, 80], [55, 78], [62, 80], [68, 78], [51, 85], [59, 86], [66, 84]].forEach(function (wh) {
+          ctx.beginPath(); ctx.moveTo(PX + wh[0], PY + wh[1] + 2.4); ctx.lineTo(PX + wh[0], PY + wh[1] - 0.6); ctx.stroke();
+          ctx.fillStyle = '#d98a1e';
+          ctx.beginPath(); ctx.ellipse(PX + wh[0], PY + wh[1] - 1.4, 0.9, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+        });
+      }
     });
     /* Lakes: south-center and north-west. */
     /* V157 LAKES: irregular hand-drawn shores (quadratic curves
@@ -14974,6 +15002,25 @@
      * Hollowmoot ring, still the Hollowmoot forest surround. */
     drawTreePatch(196, 58, 2, 2);
     drawTreePatch(52, 165, 3, 2);
+    /* V227 HOLLOWMOOT FOREST GROUND: dark forest wash and two
+     * round-canopy oaks south-east of the Hollowmoot disc, so
+     * the forest node sits in forest terrain like FFTA forest
+     * clusters, not alone on tan parchment. Clear of the disc
+     * (ends x237), blank point (224,86), bridge (215,69) and
+     * both east plaques; terrain paint before roads/labels. */
+    ctx.fillStyle = 'rgba(34,74,34,0.30)';
+    ctx.beginPath(); ctx.ellipse(PX + 235, PY + 81, 10, 6.4, 0, 0, Math.PI * 2); ctx.fill();
+    [[239, 79], [232, 84]].forEach(function (oak227) {
+      ctx.fillStyle = '#4a3420'; ctx.fillRect(PX + oak227[0] - 0.7, PY + oak227[1] + 1.6, 1.4, 3);
+      ctx.fillStyle = '#2e5c22';
+      ctx.beginPath(); ctx.arc(PX + oak227[0], PY + oak227[1], 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#3f7a30';
+      ctx.beginPath(); ctx.arc(PX + oak227[0] - 1.4, PY + oak227[1] - 1.2, 2.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(190,225,150,0.85)';
+      ctx.fillRect(PX + oak227[0] - 2, PY + oak227[1] - 2.2, 1.2, 1);
+      ctx.strokeStyle = 'rgba(30,60,26,0.7)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(PX + oak227[0], PY + oak227[1], 3.6, Math.PI * 0.15, Math.PI * 0.9); ctx.stroke();
+    });
     /* Mountain ridges: east edge, north, and two peaks flanking
      * Cragfall. */
     function drawPeak(mx, my) {
@@ -15243,6 +15290,22 @@
       ctx.fillRect(PX + 183.2, PY + 115.6, 1.3, 2);
       ctx.fillStyle = 'rgba(90,84,70,0.8)';
       ctx.fillRect(PX + 173.6, PY + 127, 2, 1.2); ctx.fillRect(PX + 193, PY + 127.4, 1.8, 1.1);
+      /* V227 KEEP: red pennant on the keep roof and a dashed
+       * dirt footpath west to the blank point, so the dungeon
+       * pictogram reads held and reached, FFTA dungeon ground,
+       * not a grey castle floating on green. Banner clears the
+       * Reedbridge plaque (bottom y102); terrain paint only. */
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(PX + 180.5, PY + 111); ctx.lineTo(PX + 180.5, PY + 105.6); ctx.stroke();
+      ctx.fillStyle = '#c8321e';
+      ctx.beginPath();
+      ctx.moveTo(PX + 180.5, PY + 105.6); ctx.lineTo(PX + 186.4, PY + 107.2); ctx.lineTo(PX + 180.5, PY + 108.8);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,116,64,0.75)'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 2]);
+      ctx.beginPath();
+      ctx.moveTo(PX + 176, PY + 126.5);
+      ctx.quadraticCurveTo(PX + 169, PY + 129, PX + 163.5, PY + 124.5);
+      ctx.stroke(); ctx.setLineDash([]);
     }
     /* V168 RIVER (audit part01 #8): two control points bow a
      * few px so the course meanders instead of running as a
@@ -15403,16 +15466,21 @@
      * road loop so the cream disc breaks the red route
      * instead of the route crossing the disc. */
     [[86, 66], [150, 74], [224, 86], [159, 123], [72, 131]] /* V225 blank off Hollowmoot plaque: (157,73) clearance -1.78, (150,74) +4.41 and nearer the bowed route; V223 blanks break routes like unplaced FFTA points */.forEach(function (bp) {
+      /* V227 BLANK POINTS: smaller pale blue-grey rings, the
+       * FFTA unplaced point read (study: plain rings clearly
+       * smaller than placed icons), so blanks stop competing
+       * with the eight placed discs as cream coins. Centres
+       * and route break unchanged, still no hit area. */
       ctx.fillStyle = 'rgba(60,40,15,0.22)';
-      ctx.beginPath(); ctx.arc(PX + bp[0] + 0.7, PY + bp[1] + 1.2, 4.6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(246,232,192,0.92)';
-      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 4.6, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(74,50,24,0.85)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 4.6, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(150,116,64,0.55)';
+      ctx.beginPath(); ctx.arc(PX + bp[0] + 0.7, PY + bp[1] + 1.2, 3.9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(214,226,232,0.92)';
+      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 3.9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(70,90,110,0.9)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 3.9, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,140,160,0.6)';
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 2.6, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(PX + bp[0], PY + bp[1], 2.1, 0, Math.PI * 2); ctx.stroke();
     });
     /* V163 RIVER: reed tufts on both banks, spring rings where
      * the river enters at the top edge and a delta fan where it
