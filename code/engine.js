@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v219';
+  var BUILD_ITERATION = 'v220';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
