@@ -14551,7 +14551,7 @@
      * to the frame edge. Painted after the land fill and shallows
      * (which cover pre-land paint in the margins), before
      * terrain, roads and labels; centres sit on open sea. */
-    [[11, 76], [9, 104], [10, 150], [249, 60], [249, 96], [248, 144], [241, 25]].forEach(function (wv225) {
+    [[11, 76], [9, 104], [10, 150], [249, 60], [248, 144] /* V235 EAST wave arc dropped */, [241, 25]].forEach(function (wv225) {
       ctx.strokeStyle = 'rgba(238,248,255,0.75)';
       ctx.lineWidth = 1.1;
       ctx.beginPath();
@@ -14596,7 +14596,7 @@
      * dark forest east, grey highland centre, warm desert
      * south-east). Still clipped to land, still painted before
      * roads, icons and labels. */
-    region(212, 40, 56, 28, '240,246,252', 0.60); /* V176: snow wash softened, was a white fog blob */
+    region(212, 40, 56, 28, '240,246,252', 0.50); /* V235 EAST snow trim */ /* V176: snow wash softened, was a white fog blob */
     /* V177 SNOW: blue drift contours on the NE snowfield
      * so it reads as snow ground, not an eraser smudge.
      * Paint only, clear of Dreamrest plaque by position. */
@@ -14615,7 +14615,7 @@
     });
     region(52, 108, 62, 50, '96,150,66', 0.48); /* V224 gold land first: green is plains/forest patch, not the landmass (FFTA study) */
     region(122, 124, 56, 42, '110,162,72', 0.44); /* V224 */
-    region(228, 88, 40, 54, '54,98,50', 0.52); /* V220 */
+    region(228, 88, 40, 54, '54,98,50', 0.42); /* V235 EAST forest trim */ /* V220 */
     region(128, 80, 48, 30, '134,134,150', 0.60);
     region(96, 44, 66, 26, '196,178,116', 0.50);
     region(158, 168, 70, 24, '228,196,128', 0.62);
@@ -15306,7 +15306,7 @@
      * moves north to open ground west of the river, clear of
      * the Dreamrest, Reedbridge and Hollowmoot plaques and the
      * Hollowmoot ring, still the Hollowmoot forest surround. */
-    drawTreePatch(196, 58, 2, 2);
+    /* V235 EAST: patch at (196,58) removed, its trees were detailClear-blocked and only the canopy blob painted behind the Hollowmoot plaque. */
     drawTreePatch(52, 165, 3, 2);
     /* V227 HOLLOWMOOT FOREST GROUND: dark forest wash and two
      * round-canopy oaks south-east of the Hollowmoot disc, so
@@ -15316,7 +15316,7 @@
      * both east plaques; terrain paint before roads/labels. */
     ctx.fillStyle = 'rgba(34,74,34,0.30)';
     ctx.beginPath(); ctx.ellipse(PX + 235, PY + 81, 10, 6.4, 0, 0, Math.PI * 2); ctx.fill();
-    [[239, 79], [232, 84]].forEach(function (oak227) {
+    [[239, 79]] /* V235 EAST: second oak dropped, east strip breathing room */.forEach(function (oak227) {
       ctx.fillStyle = '#4a3420'; ctx.fillRect(PX + oak227[0] - 0.7, PY + oak227[1] + 1.6, 1.4, 3);
       ctx.fillStyle = '#2e5c22';
       ctx.beginPath(); ctx.arc(PX + oak227[0], PY + oak227[1], 3.6, 0, Math.PI * 2); ctx.fill();
@@ -15443,10 +15443,10 @@
     ctx.lineTo(PX + 244, PY + 152);
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(96,96,110,0.5)';
-    [[229, 104], [232, 120], [228, 136], [233, 150], [240, 98], [241, 130]].forEach(function (sc) {
+    [[229, 104], [232, 120], [228, 136], [233, 150]].forEach(function (sc) {
       ctx.fillRect(PX + sc[0], PY + sc[1], 1.6, 1);
     });
-    drawPeak(234, 94); drawPeak(238, 111); drawPeak(233, 127); drawPeak(237, 145);
+    drawPeak(234, 94); drawPeak(233, 127); drawPeak(237, 145); /* V235 EAST: peak level with Reedbridge ring dropped */
     /* V170 CAVE: a dark cave mouth in the east ridge shade
      * between the lower peaks, the FFTA dungeon pictogram
      * read on the chart. Guarded by detailClear, clear of
@@ -15638,12 +15638,12 @@
        * not a grey castle floating on green. Banner clears the
        * Reedbridge plaque (bottom y102); terrain paint only. */
       ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.moveTo(PX + 180.5, PY + 111); ctx.lineTo(PX + 180.5, PY + 105.6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(PX + 180.5, PY + 111); ctx.lineTo(PX + 180.5, PY + 108); /* V235 EAST: pennant clear of Reedbridge plaque */ ctx.stroke();
       ctx.fillStyle = '#c8321e';
       ctx.beginPath();
-      ctx.moveTo(PX + 180.5, PY + 105.6); ctx.lineTo(PX + 186.4, PY + 107.2); ctx.lineTo(PX + 180.5, PY + 108.8);
+      ctx.moveTo(PX + 180.5, PY + 108); ctx.lineTo(PX + 184, PY + 109.2); ctx.lineTo(PX + 180.5, PY + 110.4);
       ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(150,116,64,0.75)'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 2]);
+      ctx.strokeStyle = 'rgba(150,116,64,0.45)'; /* V235 EAST footpath fade */ ctx.lineWidth = 1.6; ctx.setLineDash([3, 2]);
       ctx.beginPath();
       ctx.moveTo(PX + 176, PY + 126.5);
       ctx.quadraticCurveTo(PX + 169, PY + 129, PX + 163.5, PY + 124.5);
@@ -15656,14 +15656,14 @@
      * Painted with the terrain before river, roads, rings and
      * plaques, so every route and label stays crisp; nodes,
      * labels and routes unmoved. */
-    ctx.fillStyle = 'rgba(246,238,214,0.26)';
+    ctx.fillStyle = 'rgba(246,238,214,0.34)'; /* V235 EAST inner clearing up */
     [[172, 46, 36, 11], [182, 66, 36, 11], [174, 95, 38, 10]].forEach(function (ec) {
       ctx.beginPath();
       ctx.ellipse(PX + ec[0], PY + ec[1], ec[2], ec[3], 0, 0, Math.PI * 2);
       ctx.fill();
     });
-    ctx.fillStyle = 'rgba(246,238,214,0.16)';
-    [[172, 46, 44, 14], [182, 66, 44, 14], [174, 95, 46, 13]].forEach(function (ec2) {
+    ctx.fillStyle = 'rgba(246,238,214,0.12)'; /* V235 EAST outer halo shrunk, halos no longer merge */
+    [[172, 46, 36, 11], [182, 66, 36, 11], [174, 95, 38, 11]].forEach(function (ec2) {
       ctx.beginPath();
       ctx.ellipse(PX + ec2[0], PY + ec2[1], ec2[2], ec2[3], 0, 0, Math.PI * 2);
       ctx.fill();
@@ -16021,7 +16021,7 @@
     var cx0 = PX + 15, cy0 = PY + 45; /* V194 compass NW + smaller: banner-tip gap 2.3 to 3.5px, arc gap 2.5 to 4.5px, west edge stays on parchment */
     /* V158 COMPASS: double ring, diagonal ticks, split north
      * point (red west half, ink east half), FFTA chart rose. */
-    ctx.fillStyle = 'rgba(246,232,196,0.5)';
+    ctx.fillStyle = 'rgba(246,232,196,0.92)'; /* V235 compass backing opaque, terrain no longer bleeds through disc */
     ctx.beginPath(); ctx.arc(cx0, cy0, 7.9, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#5a3a22';
     ctx.lineWidth = 1;
