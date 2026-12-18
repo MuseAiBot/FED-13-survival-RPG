@@ -15654,33 +15654,56 @@
     [[191, 177.4], [203, 177.6], [215, 177.4], [197, 172.6], [210, 171.8]].forEach(function (dff) {
       ctx.fillRect(PX + dff[0], PY + dff[1], 1.6, 0.9);
     });
-    /* V231 DELTA MOUTH FOAM: broken cream foam arcs where each
-     * distributary meets the south sea, over a narrow deeper
-     * offshore band, so the mouths read as active water on the
-     * FFTA chart instead of blue stripes hitting the footer.
+    /* V232 DELTA MOUTH FOAM LIFT: the V231 arcs centred
+     * y176.4 r3.6 bottomed at y180, under the footer strip
+     * (top y178, painted later), so only the arc end ticks
+     * survived and the east tick blended into the turquoise
+     * shallows (play probe mouth cream 191:32 203:16 215:0).
+     * Arcs and deep band lifted wholly above the footer,
+     * slightly fatter, flecks raised and enlarged, so all
+     * three mouths read as active water on the FFTA chart.
      * Clear of the Dunewell plaque and the cactus (215,174);
      * channels, nodes and labels unmoved. */
-    ctx.strokeStyle = 'rgba(46,92,150,0.45)';
-    ctx.lineWidth = 2.4;
-    [[191, 176.8], [203, 177], [215, 176.8]].forEach(function (dm) {
+    ctx.strokeStyle = 'rgba(46,92,150,0.55)';
+    ctx.lineWidth = 2.6;
+    [[191, 174.2], [203, 174.4], [215, 174.2]].forEach(function (dm) {
       ctx.beginPath();
-      ctx.arc(PX + dm[0], PY + dm[1], 4.6, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.arc(PX + dm[0], PY + dm[1], 4.0, Math.PI * 0.15, Math.PI * 0.85);
       ctx.stroke();
     });
-    ctx.strokeStyle = 'rgba(250,246,230,0.95)';
-    ctx.lineWidth = 1.3;
-    ctx.setLineDash([2.2, 1.6]);
-    [[191, 176.4], [203, 176.6], [215, 176.4]].forEach(function (dm2) {
+    ctx.strokeStyle = 'rgba(250,246,230,0.98)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([2.6, 1.4]);
+    [[191, 173.4], [203, 173.6], [215, 173.4]].forEach(function (dm2) {
       ctx.beginPath();
       ctx.arc(PX + dm2[0], PY + dm2[1], 3.6, Math.PI * 0.1, Math.PI * 0.9);
       ctx.stroke();
     });
     ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(250,246,230,0.9)';
-    [[187.5, 175.2], [194.5, 175.6], [199.5, 175.4], [206.5, 175.8],
-     [211.5, 175.2], [218, 175.6]].forEach(function (df2) {
-      ctx.fillRect(PX + df2[0], PY + df2[1], 1.8, 1);
+    ctx.fillStyle = 'rgba(250,246,230,0.95)';
+    [[187.3, 172.6], [194.3, 173], [199.3, 172.8], [206.3, 173.2],
+     [211.3, 172.6], [217.8, 173]].forEach(function (df2) {
+      ctx.fillRect(PX + df2[0], PY + df2[1], 2.2, 1.2);
     });
+    /* V232 COAST FOAM CONTINUITY: broken cream arcs tying the
+     * delta foam family east along the SE coast and into the
+     * west bay, matching the V159 coast scallops so the chart
+     * sea edge reads as one inked FFTA coastline. Paint only,
+     * clear of plaques, rings and the footer. */
+    ctx.strokeStyle = 'rgba(250,246,230,0.9)';
+    ctx.lineWidth = 1.3;
+    ctx.setLineDash([2.4, 1.5]);
+    [[224, 171.5], [233, 167], [240.5, 160.5]].forEach(function (cf) {
+      ctx.beginPath();
+      ctx.ellipse(PX + cf[0], PY + cf[1], 3.6, 2.2, -0.6, Math.PI * 0.05, Math.PI * 0.95);
+      ctx.stroke();
+    });
+    [[13, 66], [11.5, 76], [13, 86]].forEach(function (wf) {
+      ctx.beginPath();
+      ctx.ellipse(PX + wf[0], PY + wf[1], 2.4, 3.6, 0, -Math.PI * 0.42, Math.PI * 0.42);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
     ctx.lineCap = 'butt';
     /* V170 RIVER: white riffle chevrons at the bends and grey
      * pebbles on the west bank, so the course reads as moving
