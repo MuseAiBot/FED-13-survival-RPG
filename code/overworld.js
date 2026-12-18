@@ -396,6 +396,24 @@
   // party count and location. drawBottomView() paints it over
   // whatever the last screen left, so a grid VICTORY frame is gone
   // the moment the overworld takes over, not just on first start.
+  /* V234 BOTTOM TEXT FIT: the Main Mission band line was sized
+   * by character math with about 6px margin at nominal 0.6em
+   * monospace advance; on a wider substituted monospace the
+   * line ran off the right edge in towns and on the Realm Map
+   * (v233 play, lane4 shot 30-realm-map). Every bottom line
+   * that can grow now measures itself and shrinks in 0.5px
+   * steps until it fits its band, so no device font can clip
+   * it. Paint only; text and geometry unchanged. */
+  function fitBottomText(bctx, text, x, y, basePx, maxW) {
+    var px = basePx;
+    bctx.font = px + 'px monospace';
+    while (px > 6.5 && bctx.measureText(text).width > maxW) {
+      px -= 0.5;
+      bctx.font = px + 'px monospace';
+    }
+    bctx.fillText(text, x, y);
+    bctx.font = basePx + 'px monospace';
+  }
   function drawBottomView() {
     try {
       var b = null;
@@ -451,7 +469,7 @@
        * roster by design (see onWildBattleEnd), the party is the
        * deployed team, so the count only moves when the party
        * itself changes. */
-      bctx.fillText('Party: ' + party.length + '  Location: ' + MAPS[state.mapId].name, 10, 88);
+      fitBottomText(bctx, 'Party: ' + party.length + '  Location: ' + MAPS[state.mapId].name, 10, 88, 10, w - 20);
       bctx.fillStyle = '#8888aa';
       // V61 B-3: the bank caption belongs to Saltquay, the town
       // where the Monster Bank branch is, and to the bank menu
@@ -633,7 +651,7 @@
       var bag = (st.bag) || {};
       bctx.fillStyle = '#c8c8e8';
       bctx.font = '8px monospace';
-      bctx.fillText('Bag: Snare Orbs ' + (bag.snareOrbs || 0) + '  Potions ' + (bag.potions || 0), 10, 146);
+      fitBottomText(bctx, 'Bag: Snare Orbs ' + (bag.snareOrbs || 0) + '  Potions ' + (bag.potions || 0), 10, 146, 8, w - 20);
       // V43 A12: the lead line also carries the lead's live HP numbers.
       var leadHp = '';
       if (party.length && typeof party[0].hp === 'number' && party[0].maxHp) {
@@ -643,7 +661,7 @@
       var leadLine = party.length
         ? 'Lead: ' + String(party[0].name || '?') + ' Lv ' + (party[0].level || 1) + leadHp
         : 'Lead: none yet';
-      bctx.fillText(leadLine, 10, 158);
+      fitBottomText(bctx, leadLine, 10, 158, 8, w - 20);
       bctx.fillStyle = '#1c2a4a';
       bctx.fillRect(10, 170, w - 20, 16);
       bctx.strokeStyle = '#d9a441';
@@ -654,7 +672,7 @@
       // was still open, pitching it as untaken on every screen.
       // Post-trial it says DONE instead.
       var mm1Done = st.flags && st.flags.mainMission1Complete;
-      bctx.fillText(mm1Done ? 'Main Mission 1: DONE - Maren Saltwright beaten' : 'Main Mission 1: Maren Saltwright - 1,000,000 Cr', 14, 175);
+      fitBottomText(bctx, mm1Done ? 'Main Mission 1: DONE - Maren Saltwright beaten' : 'Main Mission 1: Maren Saltwright - 1,000,000 Cr', 14, 175, 8, w - 34);
       bctx.restore();
       return true;
     } catch (e) { return false; }
@@ -15929,10 +15947,21 @@
      * delta foam family east along the SE coast and into the
      * west bay, matching the V159 coast scallops so the chart
      * sea edge reads as one inked FFTA coastline. Paint only,
-     * clear of plaques, rings and the footer. */
-    ctx.strokeStyle = 'rgba(250,246,230,0.9)';
-    ctx.lineWidth = 1.3;
-    ctx.setLineDash([2.4, 1.5]);
+     * clear of plaques, rings and the footer.
+     * V234 COAST FOAM LIFT: v233 play measured the middle arcs
+     * (233,167) and (11.5,76) at 0 strict cream px. One thin
+     * dashed stroke on diagonal/steep runs has no full
+     * coverage core pixel, so it blends under cream; the delta
+     * mouths pass because a fatter arc stacks with solid
+     * flecks. Coast arcs now match the delta weight (alpha
+     * 0.98, width 1.6, dash 2.6/1.4) and each arc gains one
+     * solid crest fleck in delta fleck style. NE coast arcs
+     * join the family so the foam runs unbroken from the west
+     * bay around to the delta. Centres, radii, labels, nodes
+     * unmoved; flecks clear of plaques, compass and footer. */
+    ctx.strokeStyle = 'rgba(250,246,230,0.98)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([2.6, 1.4]);
     [[224, 171.5], [233, 167], [240.5, 160.5]].forEach(function (cf) {
       ctx.beginPath();
       ctx.ellipse(PX + cf[0], PY + cf[1], 3.6, 2.2, -0.6, Math.PI * 0.05, Math.PI * 0.95);
@@ -15943,7 +15972,17 @@
       ctx.ellipse(PX + wf[0], PY + wf[1], 2.4, 3.6, 0, -Math.PI * 0.42, Math.PI * 0.42);
       ctx.stroke();
     });
+    [[238, 34], [244, 44], [246, 56]].forEach(function (nf) {
+      ctx.beginPath();
+      ctx.ellipse(PX + nf[0], PY + nf[1], 2.4, 3.6, 0, -Math.PI * 0.42, Math.PI * 0.42);
+      ctx.stroke();
+    });
     ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(250,246,230,0.95)';
+    [[224, 173], [233, 168], [241, 162], [14, 65], [13, 75],
+     [14, 85], [239, 33], [245, 43], [247, 55]].forEach(function (cff) {
+      ctx.fillRect(PX + cff[0], PY + cff[1], 2.2, 1.2);
+    });
     ctx.lineCap = 'butt';
     /* V170 RIVER: white riffle chevrons at the bends and grey
      * pebbles on the west bank, so the course reads as moving
