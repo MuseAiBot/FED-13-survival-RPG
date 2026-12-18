@@ -15392,6 +15392,25 @@
       ctx.quadraticCurveTo(PX + 169, PY + 129, PX + 163.5, PY + 124.5);
       ctx.stroke(); ctx.setLineDash([]);
     }
+    /* V231 EAST CLEARING: quiet parchment clearings behind the
+     * Dreamrest, Hollowmoot and Reedbridge plaque rows mute the
+     * snow, forest and peak detail crowding the east cluster,
+     * FFTA flat gold land with pictograms and ink dominant.
+     * Painted with the terrain before river, roads, rings and
+     * plaques, so every route and label stays crisp; nodes,
+     * labels and routes unmoved. */
+    ctx.fillStyle = 'rgba(246,238,214,0.26)';
+    [[172, 46, 36, 11], [182, 66, 36, 11], [174, 95, 38, 10]].forEach(function (ec) {
+      ctx.beginPath();
+      ctx.ellipse(PX + ec[0], PY + ec[1], ec[2], ec[3], 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(246,238,214,0.16)';
+    [[172, 46, 44, 14], [182, 66, 44, 14], [174, 95, 46, 13]].forEach(function (ec2) {
+      ctx.beginPath();
+      ctx.ellipse(PX + ec2[0], PY + ec2[1], ec2[2], ec2[3], 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
     /* V168 RIVER (audit part01 #8): two control points bow a
      * few px so the course meanders instead of running as a
      * straight border stripe: upper reach 2px west, lower reach
@@ -15634,6 +15653,33 @@
     ctx.fillStyle = 'rgba(248,252,255,0.85)';
     [[191, 177.4], [203, 177.6], [215, 177.4], [197, 172.6], [210, 171.8]].forEach(function (dff) {
       ctx.fillRect(PX + dff[0], PY + dff[1], 1.6, 0.9);
+    });
+    /* V231 DELTA MOUTH FOAM: broken cream foam arcs where each
+     * distributary meets the south sea, over a narrow deeper
+     * offshore band, so the mouths read as active water on the
+     * FFTA chart instead of blue stripes hitting the footer.
+     * Clear of the Dunewell plaque and the cactus (215,174);
+     * channels, nodes and labels unmoved. */
+    ctx.strokeStyle = 'rgba(46,92,150,0.45)';
+    ctx.lineWidth = 2.4;
+    [[191, 176.8], [203, 177], [215, 176.8]].forEach(function (dm) {
+      ctx.beginPath();
+      ctx.arc(PX + dm[0], PY + dm[1], 4.6, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.stroke();
+    });
+    ctx.strokeStyle = 'rgba(250,246,230,0.95)';
+    ctx.lineWidth = 1.3;
+    ctx.setLineDash([2.2, 1.6]);
+    [[191, 176.4], [203, 176.6], [215, 176.4]].forEach(function (dm2) {
+      ctx.beginPath();
+      ctx.arc(PX + dm2[0], PY + dm2[1], 3.6, Math.PI * 0.1, Math.PI * 0.9);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(250,246,230,0.9)';
+    [[187.5, 175.2], [194.5, 175.6], [199.5, 175.4], [206.5, 175.8],
+     [211.5, 175.2], [218, 175.6]].forEach(function (df2) {
+      ctx.fillRect(PX + df2[0], PY + df2[1], 1.8, 1);
     });
     ctx.lineCap = 'butt';
     /* V170 RIVER: white riffle chevrons at the bends and grey
@@ -16113,7 +16159,7 @@
            * Barleyford 0.30), so east ghost discs (Reedbridge,
            * Dunewell) sit at the same washed saturation as the
            * west instead of reading nearer visited. */
-          ctx.fillStyle = n.type === 'forest' ? 'rgba(240,236,222,0.42)' : 'rgba(240,236,222,0.30)';
+          ctx.fillStyle = n.type === 'forest' ? 'rgba(240,236,222,0.36)' : 'rgba(240,236,222,0.30)'; /* V231 forest ghost wash nearer the common 0.30, canopy still calm vs visited */
           ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 0.42; /* V224 ghost ring type colour readable fresh, label ink kept */
