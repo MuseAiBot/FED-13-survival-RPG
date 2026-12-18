@@ -13015,7 +13015,16 @@
       state.realmNotice = state.realmInfo;
       return;
     }
-    if (!best) return;
+    if (!best) {
+      /* V236: pressing toward no node at all (up/left at
+       * Gatehollow) clears a stale Locked notice instead of
+       * leaving the last locked road up. No move, no day. */
+      if (state.realmNotice && state.realmNotice.indexOf('Locked:') === 0) {
+        state.realmNotice = '';
+        if (state.realmInfo && state.realmInfo.indexOf('Locked:') === 0) state.realmInfo = '';
+      }
+      return;
+    }
     state.realmInfo = '';
     realmStartPath([best]);
   }
@@ -14967,7 +14976,7 @@
      * blank tan wash east of the river. Every spot is
      * detailClear-guarded and inside the land clip; the
      * Dunewell plaque, ring, river and road are untouched. */
-    [[228, 168, 1], [215, 174, 0.72]].forEach(function (cc) {
+    [[228, 168, 1]] /* V236 SE declutter: small cactus dropped */.forEach(function (cc) {
       if (!detailClear(cc[0], cc[1])) return;
       var cs = cc[2];
       ctx.fillStyle = 'rgba(60,40,15,0.25)';
@@ -14993,7 +15002,7 @@
       ctx.fillStyle = '#e86a8a';
       ctx.beginPath(); ctx.arc(PX + cc[0], PY + cc[1] - 8.6 * cs, 1.1, 0, Math.PI * 2); ctx.fill();
     });
-    [[238, 158], [222, 150]].forEach(function (rk2) {
+    [[238, 158]] /* V236 SE declutter: rock 222,150 dropped */.forEach(function (rk2) {
       if (!detailClear(rk2[0], rk2[1])) return;
       ctx.fillStyle = 'rgba(60,40,15,0.25)';
       ctx.beginPath(); ctx.ellipse(PX + rk2[0] + 1, PY + rk2[1] + 2.4, 4.4, 1.2, 0, 0, Math.PI * 2); ctx.fill();
@@ -15346,7 +15355,7 @@
       ctx.fillRect(PX + sp228[0], PY + sp228[1] - 6, 1.6, 1.6);
       ctx.fillRect(PX + sp228[0] + 3.4, PY + sp228[1] - 5, 1.4, 1.4);
     });
-    [[221,133],[212,152],[211,168],[202,66],[197,148]].forEach(function (rd228) {
+    [[221,133],[211,168],[197,148]] /* V236 SE declutter: reed 212,152 dropped */.forEach(function (rd228) {
       if (!detailClear(rd228[0], rd228[1])) return;
       ctx.strokeStyle = 'rgba(38,96,44,0.9)';
       ctx.beginPath();
@@ -16236,28 +16245,28 @@
     var dateFontPx = 8;
     ctx.font = dateFontPx + 'px monospace';
     var dateW = ctx.measureText(dateText).width;
-    while (dateW > 102 && dateFontPx > 6.5) /* V221 chip right edge 248, cap fits slot x128-248 */ {
+    while (dateW > 97 && dateFontPx > 6.5) /* V236 chip right edge 243, cap fits slot x128-243, clear of frame */ {
       dateFontPx -= 0.5;
       ctx.font = dateFontPx + 'px monospace';
       dateW = ctx.measureText(dateText).width;
     }
     ctx.fillStyle = 'rgba(40,26,8,0.35)';
-    ctx.fillRect(PX + PW - 6 - dateW - 18, PY + 6, dateW + 16, 14); /* V200 shadow trimmed clear of gold frame */
+    ctx.fillRect(PX + PW - 11 - dateW - 18, PY + 6, dateW + 16, 14); /* V236 shadow follows chip left */
     ctx.fillStyle = 'rgba(58,40,20,0.9)';
-    ctx.fillRect(PX + PW - 8 - dateW - 18, PY + 4, dateW + 18, 14);
+    ctx.fillRect(PX + PW - 13 - dateW - 18, PY + 4, dateW + 18, 14); /* V236 chip right edge 243 */
     ctx.strokeStyle = 'rgba(217,164,65,0.9)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(PX + PW - 7.5 - dateW - 18, PY + 4.5, dateW + 17, 13);
+    ctx.strokeRect(PX + PW - 12.5 - dateW - 18, PY + 4.5, dateW + 17, 13);
     ctx.strokeStyle = 'rgba(255,233,168,0.35)';
-    ctx.strokeRect(PX + PW - 5.5 - dateW - 18, PY + 6.5, dateW + 13, 9);
+    ctx.strokeRect(PX + PW - 10.5 - dateW - 18, PY + 6.5, dateW + 13, 9);
     /* V172 CHIPS: FFTA plate colours on the date chip, blue
      * date plate and green clan funds plate with pale bevels,
      * same chip geometry and text. The split follows the Cr
      * portion width so the funds sit on the green plate. */
     var fundsText = 'Cr ' + formatCr(walletCr());
     var fundsW = ctx.measureText(fundsText).width;
-    var chipX = Math.max(PX + 128, PX + PW - 8 - dateW - 18); /* V174 slot clamp */
-    var splitX = PX + PW - 17 - fundsW - 5; /* V198 follows text inset */
+    var chipX = Math.max(PX + 128, PX + PW - 13 - dateW - 18); /* V236 slot clamp, chip left 5 */
+    var splitX = PX + PW - 22 - fundsW - 5; /* V236 follows text inset */
     var dateGrad = ctx.createLinearGradient(chipX, PY + 4, chipX, PY + 18);
     dateGrad.addColorStop(0, 'rgba(66,46,26,0.96)'); /* V178 unified HUD */
     dateGrad.addColorStop(1, 'rgba(44,30,16,0.96)');
@@ -16267,29 +16276,29 @@
     fundsGrad.addColorStop(0, 'rgba(66,46,26,0.96)');
     fundsGrad.addColorStop(1, 'rgba(44,30,16,0.96)');
     ctx.fillStyle = fundsGrad;
-    ctx.fillRect(splitX, PY + 4, PX + PW - 8 - splitX, 14);
+    ctx.fillRect(splitX, PY + 4, PX + PW - 13 - splitX, 14);
     ctx.fillStyle = 'rgba(220,242,255,0.5)';
     ctx.fillRect(chipX + 1, PY + 5, splitX - chipX - 2, 1);
     ctx.fillStyle = 'rgba(210,246,220,0.5)';
-    ctx.fillRect(splitX + 1, PY + 5, PX + PW - 9 - splitX, 1);
+    ctx.fillRect(splitX + 1, PY + 5, PX + PW - 14 - splitX, 1);
     ctx.fillStyle = 'rgba(217,164,65,0.9)';
     ctx.fillRect(splitX, PY + 4, 1, 14);
     ctx.fillStyle = '#5a8ac8'; ctx.fillRect(chipX + 1, PY + 16.4, splitX - chipX - 2, 1.2); /* V178 rules */
-    ctx.fillStyle = '#4aa864'; ctx.fillRect(splitX + 1, PY + 16.4, PX + PW - 9 - splitX, 1.2);
+    ctx.fillStyle = '#4aa864'; ctx.fillRect(splitX + 1, PY + 16.4, PX + PW - 14 - splitX, 1.2);
     ctx.strokeStyle = 'rgba(217,164,65,0.9)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(PX + PW - 7.5 - dateW - 18, PY + 4.5, dateW + 17, 13);
+    ctx.strokeRect(PX + PW - 12.5 - dateW - 18, PY + 4.5, dateW + 17, 13);
     /* V165 CHIPS: brass rivets in the date chip corners to
      * match the v164 title chip, both chart plates nailed on
      * the same way. Paint only, text unmoved. */
     ctx.fillStyle = '#d9a441';
-    [[PX + PW - 19 - dateW, PY + 7], [PX + PW - 11, PY + 7],
-     [PX + PW - 19 - dateW, PY + 15], [PX + PW - 11, PY + 15]].forEach(function (rv2) {
+    [[PX + PW - 24 - dateW, PY + 7], [PX + PW - 16, PY + 7],
+     [PX + PW - 24 - dateW, PY + 15], [PX + PW - 16, PY + 15]].forEach(function (rv2) {
       ctx.beginPath(); ctx.arc(rv2[0], rv2[1], 1.1, 0, Math.PI * 2); ctx.fill();
     });
     ctx.fillStyle = '#ffe9a8';
     ctx.textAlign = 'right';
-    ctx.fillText(dateText, PX + PW - 20, /* V198 right padding, digit clears rivet */ PY + 4 + Math.round((14 - dateFontPx) / 2)); /* V188: inset 10 to 13, last Cr digit clears rivet and chip edge at 1,000,000. */
+    ctx.fillText(dateText, PX + PW - 25, /* V236 right padding, digit clears rivet and frame */ PY + 4 + Math.round((14 - dateFontPx) / 2)); /* V188: inset 10 to 13, last Cr digit clears rivet and chip edge at 1,000,000. */
     ctx.textAlign = 'left';
     /* V174 DAY PLATE: fixed slot x66..126 between the title
      * and date chips. The v173 plate hung off the date chip
@@ -16989,7 +16998,11 @@
     if (!el) return;
     var place185 = ((state.mode === 'realmmap' || state.mode === 'realmloading') && REALM_NODES[state.realmNode])
       ? REALM_NODES[state.realmNode].name : MAPS[state.mapId].name; /* V185 */
-    var text = place185 + ' - ' + PERIODS[state.period].label;
+    /* V236: Realm and XIV loading never run the field period
+     * tick, so the header kept the stale default Day at a
+     * Morning clock. Auto period reads the clock here. */
+    var periodKey236 = state.periodAuto ? periodForHour(new Date().getHours()) : state.period;
+    var text = place185 + ' - ' + PERIODS[periodKey236].label;
     if (state._locText !== text) { state._locText = text; el.textContent = text; }
   }
   function setFieldHint(text) {
