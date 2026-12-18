@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v232';
+  var BUILD_ITERATION = 'v233';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -3953,8 +3953,10 @@
   /* V216 OPENING INTRO (Git-FED Dec 16): the exact approved Blood
    * and Ice cover shows first when the game turns on, company-logo
    * style, over the exact worlds atmosphere art on the bottom
-   * screen. Any confirm, start, cancel or menu press, a canvas tap,
-   * or 4 seconds advances cleanly to the title. Cold start, New
+   * screen. V233 (Git-FED Dec 18): intro screens only go away
+   * when someone actually clicks or presses. No timer advance.
+   * Any confirm, start, cancel or menu press, or a canvas tap,
+   * advances cleanly to the title. Cold start, New
    * Game and Continue all live on the title, untouched. */
   var splashAt = 0;
   function drawSplashCover(ctx, path, t) {
@@ -3995,7 +3997,7 @@
     ctx.fillStyle = '#d9a441'; ctx.fillRect(0, H - 18, W, 1);
     ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.font = 'bold 9px monospace';
     ctx.globalAlpha = pulse; ctx.fillStyle = '#ffe9a8';
-    ctx.fillText('PRESS A OR START', 128, H - 14); ctx.restore();
+    ctx.fillText('CLICK OR PRESS A TO CONTINUE', 128, H - 14); ctx.restore();
   }
   screens.splash = {
     enter: function () { splashAt = Date.now(); },
@@ -4003,7 +4005,8 @@
       if (a === 'confirm' || a === 'start' || a === 'cancel' || a === 'menu') { setScreen('title'); }
     },
     update: function () {
-      if (splashAt && Date.now() - splashAt >= 4000) { setScreen('title'); }
+      /* V233: no auto-advance. The cover and worlds splash stay
+       * until an actual click, tap, or confirm/start press. */
     },
     draw: function (t) {
       drawSplashCover(topCtx, 'assets/intro-cutscene-cover.webp', t);

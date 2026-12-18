@@ -406,6 +406,13 @@
       var bctx = b.getContext('2d');
       if (!bctx) return false;
       var w = b.width || 256, h = b.height || 192;
+      if (state.mode === 'realmloading') {
+        bctx.save();
+        bctx.clearRect(0, 0, w, h);
+        drawRealmLoadingBottom(bctx, w, h);
+        bctx.restore();
+        return true;
+      }
       var st = (typeof FED13 !== 'undefined' && FED13.state) || {};
       var t = st.trainer || {};
       var party = st.party || [];
@@ -2656,6 +2663,8 @@
     realmInfo: '', // V118: one-line place description at the panel foot
     realmDest: null, // V173: { target, total, left } route days preview, transient, never saved
     realmNotice: '', // V173: per-day clan event notice line, transient, never saved
+    realmEntry: null, // V233: how the Realm Map was opened: 'new', 'continue', or 'menu'; session only, never saved
+    realmLoading: null, // V233: XIV fake loading beat {startedAt, entry}; waits for an actual press, never a timer
     cinematic: null, // { kind, step, beats } while a seal or arrival cinematic plays
     roadWalk: null, // { waypointIndex, moveT, paused } while the pilgrim road auto walk runs
     roadWalkPending: false,
@@ -3226,6 +3235,28 @@
    * trip, never a drop to the field. V118: the walker day and
    * roamer spots persist, so save on the way out. */
   function realmMapBack() {
+    /* V233 FFTA MAP FIRST: B depends on how the map was opened.
+     * New game: stay on the chart, Gatehollow entry is the way in,
+     * so B can never drop a brand-new player into Pokemon walking
+     * before the Final Fantasy map. Continue: B returns to the
+     * exact saved field underneath, no loadMap, no save, so the
+     * saved tile, interior, road, and direction all survive.
+     * Pause menu: the V116 round trip, unchanged. */
+    if (state.realmEntry === 'new') {
+      state.realmInfo = 'Press A to enter Gatehollow.';
+      state.realmNotice = 'Gatehollow waits below. Press A to enter.';
+      return;
+    }
+    if (state.realmEntry === 'continue') {
+      state.realmEntry = null;
+      state.realmAnim = null;
+      state.realmPath = [];
+      state.realmEngage = null;
+      state.realmDest = null;
+      clearHeld();
+      state.mode = 'field';
+      return;
+    }
     saveGame();
     state.mode = 'menu';
     state.menuIndex = MENU_ITEMS.indexOf('Map');
@@ -4515,6 +4546,17 @@
 
   function onKeyDown(e) {
     var code = e.code || e.key;
+    /* V233 XIV LOADING: waits for an actual press. Confirm,
+     * start, cancel, or menu dismisses exactly once; direction
+     * keys and held repeats never advance it or the map under it. */
+    if (state.mode === 'realmloading') {
+      if (!e.repeat && (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' ||
+          code === 'KeyZ' || code === 'KeyB' || code === 'KeyX' || code === 'Escape')) {
+        realmLoadingDismiss();
+      }
+      e.preventDefault();
+      return;
+    }
     // ADV-ROAD: A advances a cinematic. No movement during a cinematic
     // or during the pilgrim road auto walk. V107 B-ADVANCE: B also
     // advances a cinematic beat, one tap per beat, while A keeps its
@@ -4737,6 +4779,10 @@
      * confirm (title, intro, dialogue, menus, battles), as before. */
     if (a === 'start' && state.mode === 'field') a = 'menu';
     else if (a === 'start') a = 'confirm';
+    if (state.mode === 'realmloading') {
+      if (a === 'confirm' || a === 'cancel' || a === 'menu') realmLoadingDismiss();
+      return true;
+    }
     if (state.mode === 'cinematic') {
       if (a === 'confirm') { advanceCinematic(); return true; }
       /* V107 B-ADVANCE: the touch B button advances a cinematic
@@ -12683,13 +12729,68 @@
     h = (h ^ (h >> 13)) * 1274126177;
     return ((h ^ (h >> 16)) >>> 0) / 4294967295;
   }
-  function realmNeighbors(id) {
+  function realmRawNeighbors(id) {
     var out = [];
     for (var i = 0; i < REALM_EDGES.length; i++) {
       if (REALM_EDGES[i][0] === id) out.push(REALM_EDGES[i][1]);
       else if (REALM_EDGES[i][1] === id) out.push(REALM_EDGES[i][0]);
     }
     return out;
+  }
+  /* V233 FFTA MAP FIRST (Git-FED Dec 18): the Realm Map is the
+   * first walking surface, so its roads open only when the story
+   * opens them. Locks key on story flags only, never visitedMaps
+   * or saltquayArrived, which Realm arrival itself can earn.
+   * Stage 0, before the road gauntlet is won: no road is open, a
+   * new player at Gatehollow cannot Realm-walk to Saltquay and
+   * forge the arrival. Stage 1, real arrival done: only the
+   * Cragfall to Saltquay road retraces. Stage 2, first scripted
+   * grid battle won (arcBondkinAsked): the wild loop opens and
+   * human clan Captains may engage. Stage 3, Main Mission 1
+   * complete: every road opens, home towns included. */
+  function realmFlags() {
+    return (typeof FED13 !== 'undefined' && FED13.state && FED13.state.flags) || {};
+  }
+  function realmGridBattlesUnlocked() {
+    var f = realmFlags();
+    return !!(f.arcBondkinAsked || f.mainMission1Complete || f.trial2Complete);
+  }
+  function realmEdgeUnlocked(a, b) {
+    var f = realmFlags();
+    if (f.mainMission1Complete || f.trial2Complete) return true;
+    var key = [a, b].sort().join('|');
+    if (key === 'cragfall|saltquay') {
+      return !!((f.roadGauntletWon && f.saltquayArrived) || f.arcBondkinAsked);
+    }
+    if (!realmGridBattlesUnlocked()) return false;
+    return key === 'barleyford|saltquay' || key === 'dunewell|saltquay' ||
+      key === 'cragfall|dunewell' || key === 'dunewell|reedbridge' ||
+      key === 'hollowmoot|reedbridge';
+  }
+  function realmLockedReason(id) {
+    var f = realmFlags();
+    var name = (REALM_NODES[id] && REALM_NODES[id].name) || 'That road';
+    if (!f.roadGauntletWon && !f.arcBondkinAsked) {
+      return 'Locked: walk the road down first. ' + name + ' waits.';
+    }
+    if (!realmGridBattlesUnlocked()) {
+      return 'Locked: win the first clan battle in Saltquay to open ' + name + '.';
+    }
+    return 'Locked: the home gate stays sealed until Main Mission 1 is complete.';
+  }
+  function realmNodeEnterable(id) {
+    var node = REALM_NODES[id];
+    if (!node || !node.map) return false;
+    var f = realmFlags();
+    if (f.mainMission1Complete || f.trial2Complete) return true;
+    if (id === 'saltquay') return !!((f.roadGauntletWon && f.saltquayArrived) || f.arcBondkinAsked);
+    if (realmCurNodeId() === id) return true;
+    if (state.realmEntry === 'new' && id === 'gatehollow') return true;
+    if (f.trialLossReturnedHome && isHomeTown(node.map)) return true;
+    return false;
+  }
+  function realmNeighbors(id) {
+    return realmRawNeighbors(id).filter(function (nb) { return realmEdgeUnlocked(id, nb); });
   }
   function realmDistances(from) {
     var dist = {}; dist[from] = 0;
@@ -12776,7 +12877,17 @@
     return curId;
   }
   function realmSeedRoamers() {
-    var dists = realmDistances(state.realmNode);
+    /* V233: seed by raw chart distance, so the human clans start
+     * far east even while every road is story-locked. */
+    var dists = {};
+    dists[state.realmNode] = 0;
+    var seedQ = [state.realmNode];
+    while (seedQ.length) {
+      var seedCur = seedQ.shift();
+      realmRawNeighbors(seedCur).forEach(function (nb) {
+        if (dists[nb] === undefined) { dists[nb] = dists[seedCur] + 1; seedQ.push(nb); }
+      });
+    }
     var ids = Object.keys(REALM_NODES).filter(function (id) { return id !== state.realmNode; });
     ids.sort(function (a, b) { return (dists[b] || 0) - (dists[a] || 0); });
     var names = ['Clan Ash', 'Clan Ember'];
@@ -12795,7 +12906,7 @@
     roamers.push({ node: far, name: name });
     return { node: far, name: name };
   }
-  function realmMapOpen() {
+  function realmMapOpen(entry) {
     if (!state.realmNode || !REALM_NODES[state.realmNode]) { state.realmNode = realmCurNodeId(); }
     if (!state.realmRoamers || !state.realmRoamers.length) { realmSeedRoamers(); }
     state.realmAnim = null;
@@ -12804,10 +12915,40 @@
     state.realmInfo = '';
     state.realmDest = null;
     state.realmNotice = '';
+    state.realmEntry = entry || 'menu';
     state.mode = 'realmmap';
+  }
+  /* V233 XIV LOADING (Git-FED Dec 18): his watercolor art is the
+   * fake loading screen when New Game or Continue loads into the
+   * Realm Map. The bar fills, then the screen waits. It only
+   * goes away on an actual click, tap, or confirm press, never
+   * on a timer. The asset is preloaded in index.html and here. */
+  function realmOpenWithLoading(entry) {
+    realmMapOpen(entry);
+    ov3Image('xiv-loading-screen.png');
+    state.realmLoading = { startedAt: Date.now(), entry: entry };
+    state.mode = 'realmloading';
+  }
+  function realmLoadingDismiss() {
+    if (state.mode !== 'realmloading') return false;
+    state.realmLoading = null;
+    clearHeld();
+    state.mode = 'realmmap';
+    return true;
   }
   function realmStartPath(path) {
     if (!path || !path.length || state.realmAnim) return;
+    /* V233: every leg must be story-unlocked before queueing. A
+     * locked leg spends no day, moves no clan, marks nothing. */
+    var legFrom = state.realmNode;
+    for (var li = 0; li < path.length; li++) {
+      if (!realmEdgeUnlocked(legFrom, path[li])) {
+        state.realmInfo = realmLockedReason(path[li]);
+        state.realmNotice = state.realmInfo;
+        return;
+      }
+      legFrom = path[li];
+    }
     /* V173 ROUTE DAYS: picking a town 4 spots away shows 4
      * days at once and counts down one per arrival. Travel
      * itself is unchanged, one section is still one day. */
@@ -12840,13 +12981,22 @@
     var v = DIR_VEC[dir];
     if (!v) return;
     var best = null, bestScore = 0.3;
-    realmNeighbors(state.realmNode).forEach(function (id) {
+    var rawBest = null, rawBestScore = 0.3;
+    realmRawNeighbors(state.realmNode).forEach(function (id) {
       var n = REALM_NODES[id];
       var dx = n.x - cur.x, dy = n.y - cur.y;
       var len = Math.sqrt(dx * dx + dy * dy) || 1;
       var score = (dx * v[0] + dy * v[1]) / len;
-      if (score > bestScore) { bestScore = score; best = id; }
+      if (score > rawBestScore) { rawBestScore = score; rawBest = id; }
+      if (realmEdgeUnlocked(state.realmNode, id) && score > bestScore) { bestScore = score; best = id; }
     });
+    /* V233: pressing toward a locked road says why, in game, and
+     * spends no day. It never reroutes the walker somewhere else. */
+    if (rawBest && !realmEdgeUnlocked(state.realmNode, rawBest) && rawBestScore >= bestScore) {
+      state.realmInfo = realmLockedReason(rawBest);
+      state.realmNotice = state.realmInfo;
+      return;
+    }
     if (!best) return;
     state.realmInfo = '';
     realmStartPath([best]);
@@ -12879,6 +13029,9 @@
       var r = roamers[i];
       var opts = realmNeighbors(r.node).filter(function (id) {
         if (realmGraceActive(id)) return false; /* V219 grace after Leave */
+        /* V233: no Final Fantasy battles until unlocked, so a
+         * human clan Captain never moves onto the player early. */
+        if (!realmGridBattlesUnlocked() && id === state.realmNode) return false;
         for (var j = 0; j < roamers.length; j++) {
           if (j !== i && roamers[j].node === id) return false;
         }
@@ -12893,6 +13046,17 @@
     return null;
   }
   function realmArrive(to, prevNode) {
+    /* V233 defense in depth: a locked leg never arrives, even
+     * from stale queued state. No day, no visited mark, no clan
+     * move. The walker stays on the previous node. */
+    if (prevNode && REALM_NODES[prevNode] && !realmEdgeUnlocked(prevNode, to)) {
+      state.realmNode = prevNode;
+      state.realmPath = [];
+      state.realmDest = null;
+      state.realmInfo = realmLockedReason(to);
+      state.realmNotice = state.realmInfo;
+      return;
+    }
     state.realmNode = to;
     /* V203 REALM VISITED: arriving marks the node visited, so the
      * five nodes with no field map (Cragfall, Barleyford,
@@ -12905,8 +13069,18 @@
     state.realmInfo = '';
     var roamers = state.realmRoamers || [];
     var i;
+    var steppedAside = null;
     for (i = 0; i < roamers.length; i++) {
       if (roamers[i].node === to && !realmGraceActive(to)) {
+        if (!realmGridBattlesUnlocked()) {
+          /* V233: pre-unlock the human clan steps aside. No
+           * engagement box, no Fight row, no grid battle, and
+           * the route keeps walking. */
+          state.realmGrace = { node: to, untilDay: state.realmDay + 1 };
+          realmMoveOneRoamer(roamers[i]);
+          steppedAside = roamers[i];
+          break;
+        }
         state.realmPath = [];
         state.realmDest = null;
         state.realmNotice = 'DAY ' + state.realmDay + ': ' + roamers[i].name + ' blocks ' + REALM_NODES[to].name + '!';
@@ -12926,6 +13100,17 @@
      * on the chart and the banner says what. Existing roamers
      * only, no new system beyond the notice. */
     state.realmNotice = realmDayNotice(state.realmMoved);
+    if (steppedAside) {
+      state.realmNotice = 'DAY ' + state.realmDay + ': ' + steppedAside.name +
+        ' stepped aside. Battles locked yet.';
+    }
+    if (bumped && !realmGridBattlesUnlocked()) {
+      state.realmGrace = { node: to, untilDay: state.realmDay + 1 };
+      realmMoveOneRoamer(bumped);
+      state.realmNotice = 'DAY ' + state.realmDay + ': ' + bumped.name +
+        ' stepped aside. Battles locked yet.';
+      bumped = null;
+    }
     if (bumped) {
       state.realmPath = [];
       state.realmDest = null;
@@ -12942,6 +13127,17 @@
     }
   }
   function realmStartEngage(roamer, prevNode) {
+    if (!realmGridBattlesUnlocked()) {
+      /* V233: the engagement box never opens pre-unlock. */
+      if (roamer) {
+        state.realmGrace = { node: state.realmNode, untilDay: (state.realmDay || 1) + 1 };
+        realmMoveOneRoamer(roamer);
+        state.realmNotice = roamer.name + ' stepped aside. Battles locked yet.';
+      }
+      state.realmPath = [];
+      state.realmAnim = null;
+      return;
+    }
     state.realmEngage = { roamer: roamer, prevNode: prevNode, sel: 0 };
     state.realmPath = [];
     state.realmAnim = null;
@@ -12956,7 +13152,12 @@
       var p = realmBfs(state.realmNode, id);
       if (p && p.length) {
         state.realmInfo += ' ' + p.length + (p.length === 1 ? ' day' : ' days') + ' away.';
+      } else {
+        state.realmInfo += ' ' + realmLockedReason(id);
       }
+    } else if (node.map && !realmNodeEnterable(id) &&
+        !(state.realmEntry === 'continue' && realmCurNodeId() === id)) {
+      state.realmInfo += ' ' + realmLockedReason(id);
     }
   }
   function realmMapConfirm() {
@@ -12969,7 +13170,32 @@
     if (state.realmAnim || (state.realmPath && state.realmPath.length)) return;
     var node = REALM_NODES[state.realmNode];
     if (!node) return;
-    if (node.map) { loadMap(node.map); return; }
+    if (node.map) {
+      /* V233: confirming the town you already stand in on a new
+       * game or Continue drops into that exact Pokemon field,
+       * saved tile and interior included. Confirming any other
+       * town needs the story to have opened it, so Realm entry
+       * can never forge Saltquay arrival or re-enter a sealed
+       * home town early. */
+      var exactField = (state.realmEntry === 'new' || state.realmEntry === 'continue') &&
+        realmCurNodeId() === state.realmNode;
+      if (exactField) {
+        var wasNew = state.realmEntry === 'new';
+        state.realmEntry = null;
+        clearHeld();
+        state.mode = 'field';
+        if (wasNew) saveGame();
+        return;
+      }
+      if (!realmNodeEnterable(state.realmNode)) {
+        state.realmInfo = realmLockedReason(state.realmNode);
+        state.realmNotice = state.realmInfo;
+        return;
+      }
+      state.realmEntry = null;
+      loadMap(node.map);
+      return;
+    }
     realmShowInfo(state.realmNode);
   }
   /* V118 FIX (finish, touch seg2): a Leave used to leave the camping
@@ -13016,6 +13242,14 @@
   function realmEngageFight() {
     var eng = state.realmEngage;
     if (!eng) return;
+    if (!realmGridBattlesUnlocked()) {
+      /* V233 defense in depth: even stale engage state cannot
+       * start a Final Fantasy grid battle before the unlock. */
+      state.realmInfo = 'Clan battles unlock after the first grid battle in Saltquay.';
+      realmEngageLeave();
+      state.realmNotice = state.realmInfo;
+      return;
+    }
     var party = (FED13.state && FED13.state.party) || [];
     var wild = null, bond = null;
     for (var i = 0; i < party.length; i++) {
@@ -13102,6 +13336,11 @@
       state.realmInfo = REALM_NODES[best].desc + ' ' + path.length +
         (path.length === 1 ? ' day' : ' days') + ' away.';
       realmStartPath(path);
+    } else {
+      /* V233: tapping a locked place says why and walks nowhere.
+       * No day spent, no visited mark, no route queued. */
+      state.realmInfo = realmLockedReason(best);
+      state.realmNotice = state.realmInfo;
     }
   }
   function drawRealmIcon(ctx, type, cx, cy, id) {
@@ -15528,7 +15767,8 @@
       ctx.strokeStyle = 'rgba(246,236,204,0.30)'; /* V217 casing down */
       ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
-      ctx.strokeStyle = '#c8321e'; /* V217 brighter FFTA red route */
+      var routeLocked233 = !realmEdgeUnlocked(REALM_EDGES[ei][0], REALM_EDGES[ei][1]);
+      ctx.strokeStyle = routeLocked233 ? 'rgba(96,92,88,0.75)' : '#c8321e'; /* V233 locked roads read grey, V217 red when open */
       ctx.lineWidth = 1.9;
       /* V210 ROUTES: FFTA dashed segments on routes touching an
        * unvisited node, solid red once both ends are known, so
@@ -15536,14 +15776,14 @@
        * Bed and casing stay solid, geometry untouched. */
       var routeKnown210 = ((state.visitedMaps || {})[REALM_EDGES[ei][0]] || state.realmNode === REALM_EDGES[ei][0]) &&
         ((state.visitedMaps || {})[REALM_EDGES[ei][1]] || state.realmNode === REALM_EDGES[ei][1]);
-      ctx.setLineDash(routeKnown210 ? [] : [5, 3]); /* V217 unknown dash longer */
+      ctx.setLineDash(routeKnown210 && !routeLocked233 ? [] : [5, 3]); /* V217 unknown dash longer, V233 locked dashed */
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(rcx, rcy, b.x, b.y); ctx.stroke();
       ctx.setLineDash([]);
       /* V159 ROADS, V161 curve: FFTA route waypoint dots,
        * cream beads with a dark rim every 16px, kept clear of
        * both node rings, now sampled on the bowed curve so
        * the beads sit on the painted road. */
-      for (var rd2 = 20; routeKnown210 && rd2 < rlen - 12; rd2 += 20) /* V217 beads sparser */ { /* V210 no beads on dashed unknown routes */
+      for (var rd2 = 20; routeKnown210 && !routeLocked233 && rd2 < rlen - 12; rd2 += 20) /* V217 beads sparser */ { /* V210 no beads on dashed unknown routes */
         var rt = rd2 / rlen, ru = 1 - rt;
         var rpx = ru * ru * a.x + 2 * ru * rt * rcx + rt * rt * b.x;
         var rpy = ru * ru * a.y + 2 * ru * rt * rcy + rt * rt * b.y;
@@ -16473,7 +16713,9 @@
       }
       ctx.fillStyle = '#ffe9a8';
       ctx.textAlign = 'right';
-      ctx.fillText('R/tap: info  B/X: menu', PX + PW - 11, PY + PH - 11); /* V188 keys inset */
+      ctx.fillText(state.realmEntry === 'new' ? 'A: enter Gatehollow' :
+        state.realmEntry === 'continue' ? 'A: enter  B: return' :
+        'R/tap: info  B/X: menu', PX + PW - 11, PY + PH - 11); /* V188 keys inset, V233 entry hints */
       ctx.textAlign = 'left';
     }
     /* Engagement box, modal over the map. */
@@ -16514,7 +16756,7 @@
       ctx.fillRect(ex + 6, ey + 20 + eng.sel * 14, eb.w - 12, 13);
       ctx.font = 'bold 8px monospace';
       ctx.fillStyle = '#7a2418';
-      ctx.fillText('A rival clan blocks the road!', ex + 8, ey + 6);
+      ctx.fillText(((eng.roamer && eng.roamer.name) || 'A rival clan') + ' Captain blocks road!', ex + 8, ey + 6); /* V233 human clan Captain, never a monster */
       ctx.font = '9px monospace';
       var opts = ['Fight', 'Leave'];
       for (var oi = 0; oi < opts.length; oi++) {
@@ -16706,7 +16948,7 @@
     if (!state.everStarted) return;
     var el = document.getElementById('fed13-location');
     if (!el) return;
-    var place185 = (state.mode === 'realmmap' && REALM_NODES[state.realmNode])
+    var place185 = ((state.mode === 'realmmap' || state.mode === 'realmloading') && REALM_NODES[state.realmNode])
       ? REALM_NODES[state.realmNode].name : MAPS[state.mapId].name; /* V185 */
     var text = place185 + ' - ' + PERIODS[state.period].label;
     if (state._locText !== text) { state._locText = text; el.textContent = text; }
@@ -16791,10 +17033,80 @@
     ctx.restore();
   }
 
+  /* V233 XIV LOADING: the exact watercolor, whole composition,
+   * fitted inside the top screen with parchment letterbox. The
+   * dragon, ship, knight, and XIV are never cropped. The bottom
+   * screen carries NOW LOADING, the bar, and a tip. The bar
+   * fills in about 2.5 seconds and then waits for a press. */
+  function realmLoadingProgress() {
+    if (!state.realmLoading) return 1;
+    return Math.max(0, Math.min(1, (Date.now() - state.realmLoading.startedAt) / 2500));
+  }
+  function drawRealmLoading(ctx) {
+    ctx.fillStyle = '#f4efe4';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    var img = ov3Image('xiv-loading-screen.png');
+    if (ov3Ready(img)) {
+      var scale = Math.min(VIEW_W / img.naturalWidth, VIEW_H / img.naturalHeight);
+      var dw = Math.round(img.naturalWidth * scale);
+      var dh = Math.round(img.naturalHeight * scale);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(img, Math.round((VIEW_W - dw) / 2), Math.round((VIEW_H - dh) / 2), dw, dh);
+      ctx.imageSmoothingEnabled = false;
+    } else {
+      ctx.fillStyle = '#38280f';
+      ctx.font = 'bold 28px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('XIV', VIEW_W / 2, VIEW_H / 2);
+      ctx.textAlign = 'left';
+    }
+    ctx.strokeStyle = '#d9a441';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, VIEW_W - 2, VIEW_H - 2);
+    setLocationHeader();
+  }
+  function drawRealmLoadingBottom(bctx, w, h) {
+    var p = realmLoadingProgress();
+    bctx.fillStyle = '#0a0a1e';
+    bctx.fillRect(0, 0, w, h);
+    bctx.fillStyle = '#1c2a4a';
+    bctx.fillRect(6, 8, w - 12, h - 16);
+    bctx.strokeStyle = '#d9a441';
+    bctx.lineWidth = 2;
+    bctx.strokeRect(7, 9, w - 14, h - 18);
+    bctx.textAlign = 'center';
+    bctx.textBaseline = 'top';
+    bctx.fillStyle = '#ffe9a8';
+    bctx.font = 'bold 16px monospace';
+    bctx.fillText('NOW LOADING', w / 2, 28);
+    bctx.font = '9px monospace';
+    bctx.fillStyle = '#c8c8e8';
+    bctx.fillText('The Realm Map comes first.', w / 2, 56);
+    bctx.fillText('Towns and wild places open from it.', w / 2, 70);
+    bctx.fillText('Human clan Captains roam the roads.', w / 2, 84);
+    var barX = 28, barY = 112, barW = w - 56, barH = 12;
+    bctx.fillStyle = '#101030';
+    bctx.fillRect(barX, barY, barW, barH);
+    bctx.fillStyle = '#d9a441';
+    bctx.fillRect(barX + 1, barY + 1, Math.round((barW - 2) * p), barH - 2);
+    bctx.strokeStyle = '#ffe9a8';
+    bctx.lineWidth = 1;
+    bctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, barH - 1);
+    var pulse = 0.55 + 0.45 * Math.sin(Date.now() / 450);
+    bctx.save();
+    bctx.globalAlpha = pulse;
+    bctx.fillStyle = '#ffe9a8';
+    bctx.font = 'bold 10px monospace';
+    bctx.fillText(p >= 1 ? 'CLICK OR PRESS A TO CONTINUE' : 'LOADING...', w / 2, 142);
+    bctx.restore();
+    bctx.textAlign = 'left';
+  }
+
   function render() {
     var ctx = state.ctx;
     if (!ctx) return;
     if (state.mode === 'cinematic') { drawCinematic(ctx); return; }
+    if (state.mode === 'realmloading') { drawRealmLoading(ctx); return; }
     // V32 HINT: re-show the controls hint for 6s on entering the field.
     if (state.mode === 'field' && state._prevMode !== 'field') { state._hintUntil = Date.now() + 6000; }
     state._prevMode = state.mode;
@@ -18227,7 +18539,8 @@
          * standalone cinematic owns the seal, and it loads the road
          * and starts the pilgrim road walk when it finishes. */
         if (sealHandedOff !== 'engine') { startCinematic('gateSeal'); }
-      } else if (state.mapId === 'road' || state.mode === 'transition') {
+      } else if (state.mapId === 'road' || state.mode === 'transition' ||
+          state.mode === 'realmmap' || state.mode === 'realmloading') {
         /* On the road (or mid-transition to it) but not yet standing
          * in the field with the fade-in done: wait for the landing. */
       } else if (isHomeTown(state.mapId) && state.mode === 'field' && FED13.state.flags && !FED13.state.flags.gateSealed && !state.gateSealed) {
@@ -18564,6 +18877,7 @@
         state.realmTapWired = true;
         canvas.addEventListener('click', function (e) {
           if (!state.running) return;
+          if (state.mode === 'realmloading') { realmLoadingDismiss(); return; }
           if (dialogueAAdvance()) { advanceDialogue(); return; } /* V201 dock tap */
           if (state.mode !== 'realmmap') return;
           var r = canvas.getBoundingClientRect();
@@ -18572,6 +18886,14 @@
           var vy = (e.clientY - r.top) * (VIEW_H / r.height);
           realmTap(vx, vy);
         });
+        /* V233: a click or tap on the bottom NOW LOADING screen
+         * dismisses it too, exactly once. */
+        var bottomCanvas233 = document.getElementById('bottomScreen');
+        if (bottomCanvas233) {
+          bottomCanvas233.addEventListener('click', function () {
+            if (state.running && state.mode === 'realmloading') realmLoadingDismiss();
+          });
+        }
       }
       flushQueuedStoryTriggers();
       return overworld;
@@ -18625,6 +18947,8 @@
       }
       destroyDpad(); // V27: no duplicate pad; remove any leftover
       wireHtmlControls(); // V27: HTML bar is the single controller
+      var freshEntry233 = false;
+      var hadSave233 = false;
       if (mapId) {
         loadMap(mapId, spawn);
       } else if (state.everStarted) {
@@ -18639,8 +18963,10 @@
          * 'battle', and that ends with the battle, so back to field. */
         if (state.mode === 'battle') { state.mode = 'field'; state.dialogue = null; }
       } else {
+        freshEntry233 = true;
         var save = loadSave();
         if (save && save.mapId && MAPS[save.mapId]) {
+          hadSave233 = true;
           state.gateSealed = !!save.gateSealed;
           state.visitedSaltquay = !!save.visitedSaltquay;
           state.visitedMaps = (save.visitedMaps && typeof save.visitedMaps === 'object') ? save.visitedMaps : {};
@@ -18725,8 +19051,39 @@
        * 'overworld' and entered the engine fallback overworld with
        * no exit logic. The gate seal chain still fires exactly once. */
       if (isHomeTown(state.mapId) && FED13.state.flags && FED13.state.flags.roadDownPending && !FED13.state.flags.gateSealed && !state.gateSealed) {
+        /* V233 FFTA MAP FIRST (Git-FED Dec 18): a new game opens
+         * on the Final Fantasy Realm Map at Gatehollow, before any
+         * Pokemon field walking. The XIV loading art waits for a
+         * press, then the chart. Confirming Gatehollow enters the
+         * Pokemon town with the gate still unsealed; leaving south
+         * on foot fires the existing seal and road chain. The old
+         * auto-seal on the first tick is gone. Quitting on the
+         * loading screen or chart reloads here again, because the
+         * engine save still carries roadDownPending until town
+         * entry saves. */
         FED13.state.flags.roadDownPending = false;
-        state.gateSealPending = true;
+        state.gateSealPending = false;
+        state.realmNode = 'gatehollow';
+        realmOpenWithLoading('new');
+        state.realmNotice = 'Gatehollow. Press A to enter town.';
+        state.realmInfo = 'Gatehollow: home town below the gate. Roads locked until the road down is walked.';
+      } else if (freshEntry233 && hadSave233 && state.mode === 'field' && !state.dialogue &&
+          !state.cinematic && !state.gateSealPending && !state.saltquayArrivalPending &&
+          !(FED13.state.flags && FED13.state.flags.roadGauntletStarted && !FED13.state.flags.roadGauntletWon) &&
+          !(FED13.state.flags && FED13.state.flags.trialWinHealCue) &&
+          !(FED13.state.flags && FED13.state.flags.rosterFullCatchCue) &&
+          FED13.state.trainer && FED13.state.trainer.name) {
+        /* V233: Continue from a normal field save lands on the
+         * Realm Map first at the saved or current node, over the
+         * exact restored field. Confirm enters that town or
+         * place; B returns to the saved field tile. Saves with a
+         * pending story beat, an unfinished gauntlet, or a cue
+         * land in the field exactly as before, so interiors,
+         * dialogue, battle, and story reloads stay conservative:
+         * none of those modes are saved, and the field under the
+         * chart is the last position save either way. */
+        realmOpenWithLoading('continue');
+        state.realmNotice = 'Continue: ' + ((REALM_NODES[state.realmNode] || {}).name || 'Realm Map') + '. A enters, B returns.';
       }
       /* V52 L3: the trial-win heal cue. The engine sets
        * state.flags.trialWinHealCue when the trial result screen
@@ -18839,6 +19196,8 @@
     clearResume: function () {
       state.everStarted = false;
       state.gateSealPending = false;
+      state.realmEntry = null;
+      state.realmLoading = null;
       return overworld;
     },
     resetForNewGame: function () {
@@ -18859,6 +19218,8 @@
       state.realmAnim = null;
       state.realmPath = [];
       state.realmEngage = null;
+      state.realmEntry = null;
+      state.realmLoading = null;
       state.realmInfo = '';
       state.roadWalkDone = false;
       state.saltquayArrived = false;
