@@ -14673,6 +14673,26 @@
       ctx.beginPath(); ctx.arc(PX + rp2[0], PY + rp2[1], rp2[2], Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
       ctx.beginPath(); ctx.arc(PX + rp2[0] + 2, PY + rp2[1] + 1.6, rp2[2] * 0.66, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
     });
+    /* V230 DUNE SHADOWS: lee-side shadow crescents under the
+     * dune crest arcs, alpha varied per dune (0.38 to 0.62) so
+     * the Dunewell sand reads modelled like the V229 peaks
+     * instead of flat stipple, FFTA desert relief. Same dune
+     * centres, inside the land clip, before roads and labels;
+     * plaque, ring and cacti paint over untouched. */
+    [[182, 164, 8, 0.48], [216, 166, 9, 0.62], [214, 168, 7, 0.40],
+     [230, 160, 6, 0.55], [188, 152, 7, 0.42], [222, 146, 6, 0.60],
+     [204, 176, 6, 0.38]].forEach(function (dsh) {
+      ctx.strokeStyle = 'rgba(128,88,36,' + dsh[3] + ')';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(PX + dsh[0], PY + dsh[1] + 1.6, dsh[2], Math.PI * 1.08, Math.PI * 1.92);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,82,34,' + (dsh[3] * 0.7).toFixed(2) + ')';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(PX + dsh[0] + 1, PY + dsh[1] + 3.0, dsh[2] * 0.72, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    });
     /* V169 DESERT (audit part01 #11): hash stipple around the
      * desert ellipse rim, same dither break as the region
      * washes, still inside the land clip. */
@@ -14847,6 +14867,19 @@
     ctx.fillStyle = 'rgba(150,188,226,0.35)'; /* V217 lake inner ring softened, no target read */
     lakePath(105, 171, southLake, 0.78); ctx.fill();
     lakePath(58, 28, northLake, 0.78); ctx.fill();
+    /* V230 LAKE SHALLOWS: turquoise shore bands matching the
+     * V229 sea shallows, so inland water and sea read as one
+     * FFTA chart water family. Stepped strokes inside the same
+     * lake footprint: mid turquoise at the shore, pale inside.
+     * Footprint, boat, reeds and labels unmoved. */
+    ctx.strokeStyle = 'rgba(64,188,182,0.55)';
+    ctx.lineWidth = 2.6;
+    lakePath(105, 171, southLake, 0.97); ctx.stroke();
+    lakePath(58, 28, northLake, 0.97); ctx.stroke();
+    ctx.strokeStyle = 'rgba(128,226,202,0.50)';
+    ctx.lineWidth = 1.6;
+    lakePath(105, 171, southLake, 0.86); ctx.stroke();
+    lakePath(58, 28, northLake, 0.86); ctx.stroke();
     /* V170 LAKES: a deep centre pool inside each lake and lily
      * pads with a pink bud, so the water has depth and life
      * like an FFTA chart lake instead of two flat blue ovals
@@ -15568,6 +15601,41 @@
     ctx.moveTo(PX + 204, PY + 176); ctx.quadraticCurveTo(PX + 207, PY + 184, PX + 208, PY + 191);
     ctx.stroke();
     ctx.lineWidth = 1;
+    /* V230 RIVER DELTA: the east river mouth fans into the
+     * south sea above the footer instead of one blue stripe
+     * hitting the frame. Three distributary channels in river
+     * blue with turquoise shallows edges (V229 sea family),
+     * silt islands between them and foam flecks at the mouths,
+     * FFTA chart delta. Clear of the Dunewell plaque (ends
+     * x180), ring (bottom y161) and cactus (215,174); nodes,
+     * routes and labels unmoved. */
+    ctx.lineCap = 'round';
+    [[204, 168, 196, 174, 191, 178, 3.4], [205, 169, 204, 175, 203, 178, 3.8],
+     [206, 168, 211, 173, 215, 178, 3.0]].forEach(function (dch) {
+      ctx.strokeStyle = 'rgba(64,188,182,0.55)';
+      ctx.lineWidth = dch[6] + 2.2;
+      ctx.beginPath();
+      ctx.moveTo(PX + dch[0], PY + dch[1]);
+      ctx.quadraticCurveTo(PX + dch[2], PY + dch[3], PX + dch[4], PY + dch[5]);
+      ctx.stroke();
+      ctx.strokeStyle = '#6793c2';
+      ctx.lineWidth = dch[6];
+      ctx.beginPath();
+      ctx.moveTo(PX + dch[0], PY + dch[1]);
+      ctx.quadraticCurveTo(PX + dch[2], PY + dch[3], PX + dch[4], PY + dch[5]);
+      ctx.stroke();
+    });
+    ctx.fillStyle = 'rgba(238,214,156,0.95)';
+    [[198.5, 174.5, 2.6, 1.3], [208.5, 174, 2.4, 1.2], [201, 177, 2.0, 1.0]].forEach(function (silt) {
+      ctx.beginPath();
+      ctx.ellipse(PX + silt[0], PY + silt[1], silt[2], silt[3], 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(248,252,255,0.85)';
+    [[191, 177.4], [203, 177.6], [215, 177.4], [197, 172.6], [210, 171.8]].forEach(function (dff) {
+      ctx.fillRect(PX + dff[0], PY + dff[1], 1.6, 0.9);
+    });
+    ctx.lineCap = 'butt';
     /* V170 RIVER: white riffle chevrons at the bends and grey
      * pebbles on the west bank, so the course reads as moving
      * water over a bed instead of a smooth blue band. Every
