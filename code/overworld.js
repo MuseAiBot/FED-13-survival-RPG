@@ -14261,6 +14261,22 @@
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
     ctx.lineCap = 'butt';
+    /* V229 TURQUOISE SHALLOWS: stepped turquoise bands hugging
+     * the coast, FFTA flat chart water (study w2: flat blue sea,
+     * darker deep water). Two hard-edged strokes centred on the
+     * shore, painted after the V159/V161 contours (which buried
+     * a weaker first pass in the thin margins) and before the
+     * land fill, so land covers the inner half and only
+     * sea-side shallows show: mid turquoise outer, pale
+     * turquoise against the sand. Silhouette/nodes unmoved. */
+    landPath();
+    ctx.strokeStyle = 'rgba(64,188,182,0.55)';
+    ctx.lineWidth = 14;
+    ctx.stroke();
+    landPath();
+    ctx.strokeStyle = 'rgba(128,226,202,0.60)';
+    ctx.lineWidth = 7;
+    ctx.stroke();
     /* V172 LAND: saturated FFTA gold landmass. The pale beige
      * base read washed out against the reference gold Ivalice;
      * a warm gold gradient (pale north, deeper south) now fills
@@ -15074,9 +15090,15 @@
       ctx.beginPath(); ctx.ellipse(mx + 1, my + 6, pw2, 1.5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#9a9aa2';
       ctx.beginPath(); ctx.moveTo(mx - pw2, my + 5); ctx.lineTo(mx, my - ph2); ctx.lineTo(mx + pw2, my + 5); ctx.closePath(); ctx.fill();
-      /* V156: shaded right facet, FFTA peak modelling. */
-      ctx.fillStyle = 'rgba(70,72,88,0.45)';
+      /* V156: shaded right facet, FFTA peak modelling.
+       * V229 PEAK SHADOW: shadow depth varies per peak by hash
+       * (two-plus grey steps, east bank range reads modelled,
+       * not stamped) with a deeper inner shadow sliver along
+       * the ridge foot. Same footprint, light stays west. */
+      ctx.fillStyle = 'rgba(70,72,88,' + (0.52 + realmHash(mx * 3 + 7, my * 5) * 0.24).toFixed(2) + ')';
       ctx.beginPath(); ctx.moveTo(mx, my - ph2); ctx.lineTo(mx + pw2, my + 5); ctx.lineTo(mx, my + 5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(46,48,66,' + (0.25 + realmHash(my * 3 + 1, mx * 5) * 0.20).toFixed(2) + ')';
+      ctx.beginPath(); ctx.moveTo(mx, my - ph2); ctx.lineTo(mx + pw2, my + 5); ctx.lineTo(mx + pw2 * 0.45, my + 5); ctx.closePath(); ctx.fill();
       /* V170 PEAKS: a warm sunlit facet on the west slope and
        * a jagged snow cap with a broken lower edge, so the
        * chart peaks read as painted rock and snow instead of
@@ -16013,11 +16035,17 @@
          * unvisited as visited (play Dec 17). A post-icon wash
          * over forest ghosts only pales the canopy itself;
          * visited and Reedbridge are untouched. */
-        if (n.type === 'forest' || id === 'barleyford') {
+        if (true) {
           /* V226 GHOST BARLEYFORD: post-icon wash calms the
            * amber sheaf/sails at ghost alpha (fresh amber px
-           * matched visited in v225); visited untouched. */
-          ctx.fillStyle = id === 'barleyford' ? 'rgba(240,236,222,0.30)' : 'rgba(240,236,222,0.42)';
+           * matched visited in v225); visited untouched.
+           * V229 GHOST CONSISTENCY: the post-icon wash now
+           * covers every ghost type at one strength (forest
+           * keeps its stronger 0.42, all others the proven
+           * Barleyford 0.30), so east ghost discs (Reedbridge,
+           * Dunewell) sit at the same washed saturation as the
+           * west instead of reading nearer visited. */
+          ctx.fillStyle = n.type === 'forest' ? 'rgba(240,236,222,0.42)' : 'rgba(240,236,222,0.30)';
           ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 0.42; /* V224 ghost ring type colour readable fresh, label ink kept */
