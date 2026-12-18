@@ -2682,7 +2682,7 @@
     realmDest: null, // V173: { target, total, left } route days preview, transient, never saved
     realmNotice: '', // V173: per-day clan event notice line, transient, never saved
     realmEntry: null, // V233: how the Realm Map was opened: 'new', 'continue', or 'menu'; session only, never saved
-    realmLoading: null, // V233: XIV fake loading beat {startedAt, entry}; waits for an actual press, never a timer
+    realmLoading: null, // V233: XIII fake loading (art corrected v237) beat {startedAt, entry}; waits for an actual press, never a timer
     cinematic: null, // { kind, step, beats } while a seal or arrival cinematic plays
     roadWalk: null, // { waypointIndex, moveT, paused } while the pilgrim road auto walk runs
     roadWalkPending: false,
@@ -4564,7 +4564,7 @@
 
   function onKeyDown(e) {
     var code = e.code || e.key;
-    /* V233 XIV LOADING: waits for an actual press. Confirm,
+    /* V233 XIII LOADING: waits for an actual press. Confirm,
      * start, cancel, or menu dismisses exactly once; direction
      * keys and held repeats never advance it or the map under it. */
     if (state.mode === 'realmloading') {
@@ -12936,14 +12936,14 @@
     state.realmEntry = entry || 'menu';
     state.mode = 'realmmap';
   }
-  /* V233 XIV LOADING (Git-FED Dec 18): his watercolor art is the
+  /* V233 XIII LOADING (Git-FED Dec 18): his watercolor art is the
    * fake loading screen when New Game or Continue loads into the
    * Realm Map. The bar fills, then the screen waits. It only
    * goes away on an actual click, tap, or confirm press, never
    * on a timer. The asset is preloaded in index.html and here. */
   function realmOpenWithLoading(entry) {
     realmMapOpen(entry);
-    ov3Image('xiv-loading-screen.png');
+    ov3Image('xiii-loading-screen.png');
     state.realmLoading = { startedAt: Date.now(), entry: entry };
     state.mode = 'realmloading';
   }
@@ -16992,13 +16992,13 @@
     if (typeof document === 'undefined') return;
     /* V94 M9: the banner must not move before the overworld has
      * ever run: the title and creation screens keep the
-     * "FED XIV: Blood & Ice" pill until the first field entry. */
+     * "FED XIII: Blood & Ice" pill until the first field entry. */
     if (!state.everStarted) return;
     var el = document.getElementById('fed13-location');
     if (!el) return;
     var place185 = ((state.mode === 'realmmap' || state.mode === 'realmloading') && REALM_NODES[state.realmNode])
       ? REALM_NODES[state.realmNode].name : MAPS[state.mapId].name; /* V185 */
-    /* V236: Realm and XIV loading never run the field period
+    /* V236: Realm and XIII loading never run the field period
      * tick, so the header kept the stale default Day at a
      * Morning clock. Auto period reads the clock here. */
     var periodKey236 = state.periodAuto ? periodForHour(new Date().getHours()) : state.period;
@@ -17085,9 +17085,9 @@
     ctx.restore();
   }
 
-  /* V233 XIV LOADING: the exact watercolor, whole composition,
+  /* V233 XIII LOADING: the exact watercolor, whole composition,
    * fitted inside the top screen with parchment letterbox. The
-   * dragon, ship, knight, and XIV are never cropped. The bottom
+   * dragon, ship, knight, and XIII are never cropped. The bottom
    * screen carries NOW LOADING, the bar, and a tip. The bar
    * fills in about 2.5 seconds and then waits for a press. */
   function realmLoadingProgress() {
@@ -17097,7 +17097,7 @@
   function drawRealmLoading(ctx) {
     ctx.fillStyle = '#f4efe4';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    var img = ov3Image('xiv-loading-screen.png');
+    var img = ov3Image('xiii-loading-screen.png');
     if (ov3Ready(img)) {
       var scale = Math.min(VIEW_W / img.naturalWidth, VIEW_H / img.naturalHeight);
       var dw = Math.round(img.naturalWidth * scale);
@@ -17109,7 +17109,7 @@
       ctx.fillStyle = '#38280f';
       ctx.font = 'bold 28px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('XIV', VIEW_W / 2, VIEW_H / 2);
+      ctx.fillText('XIII', VIEW_W / 2, VIEW_H / 2);
       ctx.textAlign = 'left';
     }
     ctx.strokeStyle = '#d9a441';
@@ -19105,7 +19105,7 @@
       if (isHomeTown(state.mapId) && FED13.state.flags && FED13.state.flags.roadDownPending && !FED13.state.flags.gateSealed && !state.gateSealed) {
         /* V233 FFTA MAP FIRST (Git-FED Dec 18): a new game opens
          * on the Final Fantasy Realm Map at Gatehollow, before any
-         * Pokemon field walking. The XIV loading art waits for a
+         * Pokemon field walking. The XIII loading art waits for a
          * press, then the chart. Confirming Gatehollow enters the
          * Pokemon town with the gate still unsealed; leaving south
          * on foot fires the existing seal and road chain. The old

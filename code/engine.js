@@ -27,7 +27,7 @@
   var SCALE = 2; /* V181 integer scale, no moire grain */
   var SAVE_KEY = 'fed13_save_v1';
   var VERSION = '4.0.0-overhaul';
-  var BUILD_ITERATION = 'v236';
+  var BUILD_ITERATION = 'v237';
 
   /* ---------- Exact 52 Mankind classes, in design file order ---------- */
   var CLASSES = [
@@ -3780,11 +3780,11 @@
       ctx.font = 'bold 34px monospace';
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#101030';
-      ctx.strokeText('FED XIV', 128, 156);
+      ctx.strokeText('FED XIII', 128, 156);
       ctx.shadowColor = '#e8c838';
       ctx.shadowBlur = 6 + 12 * pulse;
       ctx.fillStyle = '#f8f0c8';
-      ctx.fillText('FED XIV', 128, 156);
+      ctx.fillText('FED XIII', 128, 156);
       ctx.restore();
     }
     /* V160 INTRO FIX: the five gold dots that orbited the logo are
@@ -3945,9 +3945,9 @@
     ctx.fillStyle = 'rgba(5,5,15,1)';
     ctx.fillRect(0, 175, W, 17);
     ctx.font = '10px monospace';
-    var copyW = ctx.measureText('(c) 2026 FED XIV: Blood & Ice').width;
+    var copyW = ctx.measureText('(c) 2026 FED XIII: Blood & Ice').width;
     ctx.textAlign = 'left';
-    drawText(ctx, '(c) 2026 FED XIV: Blood & Ice', Math.floor((W - copyW) / 2), 177, '#e8e8f8');
+    drawText(ctx, '(c) 2026 FED XIII: Blood & Ice', Math.floor((W - copyW) / 2), 177, '#e8e8f8');
   }
 
   /* V216 OPENING INTRO (Git-FED Dec 16): the exact approved Blood
@@ -3965,7 +3965,7 @@
     if (!img.complete || img.naturalWidth === 0 || img._missing) {
       drawTitleStars(ctx, t, 1, 1);
       ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 20px monospace';
-      ctx.fillStyle = '#ffe9a8'; ctx.fillText('FED XIV', 128, 92); ctx.restore();
+      ctx.fillStyle = '#ffe9a8'; ctx.fillText('FED XIII', 128, 92); ctx.restore();
       return;
     }
     var fade = Math.min(1, (Date.now() - splashAt) / 600);
