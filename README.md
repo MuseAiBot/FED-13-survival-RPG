@@ -1,6 +1,6 @@
-# FED XIII: Blood & Ice
+# FED:XIII: Blood & Ice
 
-**FED:XIII** is the same game. FED-13 and FED XIII are one project, not two. Title corrected from XIV to XIII on Dec 18, 2026: XIII is 13.
+Official repository for FED:XIII (FED-13 Survival RPG). Aliases FED-13, FED:XIII, FED13RPG are same game. FED-XIV was legacy wiki host name, not sequel.
 
 **Current published version:** `v237` <!-- FED13_VERSION -->
 
